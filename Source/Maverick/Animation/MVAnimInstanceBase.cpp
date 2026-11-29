@@ -20,6 +20,9 @@ namespace MVAnimInstanceCycle
 	constexpr float CardinalBackBoundaryDegrees = 112.5f;
 	constexpr float CardinalDeadZoneDegrees = 5.0f;
 
+	// 질주 반전 블렌드 아웃 후 최고 속도까지 오르는 시간. 짧으면 캡슐이 회전 끝 포즈보다 먼저 튀어나가 보임
+	constexpr float SprintPivotRecoveryRampSeconds = 0.35f;
+
 	ELocomotionDirection ResolveAnimCycleCardinalDirection(const float MoveDirectionAngle, const ELocomotionDirection CurrentDirection)
 	{
 		const float AbsAngle = FMath::Abs(MoveDirectionAngle);
@@ -104,7 +107,7 @@ void UMVAnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
 	}
 
 	ReceiveCharacterData();
-	ApplyPendingSprintPivotVelocity();
+	ApplyPendingSprintPivotVelocity(DeltaSeconds);
 	GetLocationData(DeltaSeconds);
 	GetVelocityData();
 	GetRotationData(DeltaSeconds);
@@ -389,26 +392,49 @@ void UMVAnimInstanceBase::UpdateSprintPivotMontage(UAnimMontage* PivotMontage, c
 	BlendOutSettings.BlendMode = EMontageBlendMode::Inertialization;
 	Montage_StopWithBlendSettings(BlendOutSettings, PivotMontage);
 
-	// 반전 몽타주가 감속을 대신했으므로 가속 구간 없이 질주 최고 속도로 복귀한다.
-	// 이번 프레임 속도는 이미 추출된 몽타주 루트 모션이 덮어쓰므로 다음 갱신 시작에 적용한다.
+	// 반전 몽타주가 감속을 대신했으므로 CharacterMovement 기본 가속보다 빠르게 질주 최고 속도로 복귀한다.
+	// 이번 프레임 속도는 이미 추출된 몽타주 루트 모션이 덮어쓰므로 다음 갱신부터 SprintPivotRecoveryRampSeconds 동안 램프로 올린다.
 	bPendingSprintPivotVelocity = true;
 	PendingSprintPivotDirection = Acceleration2D;
+	SprintPivotRampDuration = FMath::Max(BlendOutTime, MVAnimInstanceCycle::SprintPivotRecoveryRampSeconds);
 }
 
-void UMVAnimInstanceBase::ApplyPendingSprintPivotVelocity()
+void UMVAnimInstanceBase::ApplyPendingSprintPivotVelocity(const float DeltaSeconds)
 {
-	if (!bPendingSprintPivotVelocity)
+	if (bPendingSprintPivotVelocity)
+	{
+		// 블렌드 아웃 다음 갱신에서 가속 램프 시작. 즉시 최고 속도는 회전 끝 포즈보다 캡슐이 먼저 튀어나가 보임
+		bPendingSprintPivotVelocity = false;
+		SprintPivotRampElapsed = 0.0f;
+		SprintPivotRampStartSpeed = CharcterMovementComponent ? CharcterMovementComponent->Velocity.Size2D() : 0.0f;
+	}
+
+	if (SprintPivotRampElapsed < 0.0f)
 	{
 		return;
 	}
 
-	bPendingSprintPivotVelocity = false;
 	if (!Character || !CharcterMovementComponent || !Character->bHasMovementInput || CurrentGait != EGait::Sprinting)
 	{
+		SprintPivotRampElapsed = -1.0f;
 		return;
 	}
 
+	SprintPivotRampElapsed += DeltaSeconds;
+	const float Alpha = SprintPivotRampDuration > KINDA_SMALL_NUMBER
+		? FMath::Clamp(SprintPivotRampElapsed / SprintPivotRampDuration, 0.0f, 1.0f)
+		: 1.0f;
+	const float MaxSpeed = CharcterMovementComponent->GetMaxSpeed();
+	const float TargetSpeed = FMath::Max(
+		CharcterMovementComponent->Velocity.Size2D(),
+		FMath::Lerp(SprintPivotRampStartSpeed, MaxSpeed, FMath::SmoothStep(0.0f, 1.0f, Alpha)));
 	const FVector Direction = CharcterMovementComponent->GetCurrentAcceleration().GetSafeNormal2D();
-	CharcterMovementComponent->Velocity = (Direction.IsNearlyZero() ? PendingSprintPivotDirection : Direction) * CharcterMovementComponent->GetMaxSpeed();
+	const FVector MoveDirection = Direction.IsNearlyZero() ? PendingSprintPivotDirection : Direction;
+	CharcterMovementComponent->Velocity = MoveDirection * TargetSpeed + FVector(0.0f, 0.0f, CharcterMovementComponent->Velocity.Z);
+
+	if (Alpha >= 1.0f)
+	{
+		SprintPivotRampElapsed = -1.0f;
+	}
 }
 
