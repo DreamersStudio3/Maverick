@@ -1,8 +1,8 @@
 ---
 제목: "기본 재화 회복과 소비"
 부제목: "HP·MP·스태미나 회복, 비치명 HP 비용, Exhaustion 계약"
-최근수정일: 2026-11-21
-최근수정자: "Kwon-Nahoo-Man"
+최근수정일: 2026-11-29
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick 아키텍처]]"
   - "[[Features/Combat/Skill/document|플레이어 스킬 구조]]"
@@ -20,6 +20,7 @@
 | MP 자연 회복 | 생존 캐릭터가 전투·행동 상태와 무관하게 초당 5 회복 | `CharacterStat.csv`의 `MPRecoveryPerSecond` |
 | 스태미나 자연 회복 | 회복 차단 조건 해제 시 초당 25 | `CharacterStat.csv`의 `StaminaRecoveryPerSecond` |
 | 고갈 회복 차단 | 양수 스태미나 소비로 0 도달 시 1.5초 | `CharacterStat.csv`의 `StaminaRecoveryDelay` |
+| 질주 반전 회복 | 플레이어 질주 반전 동안 소비 정지·자연 회복 허용, Exhaustion 차단 유지 | `AMVPlayerCharacter::CanRecoverStamina` |
 | 적중 MP 수급 | 유효 적중당 기본 2, 스킬별 행 값 적용 | `FMVSkillDataTableColumn::MpRecoveryPerHit` |
 | HP 비용 | 기본 0, 소비 후 HP 1 이상일 때만 실행 허용 | `FMVSkillDataTableColumn::HpCost` |
 
@@ -34,7 +35,7 @@
 flowchart TD
     Tick["생존 캐릭터의 재화 갱신"] --> MP["MP 자연 회복"]
     Tick --> Timer["Exhaustion 남은 시간 갱신"]
-    Timer --> Block{"Action 실행 · 이동 입력을 동반한 질주<br/>Exhaustion · 기존 회복 일시정지 중 하나"}
+    Timer --> Block{"Action 실행 · 질주 반전이 아닌 이동 입력 질주<br/>Exhaustion · 기존 회복 일시정지 중 하나"}
     Block -->|해당| Pause["스태미나 자연 회복 차단"]
     Block -->|미해당| Recover["스태미나 자연 회복"]
     Tick --> Player{"플레이어 · bEnableHPAutoRegen 켜짐<br/>현재 HP가 최대 HP 미만"}
@@ -44,14 +45,15 @@ flowchart TD
 | 소유자 | 책임 |
 |---|---|
 | `UMVStatComponent` | 수치 증감·상한, 비치명 HP 소비, Exhaustion 타이머 |
-| `AMVCharacterBase` | 이동 처리의 조기 반환과 독립된 회복 갱신, 행동·질주 회복 허용 판정 |
-| `AMVPlayerCharacter` | 플레이어 HP 자동재생 설정·회복, 질주 비용·허용 판정 |
+| `AMVCharacterBase` | 이동 처리의 조기 반환과 독립된 회복 갱신, 가상 `CanRecoverStamina`의 행동·질주 기본 판정 |
+| `AMVPlayerCharacter` | 플레이어 HP 자동재생 설정·회복, 질주 비용·허용 판정, 질주 반전 회복 허용 |
 | `UMVCombatComponent`·`UMVAbilityBase` | 실행 전 비용 검사·소비, 현재 공격의 적중 MP 수급 |
 | `UMVPlayerDodge` | Exhaustion 중 회피 비용 진입 차단 |
 
 - 행동 종료 기준: `IsActionRunning()` 해제, 이동·Idle 애니메이션 이름의 직접 검사 없음
 - 행동 중 질주 진입 차단, 이동 활성·질주·이동 입력·소모 허용 조건에서만 질주 비용 소비
 - Exhaustion 중 질주·회피·스태미나 회복 차단, 강제 양수 설정 시 고갈 해제
+- 질주 반전 구간: 가속·속도 내적 < -0.5 진입, 반전 몽타주의 감속·정지 구간 유지, 입력 방향 정렬(내적 > 0.5)과 최고 속도 90% 복귀 또는 질주·입력 해제·Action 실행 시 종료
 
 ## HP 자동재생 설정
 
