@@ -560,11 +560,14 @@ void AMVCharacterBase::UpdateRecoverableStats(float DeltaTime)
 		return;
 	}
 
+	StatComponent->TickRecoverableStats(DeltaTime, CanRecoverStamina());
+}
+
+bool AMVCharacterBase::CanRecoverStamina() const
+{
 	const bool bActionRunning = ActionComponent && ActionComponent->IsActionRunning();
 	const bool bIsActivelySprinting = Gait == EGait::Sprinting && bHasMovementInput;
-	const bool bAllowStaminaRecovery = !bActionRunning && !bIsActivelySprinting;
-
-	StatComponent->TickRecoverableStats(DeltaTime, bAllowStaminaRecovery);
+	return !bActionRunning && !bIsActivelySprinting;
 }
 
 void AMVCharacterBase::SetStrafeMode(bool StrafeModeOn)
