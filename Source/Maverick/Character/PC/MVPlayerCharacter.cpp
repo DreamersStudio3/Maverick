@@ -3,6 +3,7 @@
 
 #include "MVPlayerCharacter.h"
 #include "Character/PC/Camera/MVPlayerSprintCamera.h"
+#include "DataAsset/MVLocomotionStanceData.h"
 #include "Character/PC/Consumable/MVPlayerConsumable.h"
 #include "Character/PC/Dodge/MVPlayerDodge.h"
 #include "Character/PC/InteractionDetector/MVPlayerInteractionDetector.h"
@@ -464,6 +465,11 @@ void AMVPlayerCharacter::EndLockOnPawnRotationSuppression()
 {
 	LockOnPawnRotationSuppressionCount = FMath::Max(0, LockOnPawnRotationSuppressionCount - 1);
 	RefreshLockOnPawnRotationExtension();
+}
+
+void AMVPlayerCharacter::SetLocomotionStance(UMVLocomotionStanceData* NewStance)
+{
+	CurrentLocomotionStance = NewStance;
 }
 
 void AMVPlayerCharacter::RefreshLockOnPawnRotationExtension()
