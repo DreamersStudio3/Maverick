@@ -1,0 +1,39 @@
+# 스탠스별 로코모션 무브셋
+
+- 목표: 스탠스 무브셋을 한 번 정의하고 무기 레이어는 스탠스만 지정
+- 상태: `PDA_LocomotionStance`, `DA_LocomotionStance_000~082`(21개), 레이어 `LocomotionStance` 초기화 복사 구현. OneHand·DualWield는 001 지정. 081 시험에서 팔 자세 문제 확인, 수정 방향 결정 대기
+- 결정:
+  - BP 데이터 에셋(`S_LocomotionCycle` 재사용), `BlueprintInitializeAnimation`에서 기존 레이어 변수로 복사, 비어 있으면 개별 슬롯 유지
+  - 범위: Idle·Walk·Run·Sprint·SprintStop. 제자리 턴·RunStop 제외
+  - 스탠스 0만 대각 혼합본 포함
+- 확인된 문제(081):
+  - 이동·정지 중 팔 각도 변화: Cycle의 `BS_PC_LeanPose` 가산, NormalStop의 `AS_PC_StopAdditive` 메시 공간 가산이 팔까지 적용 추정
+  - 질주 반전: `Pivot_Sprint`가 공통 `AS_GB_Turn_026250_Root` 고정 재생, 스탠스별 026250 미사용
+  - 회피 종료: 공용 회피 몽타주 0.25초 선형 블렌드 아웃, 블렌드 프로필 없음
+- 조치:
+  - 팔 고정: 스탠스 `LeftArmIdleLock`·`RightArmIdleLock`(0~1) → 레이어 변수. `AnimLayer_Cycle`·`AnimLayer_Stop`·`AnimLayer_Idle` 출력에서 clavicle_l/r 이하를 스탠스 Idle로 덮는 레이어드 블렌드 2단(왼팔→오른팔)
+  - 기본값: 한손 전용·겸용(1,2,3,4,6,81) 오른팔 1, 양손 전용(5,7,8,9,11,12,16,17,19,54,59,63,66,82) 양팔 1, 공통 0은 0
+  - 이전 임시 마스크(Cycle 가산 마스킹, NormalStop 전용 Idle 덮기) 제거
+  - 질주 반전: 스탠스 `SprintPivotAnimation`(CSV 026250) → 레이어 초기화 시 `ABP_Base.SprintPivotAnimation`으로 전달, 기본값 공통 026250
+  - 회피: 스켈레톤 `BlendProfiles`가 MCP로 접근 불가, 사용자 블렌드 프로필 생성 후 몽타주 `BlendProfileOut` 지정 예정
+- 팔 각도 측정(081, 원본 FBX vs 현재 리타게터 재실행 vs 기존 에셋, 오른팔):
+  - 기존 에셋 = 재리타겟 결과 완전 일치, 후처리 변형 없음
+  - 리타겟 편차: 위팔 거상 +3~5°, 팔꿈치 굽힘 약 11° 감소(더 펴짐), 손 높이 소폭 상승. 모든 클립에 일정
+  - 원본 자체: Idle 위팔 거상 약 86°, Walk 85~95°, Run 102~108°, Sprint 83~107°
+- 뼈 마디 방향 오차(골반 기준 좌표계, 원본 vs 리타겟, 081 Idle·RunStop·Run·Sprint):
+  - 일정 오차: 오른쪽 아래팔 약 10°, 왼쪽 아래팔 4~7°, 오른쪽 쇄골 약 15°(원본 collar·clavicle·shoulder 3단 구조 차이)
+  - 위팔·다리·발 1~3°
+  - 자동 정렬(CHAIN_TO_CHAIN·MESH_TO_MESH)은 개선 미미, GLOBAL_ROTATION_AXES는 오른팔 반전
+  - 원본 팔꿈치 내각 약 52°, 리타겟 약 63°. 질주 팔 흔들림은 원본 데이터에 존재
+  - RunStop 뒤꿈치 높이 원본·리타겟 모두 일정, 실제 NormalStop은 Idle + `AS_PC_StopAdditive` 재생
+- 팔꿈치 보정:
+  - `RTG_C0000_to_Manny` 대상 포즈 `GroundedFeet_ElbowFix`(현재 포즈) 추가, `lowerarm_l/r`·`hand_l/r` 회전 오프셋을 원본 방향 오차 최소화로 산출. 기존 `GroundedFeet` 유지
+  - 스탠스 클립 310개 재리타겟 후 `lowerarm`·`lowerarm_twist_01/02`·`hand` 트랙만 덮어씀, 메타데이터 `GraceborneArmRetargetPose`. 백업 `Saved/GraceborneStances/elbowfix-backup`
+  - 아래팔·손목 오차 5~10° → 0.2~2°(001 Walk 오른쪽 아래팔 5.4°)
+  - 공통 세트 132개·무기 1,098개는 미적용
+- 정지 교체:
+  - 스탠스 `RunStopCycle`(F/B/L/R) → 레이어 변수, RunStop 클립 69개에 `enable_transition` 커브(종료 0.2초 전 0 → 0.1초 전 1)
+  - 메인 ABP가 가속 종료 프레임의 속도·Gait·락온·방향을 저장, 레이어 스레드 세이프 갱신에서 `SelectLayerRunStopSequence`로 선택
+  - `AnimLayer_Stop`: `bUseRunStop`이면 RunStop 시퀀스, 아니면 기존 Stop State. 걷기·고속 비락온 정지는 기존 경로
+- 위키 검토: 미정
+- 검증: 스탠스 교체 시 대기·걷기·달리기·질주 교체 PIE 사용자 확인
