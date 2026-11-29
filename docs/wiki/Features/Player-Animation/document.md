@@ -87,8 +87,27 @@ flowchart LR
 - 팔 고정 기본값: 한손 전용·겸용 스탠스 오른팔, 양손 전용 양팔, 000은 없음
 - 달리기 정지: 가속이 끊긴 프레임의 속도·Gait·락온·방향 스냅샷으로 `SelectLayerRunStopSequence`가 RunStop 선택
 - 걷기 정지와 비락온 고속 정지는 기존 Stop State 경로. RunStop 클립의 `enable_transition` 커브로 Idle 복귀
-- 081 오른어깨 거치: Idle·반전은 `_ShoulderCarry` 전용 시퀀스. `DT_Dodge_Player`의 1H 행은 081 전용 회피 몽타주 사용
-- 회피 행은 장비 스타일 기준이라 081이 아닌 한손 무기에도 같은 회피 적용. 스탠스 기준 선택은 후속 작업
+- 081 오른어깨 거치: Idle·반전은 `_ShoulderCarry` 전용 시퀀스, 회피는 081 전용 행
+
+### 스탠스 회피
+
+```mermaid
+flowchart LR
+    A[회피 입력] --> B{누운 상태?}
+    B -- 예 --> C[Chooser 탈출 회피]
+    B -- 아니오 --> D{스탠스 슬롯?}
+    D -- 있음 --> E[스탠스 행]
+    D -- 없음 --> F[Chooser·장비 스타일 행]
+    F -- 행 없음 --> G[맨손 BH 행]
+```
+
+- 기반 클래스: C++ `UMVLocomotionStanceData`의 `Dodge` 슬롯(Backstep, Roll, StepF/B/L/R). `PDA_LocomotionStance`의 부모
+- 슬롯은 `DT_Dodge_Player` 행 참조. 몽타주·스태미너 비용·중단 규칙은 행이 소유
+- 슬롯 선택: 이동 입력 없음 → Backstep, 락온·조준 → 방향 Step, 그 외 → Roll
+- 현재 스탠스: 레이어 `BlueprintInitializeAnimation` → `AMVPlayerCharacter::SetLocomotionStance`, 스탠스 없는 레이어는 None
+- 081 슬롯: `Dodge_P1_*_S081_*` 행. 공용 `1H` 행은 공용 `AM_GB_1H_*` 몽타주
+- 행이 없는 장비(GreatSword·Mage·Hammer 등)는 같은 테이블의 맨손 행으로 대체
+- Windows UE 5.8 PIE: 081 회피 3종, GreatSword 백스텝 대체, 누운 상태 탈출 회피 확인
 
 ### 팔꿈치 리타겟 보정
 
@@ -105,14 +124,14 @@ flowchart LR
     B --> C[Pivot_Sprint: PivotCheck·IsPivot·!PlayOn]
     C --> D[Turn_026250 동적 몽타주]
     D --> E[UpdateSprintPivotMontage: 전방·입력 내적 ≥ 0.9]
-    E --> F[루트 모션 차단, 0.2초 Inertialization 종료, 다음 애님 갱신에 질주 최고 속도 설정]
+    E --> F[루트 모션 차단, 0.2초 Inertialization 종료, 다음 애님 갱신부터 0.35초 질주 속도 램프]
     F --> G[몽타주 종료 시 PivotEnd로 잠금 해제]
 ```
 
 - `IsPivot`은 질주 전용. 걷기·달리기 방향 전환은 Pivot 상태 없이 Cycle 관성 블렌드
 - 2초 타이머 잠금 제거, 연속 반전마다 몽타주 재생
 - 재생 조건의 `IsPivot`은 블렌드 아웃 직후 Pivot 재진입에 의한 중복 재생 방지
-- 최고 속도 설정은 다음 애님 갱신 시작에 적용. 같은 프레임은 몽타주 루트 모션 속도가 덮어씀
+- 질주 속도 복귀는 다음 애님 갱신부터 0.35초 램프. 같은 프레임은 몽타주 루트 모션 속도가 덮어쓰고, 즉시 최고 속도는 캡슐이 앞으로 튀어나가 보임
 - 재생 클립: `ABP_Base.SprintPivotAnimation`, 레이어 초기화 시 스탠스 값 전달, 기본 공통 026250
 - Windows UE 5.8.4 PIE: 연속 질주 반전, 락온 Run A→D, W→S→S+D, L/R→대각 전환 확인
 - 반전 중 스태미나: 소비 정지·자연 회복, 기준은 [[Features/Resource-Recovery/document|기본 재화 회복과 소비]]
