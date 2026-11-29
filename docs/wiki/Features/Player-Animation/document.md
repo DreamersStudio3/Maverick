@@ -37,21 +37,21 @@ flowchart LR
 
 ## 모션 편집 위치
 
-장비별 Class Defaults의 오버라이드는 공통 부모 기본값보다 우선
+로코모션 모션은 스탠스 데이터 에셋에서만 수정. 레이어 슬롯은 Private 런타임 변수
 
 | 동작 | 에셋·위치 | 교체 대상 |
 |---|---|---|
-| 대기 | `Characters/AnimBP/AnimLayer/ABP_PlayerOneHand` → Class Defaults | `IdleAnimation` |
-| 걷기·달리기 | 같은 위치 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
-| 질주·질주 정지 | 같은 위치 | `SprintCycle`, `SprintStopAnimation` |
-| 낙하 | 같은 위치 | `FallStartAnimation`, `FallLoopAnimation` |
+| 대기 | 레이어 `LocomotionStance`가 가리키는 `Characters/AnimBP/Stance/DA_LocomotionStance_*` | `IdleAnimation`, `bUseOriginalIdlePose` |
+| 걷기·달리기 | 같은 에셋 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
+| 질주·질주 정지·달리기 정지 | 같은 에셋 | `SprintCycle`, `SprintStopAnimation`, `RunStopCycle` |
+| 낙하·에임 오프셋 | 같은 에셋 | `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose`, `AimOffset` |
+| 질주 반전 | 같은 에셋 | `SprintPivotAnimation` |
+| 회피 | 같은 에셋의 `Dodge` 슬롯 → `DT_Dodge_Player` 행 | 행의 `Montage`·비용·중단 규칙 |
 | 제자리 회전 | `ABP_PlayerAnimLayerBase` → `AnimLayer_Idle` → `Idle State` → `TurnInPlace_1/2` | 방향별 Select의 시퀀스 |
 | 일반 정지 | 같은 레이어 → `AnimLayer_Stop` → `Stop State` → `NormalStop` | Sequence Player의 Sequence |
 | 착지 | 같은 레이어 → `AnimLayer_FullBodyAdditive` → `FullBodyAdditive` → `Land` | 가산 착지 Sequence Player |
-| 질주 방향 반전 | `ABP_Base` → `Pivot_Sprint` | `Play Slot Animation as Dynamic Montage`의 Asset, 현재 `AS_GB_Turn_026250_Root` |
-| 구르기·방향 회피 | `Table/Dodge/Player/DT_Dodge_Player` | 해당 행의 `Montage` |
 
-쌍수 설정은 `ABP_PlayerDualWield`의 같은 기본값에서 수정
+레이어별 스탠스: 베이스·DualWield `001`, OneHand `081`, Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
 `ABP_Base`의 `BaseLayer → Locomotion States → Stop → Stop States`에도 정지 시퀀스 직접 참조가 남아 있어 공통 세트 교체 시 함께 확인
 현재 Cycle의 실제 재생은 `State_Cycle_Update`가 선택하는 `WalkCycle/RunCycle/SprintCycle`이며 BlendSpace 기본값만 바꿔서는 교체되지 않음
 
@@ -69,11 +69,11 @@ flowchart LR
 
 ## 스탠스 무브셋
 
-무기 레이어는 스탠스 데이터 하나만 지정. 비어 있으면 레이어 개별 슬롯 사용
+무기 레이어는 스탠스 데이터 하나만 지정. 레이어 슬롯·런타임 변수는 Private로 잠금
 
 - 클래스: `/Game/Characters/AnimBP/Stance/PDA_LocomotionStance`
-- 에셋: `DA_LocomotionStance_000~082` 21종, `WeaponStances/Graceborne-025-Stance-Motions.csv` 기준
-- 지정: 레이어 Class Defaults → `LocomotionStance`. 현재 OneHand 081, DualWield 001
+- 에셋: Graceborne `DA_LocomotionStance_000~082` 21종(`WeaponStances/Graceborne-025-Stance-Motions.csv` 기준), 기존 모션 `_Mage`·`_Hammer`·`_GreatSword`
+- 지정: 레이어 Class Defaults → `LocomotionStance`. 레이어 6종 모두 지정
 - 적용: 레이어 `BlueprintInitializeAnimation`에서 레이어 변수로 복사
 
 | 필드 | 용도 |
@@ -81,6 +81,9 @@ flowchart LR
 | `IdleAnimation`, `WalkCycle`, `RunCycle`, `SprintCycle`, `SprintStopAnimation` | 기존 레이어 슬롯 대체 |
 | `SprintPivotAnimation` | 질주 반전 몽타주, CSV 026250 |
 | `RunStopCycle` | 달리기 정지 F/B/L/R |
+| `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose` | 낙하, 낙하 중 오른팔 고정 자세 |
+| `AimOffset`, `bUseOriginalIdlePose` | 에임 오프셋, Idle 원본 재생 여부 |
+| `Dodge` | 회피 행 슬롯(C++ 기반 클래스 `UMVLocomotionStanceData`) |
 | `LeftArmIdleLock`, `RightArmIdleLock` | 0~1, 해당 팔을 스탠스 Idle 자세로 고정 |
 
 - 팔 고정: `AnimLayer_Cycle`·`AnimLayer_Stop`·`AnimLayer_Idle` 출력에서 clavicle 이하를 스탠스 Idle로 덮는 레이어드 블렌드 2단
