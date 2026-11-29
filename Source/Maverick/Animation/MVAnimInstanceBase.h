@@ -33,8 +33,8 @@ class UCharacterMovementComponent;
  *     GetLayerMovingDirection을 입력받는 레이어의 Orientation Warping이 보정한다.
  *
  * 질주 반전: 몽타주 재생(PivotCheck·IsPivot 동시 충족)과 재진입 잠금(PlayOn)은 ABP_Base.Pivot_Sprint가 소유한다.
- * UpdateSprintPivotMontage는 회전 완료 후 남은 정지 구간을 끊고 CharacterMovement 속도를
- * 질주 최고 속도로 맞춰 Cycle로 복귀시키며, 잠금은 몽타주 종료 시 ABP EventGraph가 PivotEnd로 해제한다.
+ * UpdateSprintPivotMontage는 회전 완료 후 남은 정지 구간을 끊고, 다음 애님 갱신 시작에 CharacterMovement 속도를
+ * 질주 최고 속도로 맞춰 Cycle로 복귀시키며(같은 프레임은 몽타주 루트 모션이 속도를 덮어씀), 잠금은 몽타주 종료 시 ABP EventGraph가 PivotEnd로 해제한다.
  */
 UCLASS()
 class MAVERICK_API UMVAnimInstanceBase : public UAnimInstance
@@ -187,6 +187,12 @@ public:
 public:
 	UPROPERTY(BlueprintReadOnly, Category = "AnimBPData_Pivot")
 	uint8 IsPivot : 1;
+
+	// 질주 반전 복귀 속도: 루트 모션 몽타주 갱신은 같은 프레임 이동 계산 전에 실행되므로 다음 갱신 시작에 적용
+private:
+	void ApplyPendingSprintPivotVelocity();
+	bool bPendingSprintPivotVelocity = false;
+	FVector PendingSprintPivotDirection = FVector::ZeroVector;
 
 	// Stop Entry Snapshot: 가속이 끊긴 프레임의 값. SelectLayerRunStopSequence가 정지 중 고정된 선택에 사용
 private:

@@ -104,6 +104,7 @@ void UMVAnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
 	}
 
 	ReceiveCharacterData();
+	ApplyPendingSprintPivotVelocity();
 	GetLocationData(DeltaSeconds);
 	GetVelocityData();
 	GetRotationData(DeltaSeconds);
@@ -388,10 +389,26 @@ void UMVAnimInstanceBase::UpdateSprintPivotMontage(UAnimMontage* PivotMontage, c
 	BlendOutSettings.BlendMode = EMontageBlendMode::Inertialization;
 	Montage_StopWithBlendSettings(BlendOutSettings, PivotMontage);
 
-	// 반전 몽타주가 감속을 대신했으므로 가속 구간 없이 현재 질주 최고 속도로 복귀한다.
-	if (CharcterMovementComponent)
+	// 반전 몽타주가 감속을 대신했으므로 가속 구간 없이 질주 최고 속도로 복귀한다.
+	// 이번 프레임 속도는 이미 추출된 몽타주 루트 모션이 덮어쓰므로 다음 갱신 시작에 적용한다.
+	bPendingSprintPivotVelocity = true;
+	PendingSprintPivotDirection = Acceleration2D;
+}
+
+void UMVAnimInstanceBase::ApplyPendingSprintPivotVelocity()
+{
+	if (!bPendingSprintPivotVelocity)
 	{
-		CharcterMovementComponent->Velocity = Acceleration2D * CharcterMovementComponent->GetMaxSpeed();
+		return;
 	}
+
+	bPendingSprintPivotVelocity = false;
+	if (!Character || !CharcterMovementComponent || !Character->bHasMovementInput || CurrentGait != EGait::Sprinting)
+	{
+		return;
+	}
+
+	const FVector Direction = CharcterMovementComponent->GetCurrentAcceleration().GetSafeNormal2D();
+	CharcterMovementComponent->Velocity = (Direction.IsNearlyZero() ? PendingSprintPivotDirection : Direction) * CharcterMovementComponent->GetMaxSpeed();
 }
 
