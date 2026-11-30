@@ -9,6 +9,16 @@
 - 분류: Turn / AdapterDodge / DiagonalDodge / EscapeDodge / Idle / Walk / Run / SprintAndStop / FallAndLand / KnockdownAndRecovery / Heal
 - 기존 BareHand·OneHand·DualWield 에셋 유지, 동일 회피 시퀀스의 테스트 사본 6개 통합
 
+## 무기 자세별 대기·이동
+
+- [무기별 한손·양손 자세와 Idle 경로](WeaponStances/Graceborne-025-Weapon-Stances.csv) — 무기 이름 61종, 장비 파라미터 62행, 자세 21종
+- [자세별 동작과 시퀀스 경로](WeaponStances/Graceborne-025-Stance-Motions.csv) — 21개 자세, 384슬롯. 자세 시퀀스 310개와 기존 공통 시퀀스 24개 참조
+- 자세마다 기본 Walk·Run 전후좌우 각 4개, Sprint 전방 1개. 대기·정지·회전은 해당 자세의 슬롯 유지
+- 이름 예시 `AS_GB_Stance081_Run_Forward`. 공유하는 클립은 한 경로로 연결하며, 원본 슬롯과 HKX ID는 이동 표에서 확인
+- 장비 행의 한손·양손 자세는 독립 지정. Bonewheel과 Logarius' Wheel은 081/082, Stephen's Coffin은 081/066
+- 원본에 손가락 트랙이 없는 동작은 해당 자세 Idle의 그립 사용. 그립이 다른 공유 동작은 자세별 시퀀스로 구분
+- 공격은 [무기 모션 표](Weapons/Graceborne-025-Weapon-Motions.csv)에서 무기 이름과 동작으로 조회
+
 ## 게임플레이 연결
 
 - 메인 `ABP_Base`와 BloodBorne 기본 레이어 연결, Mage·Hammer 분기와 회피 테이블 참조 유지

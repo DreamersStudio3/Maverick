@@ -198,6 +198,7 @@ protected:
 	void SetStrafeMode(bool StrafeModeOn);
 	virtual void BindDamageHandlers();
 	virtual void UpdateRecoverableStats(float DeltaTime);
+	virtual bool CanRecoverStamina() const;
 	virtual bool CanUseSprint() const;
 	virtual bool ShouldForceWalkGait() const;
 	

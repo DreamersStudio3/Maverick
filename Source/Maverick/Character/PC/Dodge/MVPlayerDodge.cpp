@@ -6,6 +6,7 @@
 #include "Components/MVActionComponent.h"
 #include "Components/MVInputManagerComponent.h"
 #include "Components/MVStatComponent.h"
+#include "DataAsset/MVLocomotionStanceData.h"
 #include "Engine/DataTable.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Tables/MVTableManager.h"
@@ -644,9 +645,18 @@ bool UMVPlayerDodge::ResolveDodgeActionRowHandle(
 	FMVDodgeActionRowHandle& OutActionRowHandle)
 {
 	OutActionRowHandle.Reset();
-	if (EvaluateDodgeChooserActionRowHandle(DodgeInput, OutActionRowHandle))
+
+	// 1) 현재 스탠스 회피 슬롯. 누운 상태의 탈출 회피는 Chooser가 소유하므로 제외
+	if (TryResolveStanceDodgeActionRowHandle(DodgeInput, OutActionRowHandle))
 	{
 		return true;
+	}
+
+	// 2) Chooser. 행이 실제로 없으면 맨손 행으로 대체
+	if (EvaluateDodgeChooserActionRowHandle(DodgeInput, OutActionRowHandle))
+	{
+		return IsDodgeActionRowAvailable(OutActionRowHandle)
+			|| TryResolveBareHandDodgeActionRowHandle(DodgeInput, OutActionRowHandle);
 	}
 
 	if (!bUseNamingConventionWhenChooserUnavailable)
@@ -686,7 +696,58 @@ bool UMVPlayerDodge::ResolveDodgeActionRowHandle(
 
 	OutActionRowHandle.ActionRow.DataTable = const_cast<UDataTable*>(ActionDataTable);
 	OutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(*OwnerCharacter, DodgeInput, DefaultDodgeRowIndex);
-	return OutActionRowHandle.IsValid();
+	return IsDodgeActionRowAvailable(OutActionRowHandle)
+		|| TryResolveBareHandDodgeActionRowHandle(DodgeInput, OutActionRowHandle);
+}
+
+bool UMVPlayerDodge::TryResolveStanceDodgeActionRowHandle(
+	const FMVDodgeInputContext& DodgeInput,
+	FMVDodgeActionRowHandle& OutActionRowHandle) const
+{
+	const AMVPlayerCharacter* OwnerCharacter = GetPlayerCharacter();
+	const UMVLocomotionStanceData* Stance = OwnerCharacter ? OwnerCharacter->GetLocomotionStance() : nullptr;
+	if (!Stance || OwnerCharacter->GetCharacterIsLying())
+	{
+		return false;
+	}
+
+	const FMVDodgeActionRowHandle* Slot = Stance->Dodge.FindSlot(
+		DodgeInput.bHasMovementInput,
+		DodgeInput.bUsesStep,
+		DodgeInput.RowDirection);
+	if (!Slot || !IsDodgeActionRowAvailable(*Slot))
+	{
+		return false;
+	}
+
+	OutActionRowHandle = *Slot;
+	return true;
+}
+
+bool UMVPlayerDodge::TryResolveBareHandDodgeActionRowHandle(
+	const FMVDodgeInputContext& DodgeInput,
+	FMVDodgeActionRowHandle& InOutActionRowHandle) const
+{
+	// 스탠스 슬롯·스타일 행이 모두 없는 장비(Mage·Hammer·GreatSword 등)는 같은 테이블의 맨손 행 사용
+	const AMVCharacterBase* OwnerCharacter = GetPlayerCharacter();
+	if (!OwnerCharacter || !InOutActionRowHandle.ActionRow.DataTable)
+	{
+		return false;
+	}
+
+	InOutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(
+		*OwnerCharacter,
+		DodgeInput,
+		DefaultDodgeRowIndex,
+		EMVEquippedStyle::BareHand);
+	InOutActionRowHandle.StartSection = NAME_None;
+	return IsDodgeActionRowAvailable(InOutActionRowHandle);
+}
+
+bool UMVPlayerDodge::IsDodgeActionRowAvailable(const FMVDodgeActionRowHandle& ActionRowHandle)
+{
+	return ActionRowHandle.IsValid()
+		&& ActionRowHandle.ActionRow.DataTable->FindRowUnchecked(ActionRowHandle.ActionRow.RowName) != nullptr;
 }
 
 bool UMVPlayerDodge::EvaluateDodgeChooserActionRowHandle(
@@ -795,7 +856,8 @@ FName UMVPlayerDodge::MakeDodgeActionTableName(const UDataTable* ActionDataTable
 FName UMVPlayerDodge::MakeDodgeActionRowName(
 	const AMVCharacterBase& OwnerCharacter,
 	const FMVDodgeInputContext& DodgeInput,
-	const int32 Index) const
+	const int32 Index,
+	const EMVEquippedStyle StyleOverride) const
 {
 	const FString CharacterIndexCodeToken = DodgeCharacterIndexCodeToTableToken(OwnerCharacter.GetCharacterIndexCode());
 	if (CharacterIndexCodeToken.IsEmpty())
@@ -803,7 +865,8 @@ FName UMVPlayerDodge::MakeDodgeActionRowName(
 		return NAME_None;
 	}
 
-	const FString EquippedStyleToken = DodgeEquippedStyleToRowToken(OwnerCharacter.GetEquippedStyle());
+	const FString EquippedStyleToken = DodgeEquippedStyleToRowToken(
+		StyleOverride != EMVEquippedStyle::None ? StyleOverride : OwnerCharacter.GetEquippedStyle());
 	
 	if (EquippedStyleToken.IsEmpty())
 	{

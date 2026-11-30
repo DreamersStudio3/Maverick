@@ -1,8 +1,8 @@
 ---
 제목: "플레이어 애니메이션 교체"
 부제목: "기본 로코모션 레이어와 액션 몽타주의 편집 위치"
-최근수정일: 2026-11-27
-최근수정자: "Codex"
+최근수정일: 2026-11-30
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
 ---
@@ -37,23 +37,116 @@ flowchart LR
 
 ## 모션 편집 위치
 
-장비별 Class Defaults의 오버라이드는 공통 부모 기본값보다 우선
+로코모션 모션은 스탠스 데이터 에셋에서만 수정. 레이어 슬롯은 Private 런타임 변수
 
 | 동작 | 에셋·위치 | 교체 대상 |
 |---|---|---|
-| 대기 | `Characters/AnimBP/AnimLayer/ABP_PlayerOneHand` → Class Defaults | `IdleAnimation` |
-| 걷기·달리기 | 같은 위치 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
-| 질주·질주 정지 | 같은 위치 | `SprintCycle`, `SprintStopAnimation` |
-| 낙하 | 같은 위치 | `FallStartAnimation`, `FallLoopAnimation` |
+| 대기 | 레이어 `LocomotionStance`가 가리키는 `Characters/AnimBP/Stance/DA_LocomotionStance_*` | `IdleAnimation`, `bUseOriginalIdlePose` |
+| 걷기·달리기 | 같은 에셋 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
+| 질주·질주 정지·달리기 정지 | 같은 에셋 | `SprintCycle`, `SprintStopAnimation`, `RunStopCycle` |
+| 낙하·에임 오프셋 | 같은 에셋 | `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose`, `AimOffset` |
+| 질주 반전 | 같은 에셋 | `SprintPivotAnimation` |
+| 회피 | 같은 에셋의 `Dodge` 슬롯 → `DT_Dodge_Player` 행 | 행의 `Montage`·비용·중단 규칙 |
 | 제자리 회전 | `ABP_PlayerAnimLayerBase` → `AnimLayer_Idle` → `Idle State` → `TurnInPlace_1/2` | 방향별 Select의 시퀀스 |
 | 일반 정지 | 같은 레이어 → `AnimLayer_Stop` → `Stop State` → `NormalStop` | Sequence Player의 Sequence |
 | 착지 | 같은 레이어 → `AnimLayer_FullBodyAdditive` → `FullBodyAdditive` → `Land` | 가산 착지 Sequence Player |
-| 질주 방향 반전 | `ABP_Base` → `Pivot_Sprint` | `Play Slot Animation as Dynamic Montage`의 Asset |
-| 구르기·방향 회피 | `Table/Dodge/Player/DT_Dodge_Player` | 해당 행의 `Montage` |
 
-쌍수 설정은 `ABP_PlayerDualWield`의 같은 기본값에서 수정
+레이어별 스탠스: 베이스·DualWield `001`, OneHand `081`, Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
 `ABP_Base`의 `BaseLayer → Locomotion States → Stop → Stop States`에도 정지 시퀀스 직접 참조가 남아 있어 공통 세트 교체 시 함께 확인
 현재 Cycle의 실제 재생은 `State_Cycle_Update`가 선택하는 `WalkCycle/RunCycle/SprintCycle`이며 BlendSpace 기본값만 바꿔서는 교체되지 않음
+
+## Cycle 방향 폴백
+
+대각 슬롯은 선택 항목. 비워 두면 4방향 클립과 Orientation Warping으로 대체
+
+- 선택: `State_Cycle_Update`·`State_Pivot_Update` → `UMVAnimInstanceBase::SelectLayerCycleSequence`
+- 순서: 현재 8방향 슬롯 → `CycleCardinalDirection` 슬롯 → F 슬롯
+- `CycleCardinalDirection`: FR/FL은 F, BR/BL은 B. 측면 경계 67.5°/112.5°, 히스테리시스 5°
+- 하체 각도 보정: `AnimLayer_Cycle`의 Orientation Warping(Graph 모드), 입력 `GetLayerMovingDirection`
+- Graph 모드는 시퀀스 루트 모션 방향 기준. Stance 시퀀스 포함 `bEnableRootMotion` 필요
+- 최대 워핑각 72.5°, 노드의 `LocomotionAngleDeltaThreshold` 75° 미만 유지
+- 방향 각도는 락온(`WantsToStrafe`)에서만 계산, 자유 이동은 항상 F
+
+## 스탠스 무브셋
+
+무기 레이어는 스탠스 데이터 하나만 지정. 레이어 슬롯·런타임 변수는 Private로 잠금
+
+- 클래스: `/Game/Characters/AnimBP/Stance/PDA_LocomotionStance`
+- 에셋: Graceborne `DA_LocomotionStance_000~082` 21종(`WeaponStances/Graceborne-025-Stance-Motions.csv` 기준), 기존 모션 `_Mage`·`_Hammer`·`_GreatSword`
+- 지정: 레이어 Class Defaults → `LocomotionStance`. 레이어 6종 모두 지정
+- 적용: 레이어 `BlueprintInitializeAnimation`에서 레이어 변수로 복사
+
+| 필드 | 용도 |
+|---|---|
+| `IdleAnimation`, `WalkCycle`, `RunCycle`, `SprintCycle`, `SprintStopAnimation` | 기존 레이어 슬롯 대체 |
+| `SprintPivotAnimation` | 질주 반전 몽타주, CSV 026250 |
+| `RunStopCycle` | 달리기 정지 F/B/L/R. 현재 레이어 미사용, 선택 로직은 ABP에서 구현 예정 |
+| `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose` | 낙하, 낙하 중 오른팔 고정 자세 |
+| `AimOffset`, `bUseOriginalIdlePose` | 에임 오프셋, Idle 원본 재생 여부 |
+| `Dodge` | 회피 행 슬롯(C++ 기반 클래스 `UMVLocomotionStanceData`) |
+| `LeftArmIdleLock`, `RightArmIdleLock` | 0~1, 해당 팔을 스탠스 Idle 자세로 고정 |
+
+- 팔 고정: `AnimLayer_Cycle`·`AnimLayer_Stop`·`AnimLayer_Idle` 출력에서 clavicle 이하를 스탠스 Idle로 덮는 레이어드 블렌드 2단
+- 팔 고정 기본값: 한손 전용·겸용 스탠스 오른팔, 양손 전용 양팔, 000은 없음
+- 정지: `AnimLayer_Stop` Stop State 경로만 사용. `UMVAnimInstanceBase`는 값 계산만 담당하고 RunStop 선택 분기는 ABP 소관
+- 081 오른어깨 거치: Idle·반전은 `_ShoulderCarry` 전용 시퀀스, 회피는 081 전용 행
+
+### 스탠스 회피
+
+```mermaid
+flowchart LR
+    A[회피 입력] --> B{누운 상태?}
+    B -- 예 --> C[Chooser 탈출 회피]
+    B -- 아니오 --> D{스탠스 슬롯?}
+    D -- 있음 --> E[스탠스 행]
+    D -- 없음 --> F[Chooser·장비 스타일 행]
+    F -- 행 없음 --> G[맨손 BH 행]
+```
+
+- 기반 클래스: C++ `UMVLocomotionStanceData`의 `Dodge` 슬롯(Backstep, Roll, StepF/B/L/R). `PDA_LocomotionStance`의 부모
+- 슬롯은 `DT_Dodge_Player` 행 참조. 몽타주·스태미너 비용·중단 규칙은 행이 소유
+- 슬롯 선택: 이동 입력 없음 → Backstep, 락온·조준 → 방향 Step, 그 외 → Roll
+- 현재 스탠스: 레이어 `BlueprintInitializeAnimation` → `AMVPlayerCharacter::SetLocomotionStance`, 스탠스 없는 레이어는 None
+- 081 슬롯: `Dodge_P1_*_S081_*` 행. 공용 `1H` 행은 공용 `AM_GB_1H_*` 몽타주
+- 행이 없는 장비(GreatSword·Mage·Hammer 등)는 같은 테이블의 맨손 행으로 대체
+- Windows UE 5.8 PIE: 081 회피 3종, GreatSword 백스텝 대체, 누운 상태 탈출 회피 확인
+
+### 팔꿈치 리타겟 보정
+
+- `RTG_C0000_to_Manny` 대상 포즈 `GroundedFeet_ElbowFix`: `lowerarm`·`hand` 회전 오프셋으로 원본 아래팔·손목 방향 일치
+- 스탠스 시퀀스 310개에 아래팔·손 트랙만 재리타겟 반영, 메타데이터 `GraceborneArmRetargetPose`
+- 공통 세트·무기 시퀀스는 기존 포즈 결과 유지
+- Graceborne에는 블러드본식 팔 90° 거치 원본이 없음. 081 거치 각도는 시퀀스 직접 편집으로 확정
+
+## 질주 반전
+
+```mermaid
+flowchart LR
+    A[질주 중 가속·속도 반대: IsPivot] --> B[Pivot_1 진입: PivotCheck]
+    B --> C[Pivot_Sprint: PivotCheck·IsPivot·!PlayOn]
+    C --> D[Turn_026250 동적 몽타주]
+    D --> E[UpdateSprintPivotMontage: 전방·입력 내적 ≥ 0.9]
+    E --> F[루트 모션 차단, 0.2초 Inertialization 종료, 다음 애님 갱신부터 0.35초 질주 속도 램프]
+    F --> G[몽타주 종료 시 PivotEnd로 잠금 해제]
+```
+
+- `IsPivot`은 질주 전용. 걷기·달리기 방향 전환은 Pivot 상태 없이 Cycle 관성 블렌드
+- 2초 타이머 잠금 제거, 연속 반전마다 몽타주 재생
+- 재생 조건의 `IsPivot`은 블렌드 아웃 직후 Pivot 재진입에 의한 중복 재생 방지
+- 질주 속도 복귀는 다음 애님 갱신부터 0.35초 램프. 같은 프레임은 몽타주 루트 모션 속도가 덮어쓰고, 즉시 최고 속도는 캡슐이 앞으로 튀어나가 보임
+- 재생 클립: `ABP_Base.SprintPivotAnimation`, 레이어 초기화 시 스탠스 값 전달, 기본 공통 026250
+- Windows UE 5.8.4 PIE: 연속 질주 반전, 락온 Run A→D, W→S→S+D, L/R→대각 전환 확인
+- 반전 중 스태미나: 소비 정지·자연 회복, 기준은 [[Features/Resource-Recovery/document|기본 재화 회복과 소비]]
+
+## 질주 카메라 랙
+
+- 목적: 질주 중 캐릭터를 화면 중앙에 고정하지 않고 진행 방향 앞쪽으로 밀어 속도감 확보
+- 소유: `AMVPlayerCharacter`의 `UMVPlayerSprintCamera` 서브모듈, BP `SpringArm` 위치 랙만 조정
+- 기본값: BeginPlay 시 SpringArm 랙 설정 캐시, 현재 BP 값은 랙 켜짐·속도 6·최대 거리 무제한
+- 질주 가중치: Gait `Sprinting`·이동 입력 시 초당 3으로 증가, 해제 시 초당 1.5로 감소
+- 적용: `CameraLagSpeed`는 기본값↔`SprintCameraLagSpeed`(3) 보간, 가중치 > 0이면 `CameraLagMaxDistance` 220
+- 락온 중 기본값 유지, `bApplyWhileLockedOn`으로 전환. 회전 랙·ControlRotation 미변경
+- 조정 위치: `BP_ThirdPersonCharacter` 기본값의 `SprintCamera` 항목
 
 ## 일반 포즈와 가산 포즈
 
