@@ -82,6 +82,14 @@ bool FMVSkillSelectionWidgetContractTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Overview disables apply"), Window->ApplyButton->GetIsEnabled());
 	TestEqual(TEXT("Focus returns to Q"), Window->NativeGetDesiredFocusTarget(),
 		static_cast<UWidget*>(Window->SlotButtons[1].Get()));
+	Window->PreviousWeaponButton->SetVisibility(ESlateVisibility::Visible);
+	Window->NextWeaponButton->SetVisibility(ESlateVisibility::Visible);
+	Window->UpdateNavigation();
+	for (const auto& Tab : Window->SlotButtons)
+	{
+		TestTrue(TEXT("Overview left goes directly to previous weapon"), Tab->Navigation->Left.Widget.Get() == Window->PreviousWeaponButton);
+		TestTrue(TEXT("Overview right goes directly to next weapon"), Tab->Navigation->Right.Widget.Get() == Window->NextWeaponButton);
+	}
 
 	Window->SetDetailDescription(FText::FromString(TEXT("체력 < 30% & 1.5초\n효과 유지")));
 	TestEqual(TEXT("Rich detail preserves text and highlights numbers"), Window->PreviewDescription->GetText().ToString(),
@@ -94,6 +102,7 @@ bool FMVSkillSelectionWidgetContractTest::RunTest(const FString& Parameters)
 		Entry->Initialize();
 		return Entry;
 	};
+	Window->bCandidatesOpen = true;
 	for (int32 Count : {0, 1, 3, 4, 5})
 	{
 		Window->ResetCandidateEntries();
@@ -106,7 +115,15 @@ bool FMVSkillSelectionWidgetContractTest::RunTest(const FString& Parameters)
 				const auto* GridSlot = CastChecked<UUniformGridSlot>(Window->CandidateEntries[Index]->Slot);
 				TestEqual(TEXT("Candidate column fits available width"), GridSlot->GetColumn(), Index % Window->CandidateColumns);
 				TestEqual(TEXT("Candidate row wraps"), GridSlot->GetRow(), Index / Window->CandidateColumns);
-
+				const auto* Nav = Window->CandidateEntries[Index]->Navigation.Get();
+				if (Index % Window->CandidateColumns == 0)
+					TestEqual(TEXT("Candidate left boundary stops"), Nav->Left.Rule, EUINavigationRule::Stop);
+				if (Index < Window->CandidateColumns)
+					TestEqual(TEXT("Candidate top boundary stops"), Nav->Up.Rule, EUINavigationRule::Stop);
+				if ((Index + 1) % Window->CandidateColumns == 0 || Index + 1 == Count)
+					TestEqual(TEXT("Candidate right boundary stops"), Nav->Right.Rule, EUINavigationRule::Stop);
+				if (Index / Window->CandidateColumns == (Count - 1) / Window->CandidateColumns)
+					TestEqual(TEXT("Candidate bottom without clear stops"), Nav->Down.Rule, EUINavigationRule::Stop);
 			}
 		}
 	}
@@ -118,11 +135,22 @@ bool FMVSkillSelectionWidgetContractTest::RunTest(const FString& Parameters)
 	auto* StaleEntry = Window->CandidateEntries[0].Get();
 	Window->ResetCandidateEntries();
 	TestFalse(TEXT("Previous list candidate rejected"), Window->IsCurrentCandidate(StaleEntry));
+	TestEqual(TEXT("Empty candidates keep focus in the open window"), Window->NativeGetDesiredFocusTarget(), static_cast<UWidget*>(Window));
 	auto* Clear = MakeEntry();
 	Clear->SetClearSelection({});
 	Window->AddEntry(Clear);
 	TestTrue(TEXT("Clear action belongs to current list"), Window->IsCurrentCandidate(Clear));
 	TestTrue(TEXT("Clear action is outside grid"), Clear->GetParent() == Window->CandidateContent);
+	Window->UpdateNavigation();
+	TestEqual(TEXT("Clear left cannot leave candidates"), Clear->Navigation->Left.Rule, EUINavigationRule::Stop);
+	TestEqual(TEXT("Clear right cannot reach footer"), Clear->Navigation->Right.Rule, EUINavigationRule::Stop);
+	TestEqual(TEXT("Clear bottom cannot leave candidates"), Clear->Navigation->Down.Rule, EUINavigationRule::Stop);
+	TestEqual(TEXT("Clear without regular candidates stops upward"), Clear->Navigation->Up.Rule, EUINavigationRule::Stop);
+	for (EUINavigation Direction : {EUINavigation::Left, EUINavigation::Right, EUINavigation::Up, EUINavigation::Down})
+	{
+		TestEqual(TEXT("Candidate mode stops root spatial navigation"), Window->Navigation->GetNavigationData(Direction).Rule, EUINavigationRule::Stop);
+		TestTrue(TEXT("Weapon focus returns into open candidates"), Window->PreviousWeaponButton->Navigation->GetNavigationData(Direction).Widget.Get() == Clear);
+	}
 	Window->ResetCandidateEntries();
 
 	Window->bCandidatesOpen = true;
