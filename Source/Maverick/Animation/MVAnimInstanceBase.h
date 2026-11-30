@@ -26,8 +26,6 @@ class UCharacterMovementComponent;
  *   - CycleCardinalDirection: 히스테리시스 5°의 4방향(F/R/B/L). FR/FL은 F, BR/BL은 B로 묶고
  *     측면 경계는 67.5°/112.5°. 빈 대각 슬롯의 대체 기준.
  *   - IsPivot: 질주 중 가속과 속도가 반대일 때만 참. 걷기·달리기 방향 전환은 Cycle 관성 블렌드로 처리.
- *   - SelectLayerRunStopSequence: 가속이 끊긴 프레임의 속도·Gait·락온·방향 스냅샷으로 스탠스 RunStop 4방향 선택.
- *     걷기·고속 비락온 정지는 기존 Stop State 경로. 레이어 BlueprintThreadSafeUpdateAnimation에서 매 프레임 호출.
  *   - SelectLayerCycleSequence: 레이어 스레드 세이프 갱신에서 self 기준으로 메인 ABP를 찾아 호출.
  *     8방향 슬롯 우선, 빈 슬롯은 4방향 슬롯으로 대체하며 실제 이동 각도와의 차이는
  *     GetLayerMovingDirection을 입력받는 레이어의 Orientation Warping이 보정한다.
@@ -54,7 +52,6 @@ private:
 	void GetCharacterStateData();
 	void CalculatePivotState();
 	void UpdateCycleCardinalDirection();
-	void LatchStopEntrySnapshot();
 
 	static const UMVAnimInstanceBase* ResolveMainAnimInstance(const UAnimInstance* LayerInstance);
 
@@ -81,19 +78,6 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, Category = "AnimBPData_Pivot")
 	void UpdateSprintPivotMontage(UAnimMontage* PivotMontage, float BlendOutTime = 0.2f, float FacingDotThreshold = 0.9f, float MinPlayTime = 0.3f);
-
-	/**
-	 * 달리기 정지에 쓸 스탠스 RunStop 시퀀스를 고른다. 걷기, 락온이 아닌 고속 정지(SprintStop 경로)는 제외한다.
-	 * 방향은 이동 각도의 최근접 4방향, 해당 슬롯이 없으면 F. 사용 불가면 bUseRunStop=false, nullptr.
-	 */
-	UFUNCTION(BlueprintPure, Category = "AnimBPData_Velocity", meta = (BlueprintThreadSafe, DefaultToSelf = "LayerInstance", HidePin = "LayerInstance"))
-	static UAnimSequence* SelectLayerRunStopSequence(
-		const UAnimInstance* LayerInstance,
-		UAnimSequence* F,
-		UAnimSequence* B,
-		UAnimSequence* L,
-		UAnimSequence* R,
-		bool& bUseRunStop);
 
 	/** Linked Layer의 Orientation Warping 입력용 메인 ABP MovingDirection. 메인 ABP가 없으면 0 */
 	UFUNCTION(BlueprintPure, Category = "AnimBPData_Velocity", meta = (BlueprintThreadSafe, DefaultToSelf = "LayerInstance", HidePin = "LayerInstance"))
@@ -196,13 +180,5 @@ private:
 	float SprintPivotRampDuration = 0.0f;
 	float SprintPivotRampElapsed = -1.0f;
 	float SprintPivotRampStartSpeed = 0.0f;
-
-	// Stop Entry Snapshot: 가속이 끊긴 프레임의 값. SelectLayerRunStopSequence가 정지 중 고정된 선택에 사용
-private:
-	bool bWasAccelerating = false;
-	float StopEntryGroundSpeed = 0.0f;
-	float StopEntryMovingDirection = 0.0f;
-	EGait StopEntryGait = EGait::Walking;
-	bool bStopEntryStrafing = false;
 
 };

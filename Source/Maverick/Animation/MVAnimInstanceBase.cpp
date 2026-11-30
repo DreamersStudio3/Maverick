@@ -115,20 +115,6 @@ void UMVAnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
 	GetCharacterStateData();
 	CalculatePivotState();
 	UpdateCycleCardinalDirection();
-	LatchStopEntrySnapshot();
-}
-
-void UMVAnimInstanceBase::LatchStopEntrySnapshot()
-{
-	const bool bAccelerating = IsAccelerating;
-	if (bWasAccelerating && !bAccelerating)
-	{
-		StopEntryGroundSpeed = GroundSpeed;
-		StopEntryMovingDirection = MovingDirection;
-		StopEntryGait = CurrentGait;
-		bStopEntryStrafing = CharacterInputState.WantsToStrafe || CharacterInputState.WantsToAim;
-	}
-	bWasAccelerating = bAccelerating;
 }
 
 void UMVAnimInstanceBase::ReceiveCharacterData()
@@ -286,40 +272,6 @@ const UMVAnimInstanceBase* UMVAnimInstanceBase::ResolveMainAnimInstance(const UA
 {
 	const USkeletalMeshComponent* MeshComponent = LayerInstance ? LayerInstance->GetOwningComponent() : nullptr;
 	return MeshComponent ? Cast<UMVAnimInstanceBase>(MeshComponent->GetAnimInstance()) : nullptr;
-}
-
-UAnimSequence* UMVAnimInstanceBase::SelectLayerRunStopSequence(
-	const UAnimInstance* LayerInstance,
-	UAnimSequence* F,
-	UAnimSequence* B,
-	UAnimSequence* L,
-	UAnimSequence* R,
-	bool& bUseRunStop)
-{
-	// ABP_PlayerAnimLayerBase Stop State의 Pre-Stop → SprintStop 조건(속도 > 400, 락온 아님)과 겹치지 않게 맞춘다.
-	constexpr float RunStopSprintSpeedThreshold = 400.0f;
-
-	bUseRunStop = false;
-	const UMVAnimInstanceBase* MainInstance = ResolveMainAnimInstance(LayerInstance);
-	if (!MainInstance || MainInstance->StopEntryGait == EGait::Walking)
-	{
-		return nullptr;
-	}
-
-	if (!MainInstance->bStopEntryStrafing && MainInstance->StopEntryGroundSpeed > RunStopSprintSpeedThreshold)
-	{
-		return nullptr;
-	}
-
-	const float EntryDirection = MainInstance->StopEntryMovingDirection;
-	const float AbsAngle = FMath::Abs(EntryDirection);
-	UAnimSequence* DirectionSequence = AbsAngle <= 45.0f ? F
-		: AbsAngle >= 135.0f ? B
-		: EntryDirection > 0.0f ? R : L;
-
-	UAnimSequence* Selected = DirectionSequence ? DirectionSequence : F;
-	bUseRunStop = Selected != nullptr;
-	return Selected;
 }
 
 float UMVAnimInstanceBase::GetLayerMovingDirection(const UAnimInstance* LayerInstance)

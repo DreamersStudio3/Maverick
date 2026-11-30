@@ -10,6 +10,7 @@
   - 081 전용 행 `Dodge_P1_*_S081_*` 6개 분리, 공용 1H 행은 공용 몽타주 복귀
   - 스탠스 필드에 낙하 2종·`FallBasePose`·`AimOffset`·`bUseOriginalIdlePose` 추가, Mage·Hammer·GreatSword 전용 스탠스 에셋 생성
   - 레이어 6종 모두 스탠스 지정(베이스·쌍수 001, 한손 081, Mage·Hammer·GreatSword 전용). 슬롯·런타임 변수는 Private
+- 코드 리뷰 반영: `UMVAnimInstanceBase::SelectLayerRunStopSequence`·정지 진입 스냅샷 삭제, 레이어 RunStop 분기·`RunStopSequence`·`bUseRunStop` 제거. `RunStopCycle` 데이터 유지, RunStop은 팀원이 ABP에서 구현
 - 위키 검토: `갱신: docs/wiki/Features/Player-Animation/document.md`
 - 검증: Windows UE 5.8 빌드, 플레이어 레이어 6종 컴파일. PIE 사용자 확인: 081 회피 3종, GreatSword 백스텝 BH 대체, 누운 상태 탈출 회피, 무기별 이동·낙하 이전과 동일
 - 남은 범위: 무기 데이터의 스탠스 소유, 제자리 턴 스탠스화, GreatSword 회피 모션(사용자), 공통 세트·무기 팔꿈치 보정
