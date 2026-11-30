@@ -3,7 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS && WITH_EDITOR
 #include "Blueprint/WidgetBlueprintGeneratedClass.h"
 #include "Blueprint/WidgetTree.h"
-#include "Components/HorizontalBox.h"
+#include "Components/VerticalBox.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "CommonUITypes.h"
@@ -22,7 +22,7 @@ bool FMVSkillSelectionWidgetContractTest::RunTest(const FString& Parameters)
 	const auto* Generated = Cast<UWidgetBlueprintGeneratedClass>(Class);
 	UWidgetTree* Tree = Generated ? Generated->GetWidgetTreeArchetype() : nullptr;
 	if (!TestNotNull(TEXT("Authored widget tree"), Tree)) return false;
-	TestNotNull(TEXT("Tab host"), Cast<UHorizontalBox>(Tree->FindWidget(TEXT("SlotTabs"))));
+	TestNotNull(TEXT("Vertical slot host"), Cast<UVerticalBox>(Tree->FindWidget(TEXT("SlotTabs"))));
 	TestNotNull(TEXT("Sharing scope label"), Cast<UTextBlock>(Tree->FindWidget(TEXT("SharingScopeText"))));
 	TestNotNull(TEXT("Save retry button"), Cast<UButton>(Tree->FindWidget(TEXT("RetrySaveButton"))));
 	TestNotNull(TEXT("Apply button retained"), Cast<UButton>(Tree->FindWidget(TEXT("ApplyButton"))));
