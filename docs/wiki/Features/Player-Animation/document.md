@@ -1,8 +1,8 @@
 ---
 제목: "플레이어 애니메이션 교체"
 부제목: "기본 로코모션 레이어와 액션 몽타주의 편집 위치"
-최근수정일: 2026-11-14
-최근수정자: "Codex"
+최근수정일: 2026-11-30
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
 ---
@@ -37,23 +37,116 @@ flowchart LR
 
 ## 모션 편집 위치
 
-장비별 Class Defaults의 오버라이드는 공통 부모 기본값보다 우선
+로코모션 모션은 스탠스 데이터 에셋에서만 수정. 레이어 슬롯은 Private 런타임 변수
 
 | 동작 | 에셋·위치 | 교체 대상 |
 |---|---|---|
-| 대기 | `Characters/AnimBP/AnimLayer/ABP_PlayerOneHand` → Class Defaults | `IdleAnimation` |
-| 걷기·달리기 | 같은 위치 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
-| 질주·질주 정지 | 같은 위치 | `SprintCycle`, `SprintStopAnimation` |
-| 낙하 | 같은 위치 | `FallStartAnimation`, `FallLoopAnimation` |
+| 대기 | 레이어 `LocomotionStance`가 가리키는 `Characters/AnimBP/Stance/DA_LocomotionStance_*` | `IdleAnimation`, `bUseOriginalIdlePose` |
+| 걷기·달리기 | 같은 에셋 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
+| 질주·질주 정지·달리기 정지 | 같은 에셋 | `SprintCycle`, `SprintStopAnimation`, `RunStopCycle` |
+| 낙하·에임 오프셋 | 같은 에셋 | `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose`, `AimOffset` |
+| 질주 반전 | 같은 에셋 | `SprintPivotAnimation` |
+| 회피 | 같은 에셋의 `Dodge` 슬롯 → `DT_Dodge_Player` 행 | 행의 `Montage`·비용·중단 규칙 |
 | 제자리 회전 | `ABP_PlayerAnimLayerBase` → `AnimLayer_Idle` → `Idle State` → `TurnInPlace_1/2` | 방향별 Select의 시퀀스 |
 | 일반 정지 | 같은 레이어 → `AnimLayer_Stop` → `Stop State` → `NormalStop` | Sequence Player의 Sequence |
 | 착지 | 같은 레이어 → `AnimLayer_FullBodyAdditive` → `FullBodyAdditive` → `Land` | 가산 착지 Sequence Player |
-| 질주 방향 반전 | `ABP_Base` → `Pivot_Sprint` | `Play Slot Animation as Dynamic Montage`의 Asset |
-| 구르기·방향 회피 | `Table/Dodge/Player/DT_Dodge_Player` | 해당 행의 `Montage` |
 
-쌍수 설정은 `ABP_PlayerDualWield`의 같은 기본값에서 수정
+레이어별 스탠스: 베이스·DualWield `001`, OneHand `081`, Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
 `ABP_Base`의 `BaseLayer → Locomotion States → Stop → Stop States`에도 정지 시퀀스 직접 참조가 남아 있어 공통 세트 교체 시 함께 확인
 현재 Cycle의 실제 재생은 `State_Cycle_Update`가 선택하는 `WalkCycle/RunCycle/SprintCycle`이며 BlendSpace 기본값만 바꿔서는 교체되지 않음
+
+## Cycle 방향 폴백
+
+대각 슬롯은 선택 항목. 비워 두면 4방향 클립과 Orientation Warping으로 대체
+
+- 선택: `State_Cycle_Update`·`State_Pivot_Update` → `UMVAnimInstanceBase::SelectLayerCycleSequence`
+- 순서: 현재 8방향 슬롯 → `CycleCardinalDirection` 슬롯 → F 슬롯
+- `CycleCardinalDirection`: FR/FL은 F, BR/BL은 B. 측면 경계 67.5°/112.5°, 히스테리시스 5°
+- 하체 각도 보정: `AnimLayer_Cycle`의 Orientation Warping(Graph 모드), 입력 `GetLayerMovingDirection`
+- Graph 모드는 시퀀스 루트 모션 방향 기준. Stance 시퀀스 포함 `bEnableRootMotion` 필요
+- 최대 워핑각 72.5°, 노드의 `LocomotionAngleDeltaThreshold` 75° 미만 유지
+- 방향 각도는 락온(`WantsToStrafe`)에서만 계산, 자유 이동은 항상 F
+
+## 스탠스 무브셋
+
+무기 레이어는 스탠스 데이터 하나만 지정. 레이어 슬롯·런타임 변수는 Private로 잠금
+
+- 클래스: `/Game/Characters/AnimBP/Stance/PDA_LocomotionStance`
+- 에셋: Graceborne `DA_LocomotionStance_000~082` 21종(`WeaponStances/Graceborne-025-Stance-Motions.csv` 기준), 기존 모션 `_Mage`·`_Hammer`·`_GreatSword`
+- 지정: 레이어 Class Defaults → `LocomotionStance`. 레이어 6종 모두 지정
+- 적용: 레이어 `BlueprintInitializeAnimation`에서 레이어 변수로 복사
+
+| 필드 | 용도 |
+|---|---|
+| `IdleAnimation`, `WalkCycle`, `RunCycle`, `SprintCycle`, `SprintStopAnimation` | 기존 레이어 슬롯 대체 |
+| `SprintPivotAnimation` | 질주 반전 몽타주, CSV 026250 |
+| `RunStopCycle` | 달리기 정지 F/B/L/R. 현재 레이어 미사용, 선택 로직은 ABP에서 구현 예정 |
+| `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose` | 낙하, 낙하 중 오른팔 고정 자세 |
+| `AimOffset`, `bUseOriginalIdlePose` | 에임 오프셋, Idle 원본 재생 여부 |
+| `Dodge` | 회피 행 슬롯(C++ 기반 클래스 `UMVLocomotionStanceData`) |
+| `LeftArmIdleLock`, `RightArmIdleLock` | 0~1, 해당 팔을 스탠스 Idle 자세로 고정 |
+
+- 팔 고정: `AnimLayer_Cycle`·`AnimLayer_Stop`·`AnimLayer_Idle` 출력에서 clavicle 이하를 스탠스 Idle로 덮는 레이어드 블렌드 2단
+- 팔 고정 기본값: 한손 전용·겸용 스탠스 오른팔, 양손 전용 양팔, 000은 없음
+- 정지: `AnimLayer_Stop` Stop State 경로만 사용. `UMVAnimInstanceBase`는 값 계산만 담당하고 RunStop 선택 분기는 ABP 소관
+- 081 오른어깨 거치: Idle·반전은 `_ShoulderCarry` 전용 시퀀스, 회피는 081 전용 행
+
+### 스탠스 회피
+
+```mermaid
+flowchart LR
+    A[회피 입력] --> B{누운 상태?}
+    B -- 예 --> C[Chooser 탈출 회피]
+    B -- 아니오 --> D{스탠스 슬롯?}
+    D -- 있음 --> E[스탠스 행]
+    D -- 없음 --> F[Chooser·장비 스타일 행]
+    F -- 행 없음 --> G[맨손 BH 행]
+```
+
+- 기반 클래스: C++ `UMVLocomotionStanceData`의 `Dodge` 슬롯(Backstep, Roll, StepF/B/L/R). `PDA_LocomotionStance`의 부모
+- 슬롯은 `DT_Dodge_Player` 행 참조. 몽타주·스태미너 비용·중단 규칙은 행이 소유
+- 슬롯 선택: 이동 입력 없음 → Backstep, 락온·조준 → 방향 Step, 그 외 → Roll
+- 현재 스탠스: 레이어 `BlueprintInitializeAnimation` → `AMVPlayerCharacter::SetLocomotionStance`, 스탠스 없는 레이어는 None
+- 081 슬롯: `Dodge_P1_*_S081_*` 행. 공용 `1H` 행은 공용 `AM_GB_1H_*` 몽타주
+- 행이 없는 장비(GreatSword·Mage·Hammer 등)는 같은 테이블의 맨손 행으로 대체
+- Windows UE 5.8 PIE: 081 회피 3종, GreatSword 백스텝 대체, 누운 상태 탈출 회피 확인
+
+### 팔꿈치 리타겟 보정
+
+- `RTG_C0000_to_Manny` 대상 포즈 `GroundedFeet_ElbowFix`: `lowerarm`·`hand` 회전 오프셋으로 원본 아래팔·손목 방향 일치
+- 스탠스 시퀀스 310개에 아래팔·손 트랙만 재리타겟 반영, 메타데이터 `GraceborneArmRetargetPose`
+- 공통 세트·무기 시퀀스는 기존 포즈 결과 유지
+- Graceborne에는 블러드본식 팔 90° 거치 원본이 없음. 081 거치 각도는 시퀀스 직접 편집으로 확정
+
+## 질주 반전
+
+```mermaid
+flowchart LR
+    A[질주 중 가속·속도 반대: IsPivot] --> B[Pivot_1 진입: PivotCheck]
+    B --> C[Pivot_Sprint: PivotCheck·IsPivot·!PlayOn]
+    C --> D[Turn_026250 동적 몽타주]
+    D --> E[UpdateSprintPivotMontage: 전방·입력 내적 ≥ 0.9]
+    E --> F[루트 모션 차단, 0.2초 Inertialization 종료, 다음 애님 갱신부터 0.35초 질주 속도 램프]
+    F --> G[몽타주 종료 시 PivotEnd로 잠금 해제]
+```
+
+- `IsPivot`은 질주 전용. 걷기·달리기 방향 전환은 Pivot 상태 없이 Cycle 관성 블렌드
+- 2초 타이머 잠금 제거, 연속 반전마다 몽타주 재생
+- 재생 조건의 `IsPivot`은 블렌드 아웃 직후 Pivot 재진입에 의한 중복 재생 방지
+- 질주 속도 복귀는 다음 애님 갱신부터 0.35초 램프. 같은 프레임은 몽타주 루트 모션 속도가 덮어쓰고, 즉시 최고 속도는 캡슐이 앞으로 튀어나가 보임
+- 재생 클립: `ABP_Base.SprintPivotAnimation`, 레이어 초기화 시 스탠스 값 전달, 기본 공통 026250
+- Windows UE 5.8.4 PIE: 연속 질주 반전, 락온 Run A→D, W→S→S+D, L/R→대각 전환 확인
+- 반전 중 스태미나: 소비 정지·자연 회복, 기준은 [[Features/Resource-Recovery/document|기본 재화 회복과 소비]]
+
+## 질주 카메라 랙
+
+- 목적: 질주 중 캐릭터를 화면 중앙에 고정하지 않고 진행 방향 앞쪽으로 밀어 속도감 확보
+- 소유: `AMVPlayerCharacter`의 `UMVPlayerSprintCamera` 서브모듈, BP `SpringArm` 위치 랙만 조정
+- 기본값: BeginPlay 시 SpringArm 랙 설정 캐시, 현재 BP 값은 랙 켜짐·속도 6·최대 거리 무제한
+- 질주 가중치: Gait `Sprinting`·이동 입력 시 초당 3으로 증가, 해제 시 초당 1.5로 감소
+- 적용: `CameraLagSpeed`는 기본값↔`SprintCameraLagSpeed`(3) 보간, 가중치 > 0이면 `CameraLagMaxDistance` 220
+- 락온 중 기본값 유지, `bApplyWhileLockedOn`으로 전환. 회전 랙·ControlRotation 미변경
+- 조정 위치: `BP_ThirdPersonCharacter` 기본값의 `SprintCamera` 항목
 
 ## 일반 포즈와 가산 포즈
 
@@ -61,7 +154,7 @@ flowchart LR
 
 공통 레이어의 `AnimLayer_Fall`에서 `FallBasePose`는 `RightArmBlend` 마스크로 오른팔에 덮어쓰는 고정 자세다. Sequence Evaluator가 첫 프레임을 사용하므로 AnimSequence를 지정한다. 낙하 전체 동작은 `FallStartAnimation`과 `FallLoopAnimation`이 담당한다.
 
-현재 그래프는 `FallBasePose`가 `None`이면 `AS_BB_FallAndLand_004000_Root`를 사용한다. 따라서 기본 낙하 오른팔 자세를 유지하려면 `None`으로 두어도 된다.
+현재 그래프는 `FallBasePose`가 `None`이면 `AS_GB_FallAndLand_004000_Root`를 사용한다. 따라서 기본 낙하 오른팔 자세를 유지하려면 `None`으로 두어도 된다.
 
 - 일반 시퀀스: 전체 자세, 정상 뼈 스케일 1
 - 가산 시퀀스: 기준 자세에 대한 차이, 변화 없는 뼈 스케일 차분 0
@@ -72,7 +165,7 @@ flowchart LR
 ### 정지 후 Idle 복귀
 
 - `ABP_Base → Locomotion States → Stop → Idle`: `LocomotionStopComplete > 0.5`로 전환
-- `AS_BB_SprintAndStop_022100_Root`·`022200_Root`의 종료 0.133초 전까지 커브 0, 0.1초 전까지 1로 상승 후 유지
+- `AS_GB_SprintAndStop_022100_Root`·`022200_Root`의 종료 0.133초 전까지 커브 0, 0.1초 전까지 1로 상승 후 유지
 - Linked Anim Layer의 중첩 정지 상태에서 메인의 Relevant Anim Time Remaining 조건이 충족되지 않아 마지막 포즈가 유지되던 경로를 종료 커브로 교체
 - 정지 모션 교체 시 새 시퀀스에도 같은 종료 커브 필요, 모션 재생 배율에 따라 종료 신호 도달 시간도 함께 변경
 - Windows UE 5.8.4에서 락온 유무별 달리기·정지 및 걷기·질주·정지 후 Idle 포즈 움직임 복구 확인
@@ -80,8 +173,13 @@ flowchart LR
 ## BloodBorne 테스트 세트
 
 - 경로: `/Game/ArtAssets/Animations/PC/Moveset/Test_BloodBorne`
-- Idle 000000/000001: Manny의 접지된 대기 자세를 기준으로 발목·발끝 높이 보정, 두 관절 다리 계산으로 무릎과 골반 조정, 뼈 스케일 유지
+- Idle 000000/000001: Manny 맨손 대기 `AS_Idle`의 발목·발볼 뼈 높이를 기준으로 무릎과 골반 조정, 뼈 스케일 유지
+- `BaseBossTestLevel` 평지에서 대기 2개·걷기 20개의 프레임별 Manny 메시 최저점을 측정해 골반 높이 보정. 지지발의 목표 여유 높이 0.08 cm, 기존 루트 궤적 유지
+- PIE 대기 발바닥 최저점 약 1.96 cm → 0.07–0.08 cm. 전방 걷기 정속 구간 최저점은 지면 기준 −0.11~+0.18 cm, 출발 블렌드에서 일시적인 발 침투 관측
 - Idle 보정은 시퀀스 내부 키 수정이며 공통 스켈레톤·캐릭터 메시 스케일 변경 없음
+- Graceborne 무기 1,098개와 이동·회피·회복 등 나머지 132개의 Manny 타깃 포즈는 `RTG_C0000_to_Manny`의 `GroundedFeet`. 기존 `Default Pose`에서 양쪽 발끝을 10° 올리고 골반을 1.5 cm 낮춘 설정
+- 기본 이동 시퀀스 갱신 후 대각선 혼합과 Run FL 좌우 반전 재생성. Idle 2개의 접지, 잘라낸 기상 구간, 착지·회복 가산 기준과 편집된 회복 팔 동작 유지
+- 무기 시퀀스에 이 보정을 다시 적용할 때는 골반·양쪽 발목·발볼 트랙을 갱신하고 기존 루트 모션과 손 트랙을 보존한다. [무기 모션 목록](../../../../Content/ArtAssets/Animations/PC/Moveset/Test_BloodBorne/Weapons/README.md)
 - Windows UE 5.8.4에서 정지와 회피 몽타주 전환 추적: 수정 전 손 스케일 최대 2048, 수정 후 약 1
 - 입력 판정 전체가 아닌 하부 로코모션과 몽타주 합성 경로의 회귀 검증
 
@@ -101,7 +199,7 @@ flowchart LR
 - 질주 속도 750cm/s는 기본값 확인, 이번 실행 검증은 달리기·걷기와 레이어 연결 범위
 
 - Run 시퀀스 `Rate Scale`: 1.15, 대각선 혼합본 포함 20개에 적용, 걷기·질주 시퀀스는 기존 배율 유지
-- `AS_BB_Run_FL_Blend_Root`: FR의 좌우 반전, Manny X축 반사·좌우 뼈 교환·기준 자세 회전 보정 적용
+- `AS_GB_Run_FL_Blend_Root`: FR의 좌우 반전, Manny X축 반사·좌우 뼈 교환·기준 자세 회전 보정 적용
 - FL 저장 에셋 재로드 후 25프레임의 루트·발·발끝 125표본에서 FR 반전 좌표 최대 오차 0.00016cm, 스케일 1 확인
 
 ## 회복 주사 모션 시안
@@ -112,17 +210,17 @@ flowchart LR
 
 | 종류 | AnimSequence | AnimMontage |
 |---|---|---|
-| 왼쪽 허벅지 원본 | `AS_BB_Heal_Left_Root` | `AM_BB_Heal_Left` |
-| 심장 변형 | `AS_BB_Heal_Heart_Root` | `AM_BB_Heal_Heart` |
-| 두개골 변형 | `AS_BB_Heal_Skull_Root` | `AM_BB_Heal_Skull` |
+| 왼쪽 허벅지 원본 | `AS_GB_Heal_Left_Root` | `AM_GB_Heal_Left` |
+| 심장 변형 | `AS_GB_Heal_Heart_Root` | `AM_GB_Heal_Heart` |
+| 두개골 변형 | `AS_GB_Heal_Skull_Root` | `AM_GB_Heal_Skull` |
 
 - 공통 길이 3초, 30fps·91키, Rate Scale 1
 - 변형: 왼팔 2본 IK와 손목 방향 편집, 10–80프레임 안에서 부드럽게 가중치 전환
 - 몸통·하체와 시작·종료 자세 보존, 뼈 스케일 1과 팔 길이 유지
-- `DT_Items_Consumable.HealingPotion.UseActionRow` → `DT_Props_P1.Items_HealingPotion` → `AM_BB_Heal_Left`
+- `DT_Items_Consumable.HealingPotion.UseActionRow` → `DT_Props_P1.Items_HealingPotion` → `AM_GB_Heal_Left`
 - UpperBody 슬롯으로 기존 이동 가능 동작 유지, 기존 UpperBodyAdditive 음용 포즈는 새 몽타주에서 사용하지 않음
 - `ApplyHealingPotion` 알림은 주사 구간인 1초에 1회, `RecoveryEscapeWindow`는 기존 정규화 시작 시점을 유지한 1.668–3초
 - 회복량·소지 수량·실패 액션·이동 및 중단 가능 설정 유지, 심장·두개골 몽타주는 게임플레이 미연결
 - 소품·손가락 그립 미설정, 실제 주사기 기준 접촉은 검증 범위 밖
 
-- Windows UE 5.8.4 PIE 483표본: `AM_BB_Heal_Left` 재생, 1초에 HP 30→60·수량 3→2, 이후 정상 액션 종료 확인
+- Windows UE 5.8.4 PIE 483표본: `AM_GB_Heal_Left` 재생, 1초에 HP 30→60·수량 3→2, 이후 정상 액션 종료 확인

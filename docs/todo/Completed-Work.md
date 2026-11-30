@@ -15,6 +15,9 @@
 - **플레이어·무기·소모품:** Dodge·상호작용·lock-on·소모품을 플레이어 소유 하위 모듈로 정리하고, `UMVWeaponComponent`의 장착·소켓 검증·양손 mesh 흐름과 DataTable/manifest 연결을 보완했다.
 - **UI와 조작:** CommonUI 창·popup 소유권, 상호작용 후보, stamina/boss damage/skill cooldown HUD, 게임패드와 키보드 입력 구성을 정리했다. 실제 IMC·WBP 연결은 Unreal Editor 에셋에서 확인한다.
 - **문서 운영:** 사람용 내부 위키는 `docs/wiki/`, 에이전트용 Graphify 출력은 로컬 `graphify-out/` 캐시로 분리했다. 에이전트의 근거 기반 초안, 개발자의 Obsidian 편집 완료 전달, 별도 위키 커밋, PR의 커밋 고정 문서 링크 흐름을 사용하며 별도 승인·초안 비교 절차는 두지 않는다. 현재 절차는 [프로젝트 매버릭 위키 README](../wiki/README.md) 기준이다.
+- **로코모션 폴백·스탠스 무브셋:** 빈 대각 Cycle 슬롯의 4방향+Orientation Warping 대체, 질주 전용 Pivot, 스탠스 데이터 21종과 팔 고정·RunStop 선택, Graceborne 스탠스 시퀀스 아래팔 리타겟 보정, 081 오른어깨 거치·전용 회피 반영; 사용자 Windows UE 5.8 PIE 확인: [플레이어 애니메이션 교체](../wiki/Features/Player-Animation/document.md)
+- **질주 반전·카메라 랙:** 반전 몽타주 조기 블렌드 아웃·중복 재생 방지, 다음 애님 갱신의 최고 속도 복귀로 반전 직후 스태미너 회복 지속 해소(PIE 반전 43회), 질주 SpringArm 랙 서브모듈: [플레이어 애니메이션 교체](../wiki/Features/Player-Animation/document.md), [기본 재화 회복과 소비](../wiki/Features/Resource-Recovery/document.md)
+- **Graceborne 081 팔 각도:** 원본 FBX·리타겟 비교 결과 리타겟 오차는 아래팔 약 10°뿐이며, Graceborne에 블러드본식 팔 90° 거치 원본이 없어 081 거치 각도는 시퀀스 직접 편집으로 확정
 
 ## 별도 조사 결론
 
