@@ -69,6 +69,8 @@ EStateTreeRunStatus FMVBossSelectAttackTask::EnterState(
 		Controller->NextBossAttackChoiceIndex = (Data.SelectedIndex + 1) % Data.Choices.Num();
 	}
 	Data.SelectedAttack = Data.Choices[Data.SelectedIndex].AttackName;
+	if (Data.Choices.IsValidIndex(Controller->NextBossAttackChoiceIndex))
+		Controller->NextBossAttackPreview = Data.Choices[Controller->NextBossAttackChoiceIndex].AttackName;
 	return EStateTreeRunStatus::Running;
 }
 

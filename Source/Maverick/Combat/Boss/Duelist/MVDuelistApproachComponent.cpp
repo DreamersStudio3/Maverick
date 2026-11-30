@@ -32,8 +32,8 @@ bool UMVDuelistApproachComponent::IsInAttackRange(const AActor* Target) const
 
 bool UMVDuelistApproachComponent::FindDestination(const AActor* Target, FVector& End) const
 {
-	if (!CanContinue(Target) || MotionId || GetWorld()->GetTimeSeconds() < NextReadyTime
-		|| StopRange <= 0 || StopRange >= AttackRange || Duration <= 0) return false;
+	if (!bDashChosenForChase || !CanContinue(Target) || MotionId || GetWorld()->GetTimeSeconds() < NextReadyTime
+		|| StopRange <= 0 || StopRange >= AttackRange || Duration <= 0 || ForwardDistance <= 0) return false;
 	const ACharacter* Pawn = CastChecked<ACharacter>(GetOwner());
 	const FVector Start = Pawn->GetActorLocation();
 	const FVector Delta = Target->GetActorLocation() - Start;
@@ -41,7 +41,10 @@ bool UMVDuelistApproachComponent::FindDestination(const AActor* Target, FVector&
 	const UCharacterMovementComponent* Movement = Pawn->GetCharacterMovement();
 	if (Delta.Size2D() <= AttackRange || Travel > MaxTravel || FMath::Abs(Delta.Z) > Movement->MaxStepHeight) return false;
 	End = Start + Delta.GetSafeNormal2D() * Travel;
-	return MVDuelistDash::HasPath(Pawn, Target, End);
+	FVector Waypoint;
+	return (LeftWeight > 0 && HasPatternPath(Target, End, 0, Waypoint))
+		|| (RightWeight > 0 && HasPatternPath(Target, End, 1, Waypoint))
+		|| (ForwardWeight > 0 && HasPatternPath(Target, End, 2, Waypoint));
 }
 
 bool UMVDuelistApproachComponent::StartApproach(AActor* Target)
@@ -49,7 +52,36 @@ bool UMVDuelistApproachComponent::StartApproach(AActor* Target)
 	FVector End;
 	if (!FindDestination(Target, End)) return false;
 	ACharacter* Pawn = CastChecked<ACharacter>(GetOwner());
-	MotionId = MVDuelistDash::Start(Pawn, End, Duration, TEXT("DuelistApproach"));
+	const float Weights[] = {FMath::Max(0.f, LeftWeight), FMath::Max(0.f, RightWeight), FMath::Max(0.f, ForwardWeight)};
+	FVector Waypoints[3];
+	FVector Destinations[3];
+	float ValidWeights[3] = {};
+	float Total = 0.f;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		if (Weights[Index] > 0 && HasPatternPath(Target, Destinations[Index], Index, Waypoints[Index]))
+		{
+			ValidWeights[Index] = Weights[Index];
+			Total += Weights[Index];
+		}
+	}
+	if (Total <= 0) return false;
+	float Roll = FMath::FRand() * Total;
+	int32 Selected = 2;
+	for (int32 Index = 0; Index < 3; ++Index)
+	{
+		if (ValidWeights[Index] <= 0) continue;
+		Selected = Index;
+		Roll -= ValidWeights[Index];
+		if (Roll <= 0) break;
+	}
+	FinalDestination = Destinations[Selected];
+	bFirstLeg = true;
+	CurrentPattern = Selected == 0 ? TEXT("왼쪽 → 앞") : Selected == 1 ? TEXT("오른쪽 → 앞") : TEXT("앞 → 앞");
+	UE_LOG(LogTemp, Log, TEXT("[DuelistApproach] Owner=%s Pattern=%s Weights=%.0f/%.0f/%.0f"), *GetNameSafe(Pawn), *CurrentPattern, LeftWeight, RightWeight, ForwardWeight);
+	MotionId = MVDuelistDash::Start(Pawn, Waypoints[Selected], Duration * 0.5f, TEXT("DuelistApproach"));
+	if (auto Source = Pawn->GetCharacterMovement()->GetRootMotionSourceByID(MotionId))
+		Source->FinishVelocityParams.Mode = ERootMotionFinishVelocityMode::MaintainLastRootMotionVelocity;
 	if (!MotionId) return false;
 	if (USkeletalMeshComponent* Mesh = Pawn->GetMesh(); Mesh && DashMaterial)
 	{
@@ -109,6 +141,7 @@ void UMVDuelistApproachComponent::StopApproach()
 			}
 		}
 		PreviousMaterials.Reset();
+		bFirstLeg = false;
 		MotionId = 0;
 	}
 }
@@ -117,4 +150,35 @@ void UMVDuelistApproachComponent::EndPlay(const EEndPlayReason::Type Reason)
 {
 	StopApproach();
 	Super::EndPlay(Reason);
+}
+
+bool UMVDuelistApproachComponent::HasPatternPath(const AActor* Target, FVector& End, int32 Pattern, FVector& Waypoint) const
+{
+	const ACharacter* Pawn = CastChecked<ACharacter>(GetOwner());
+	const FVector Start = Pawn->GetActorLocation();
+	const FVector Forward = (Target->GetActorLocation() - Start).GetSafeNormal2D();
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Forward);
+	const float Side = Pattern == 0 ? -SideDistance : Pattern == 1 ? SideDistance : 0.f;
+	Waypoint = Start + (Pattern == 2 ? Forward * ForwardDistance : Right * Side);
+	End = Waypoint + Forward * ForwardDistance;
+	return MVDuelistDash::HasPath(Pawn, Target, Waypoint)
+		&& MVDuelistDash::HasPath(Pawn, Target, End, &Waypoint);
+}
+
+bool UMVDuelistApproachComponent::AdvanceApproach()
+{
+	if (IsMoving()) return true;
+	if (!bFirstLeg) return false;
+	bFirstLeg = false;
+	ACharacter* Pawn = CastChecked<ACharacter>(GetOwner());
+	if (!MVDuelistDash::HasPath(Pawn, nullptr, FinalDestination)) return false;
+	MotionId = MVDuelistDash::Start(Pawn, FinalDestination, Duration * 0.5f, TEXT("DuelistApproach"));
+	return MotionId != 0;
+}
+
+void UMVDuelistApproachComponent::BeginChase()
+{
+	bDashChosenForChase = ApproachChance >= 100.f || (ApproachChance > 0.f && FMath::FRand() * 100.f < ApproachChance);
+	UE_LOG(LogTemp, Log, TEXT("[DuelistApproach] Owner=%s Chance=%.0f%% Chase=%s"),
+		*GetNameSafe(GetOwner()), ApproachChance, bDashChosenForChase ? TEXT("대시 접근") : TEXT("달리기 접근"));
 }

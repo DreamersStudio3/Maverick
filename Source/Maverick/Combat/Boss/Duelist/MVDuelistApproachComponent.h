@@ -24,6 +24,16 @@ public:
 
 	UPROPERTY(EditAnywhere, Category="Approach", meta=(ClampMin="1", Units="deg/s")) float TurnRate = 360.f;
 
+	UPROPERTY(EditAnywhere, Category="Approach|Pattern", meta=(ClampMin="0")) float LeftWeight = 30.f;
+	UPROPERTY(EditAnywhere, Category="Approach|Pattern", meta=(ClampMin="0")) float RightWeight = 30.f;
+	UPROPERTY(EditAnywhere, Category="Approach|Pattern", meta=(ClampMin="0")) float ForwardWeight = 40.f;
+	UPROPERTY(EditAnywhere, Category="Approach|Pattern", meta=(ClampMin="0", Units="cm")) float SideDistance = 100.f;
+	UPROPERTY(EditAnywhere, Category="Approach|Pattern", meta=(ClampMin="1", Units="cm")) float ForwardDistance = 100.f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="Approach|Pattern") FString CurrentPattern;
+	bool AdvanceApproach();
+	UPROPERTY(EditAnywhere, Category="Approach", meta=(ClampMin="0", ClampMax="100", Units="%")) float ApproachChance = 50.f;
+	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="Approach") bool bDashChosenForChase = false;
+	void BeginChase();
 	bool TurnTowards(const AActor* Target, float DeltaSeconds) const;
 	bool IsInAttackRange(const AActor* Target) const;
 	bool FindDestination(const AActor* Target, FVector& OutDestination) const;
@@ -36,6 +46,9 @@ protected:
 private:
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> DashFlash;
 	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInterface>> PreviousMaterials;
+	bool HasPatternPath(const AActor* Target, FVector& End, int32 Pattern, FVector& Waypoint) const;
+	FVector FinalDestination;
+	bool bFirstLeg = false;
 	uint16 MotionId = 0;
 	double NextReadyTime = 0;
 };

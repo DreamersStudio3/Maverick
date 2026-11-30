@@ -27,6 +27,8 @@ public:
 
 	bool ReceiveAttackNotice(const FMVAIDodgeRequest& Notice);
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="AI|Attack Test")
+	TObjectPtr<class UDataTable> BossTestAttackTable;
 	void HideBoundBossHUD();
 	FName GetResetFieldId() const { return ResetFieldId; }
 	void SetResetFieldId(FName FieldId) { ResetFieldId = FieldId; }

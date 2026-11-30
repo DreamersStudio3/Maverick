@@ -38,13 +38,11 @@ EStateTreeRunStatus FMVDuelistApproachTask::Tick(FStateTreeExecutionContext& Con
 {
 	const auto& Data = Context.GetInstanceData(*this);
 	const auto* Controller = Cast<AMVAIController>(Context.GetOwner());
-	const auto* Approach = Data.Approach.Get();
+	auto* Approach = Data.Approach.Get();
 	if (!Controller || !Approach || Controller->TargetActor != Data.Target.Get() || !Approach->CanContinue(Data.Target.Get()))
 		return EStateTreeRunStatus::Failed;
 	Approach->TurnTowards(Data.Target.Get(), DeltaTime);
-	if (Approach->IsInAttackRange(Data.Target.Get()) && Controller->LineOfSightTo(Data.Target.Get()))
-		return EStateTreeRunStatus::Succeeded;
-	return Approach->IsMoving() ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Succeeded;
+return Approach->AdvanceApproach() ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Succeeded;
 }
 
 void FMVDuelistApproachTask::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const

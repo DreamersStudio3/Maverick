@@ -10,7 +10,11 @@
 #include "Components/StateTreeAIComponent.h"
 #include "Engine/GameViewportClient.h"
 #include "Engine/LocalPlayer.h"
-#include "EngineUtils.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/VerticalBox.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/TextBlock.h"
 #include "GameFramework/PlayerController.h"
 #include "Input/CommonUIActionRouterBase.h"
 #include "Input/CommonUIInputTypes.h"
@@ -21,8 +25,7 @@
 UMVBossAttackTestWidget::UMVBossAttackTestWidget(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
-	static ConstructorHelpers::FObjectFinder<UDataTable> Table(TEXT("/Game/Characters/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack.DT_DuelistBossCombatAttack"));
-	AttackTable = Table.Object;
+
 }
 
 void UMVBossAttackTestWidget::NativeConstruct()
@@ -42,8 +45,9 @@ void UMVBossAttackTestWidget::NativeConstruct()
 	{
 		bWasMouseCursorVisible = Player->bShowMouseCursor;
 	}
-	ResolveBoss();
+	AttackTable = IsValid(TestBoss) ? TestBoss->BossTestAttackTable : nullptr;
 	EnsureMouseInput();
+	RebuildAttackButtons();
 	RefreshButtons();
 }
 
@@ -67,7 +71,7 @@ void UMVBossAttackTestWidget::NativeDestruct()
 void UMVBossAttackTestWidget::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	ResolveBoss();
+	AttackTable = IsValid(TestBoss) ? TestBoss->BossTestAttackTable : nullptr;
 	if (CanControlMouseInput())
 	{
 		APlayerController* Player = GetOwningPlayer();
@@ -83,6 +87,8 @@ void UMVBossAttackTestWidget::SetTestBoss(AMVEnemy* InBoss)
 	if (TestBoss == InBoss) return;
 	ReleaseManualControl();
 	TestBoss = InBoss;
+	AttackTable = IsValid(InBoss) ? InBoss->BossTestAttackTable : nullptr;
+	RebuildAttackButtons();
 	EnsureMouseInput();
 	RefreshButtons();
 }
@@ -146,24 +152,8 @@ void UMVBossAttackTestWidget::EnsureMouseInput()
 
 AMVEnemy* UMVBossAttackTestWidget::ResolveBoss()
 {
-	if (IsValid(TestBoss)) return TestBoss;
-	ReleaseManualControl();
-	if (!GetWorld() || !GetWorld()->IsGameWorld()) return nullptr;
-	const APawn* Player = GetOwningPlayerPawn();
-	float NearestDistance = TNumericLimits<float>::Max();
-	for (TActorIterator<AMVEnemy> It(GetWorld()); It; ++It)
-	{
-		if (!It->FindComponentByClass<UMVDuelistResonanceComponent>()) continue;
-		const float Distance = Player ? FVector::DistSquared(Player->GetActorLocation(), It->GetActorLocation()) : 0.0f;
-		if (Distance < NearestDistance)
-		{
-			NearestDistance = Distance;
-			TestBoss = *It;
-		}
-	}
-	return TestBoss;
+	return IsValid(TestBoss) ? TestBoss.Get() : nullptr;
 }
-
 bool UMVBossAttackTestWidget::CanStartTest() const
 {
 	const AMVAIController* AI = IsValid(TestBoss) ? Cast<AMVAIController>(TestBoss->GetController()) : nullptr;
@@ -191,6 +181,7 @@ void UMVBossAttackTestWidget::StopCurrentTestAction()
 
 void UMVBossAttackTestWidget::RefreshButtons()
 {
+	for (UMVBossTestRowButton* Button : RowButtons) if (Button) Button->SetIsEnabled(CanStartTest() && HasAttackRow(Button->Row));
 	const bool bReady = CanStartTest();
 	if (BaseAttackButton) BaseAttackButton->SetIsEnabled(bReady && HasAttackRow(TEXT("BasicAttack1")));
 	if (QAttackButton) QAttackButton->SetIsEnabled(bReady && HasAttackRow(TEXT("SkillQ")));
@@ -285,5 +276,47 @@ void UMVBossAttackTestWidget::HandlePazeChangeAttackClicked()
 	AcquireManualControl();
 	StopCurrentTestAction();
 	Resonance->StartResonanceForTest();
+	RefreshButtons();
+}
+
+void UMVBossTestRowButton::ExecuteRow()
+{
+	if (TestPanel.IsValid()) TestPanel->ExecuteAttack(Row);
+}
+
+void UMVBossAttackTestWidget::RebuildAttackButtons()
+{
+	if (!WidgetTree) return;
+	if (!AttackButtons)
+	{
+		auto* Container = Cast<UPanelWidget>(WidgetTree->RootWidget);
+		if (!Container) return;
+		AttackButtons = WidgetTree->ConstructWidget<UVerticalBox>();
+		if (auto* CanvasSlot = Cast<UCanvasPanelSlot>(Container->AddChild(AttackButtons)))
+		{
+			CanvasSlot->SetPosition(FVector2D(24.f, 180.f));
+			CanvasSlot->SetAutoSize(true);
+		}
+	}
+	AttackButtons->ClearChildren();
+	RowButtons.Reset();
+	for (UButton* Old : {BaseAttackButton.Get(), QAttackButton.Get(), WAttackButton.Get(), EAttackButton.Get(), RAttackButton.Get()})
+		if (Old) Old->SetVisibility(ESlateVisibility::Collapsed);
+	if (!IsValid(TestBoss) || !AttackTable) return;
+	TArray<FName> Names = AttackTable->GetRowNames();
+	Names.Sort(FNameLexicalLess());
+	for (FName Name : Names)
+	{
+		if (!HasAttackRow(Name)) continue;
+		auto* Button = WidgetTree->ConstructWidget<UMVBossTestRowButton>();
+		Button->TestPanel = this;
+		Button->Row = Name;
+		auto* Label = WidgetTree->ConstructWidget<UTextBlock>();
+		Label->SetText(FText::FromName(Name));
+		Button->SetContent(Label);
+		Button->OnClicked.AddUniqueDynamic(Button, &UMVBossTestRowButton::ExecuteRow);
+		AttackButtons->AddChild(Button);
+		RowButtons.Add(Button);
+	}
 	RefreshButtons();
 }

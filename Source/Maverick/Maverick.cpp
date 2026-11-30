@@ -55,6 +55,7 @@ private:
 		UStateTree* Trees[] = {
 			FindObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/BaseBoss/LinkedStateTree/ST_Search_Default.ST_Search_Default")),
 			FindObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/ST_DuelistBoss_Attack.ST_DuelistBoss_Attack")),
+			FindObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/ST_Duelist_Approach.ST_Duelist_Approach")),
 			Main
 		};
 		bool bCompiledDependency = false;

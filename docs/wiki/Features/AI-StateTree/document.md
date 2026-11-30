@@ -117,9 +117,11 @@ flowchart TD
 - 공격 중 강제 회전 제외 시 공격 상태 Focusing 미배치
 - GlobalSensing과 Global Action Cooldown Task의 Cooldown Component Tick 단일 소유
 
-### Duelist 추적 후 공격 전환
+### Duelist 접근 연결 트리
 
-- `ST_DuelistBossAIStateTree.Alive.Chase`: 기존 `STT_Chase`와 `FMVChaseDistanceAttackTask` 병렬 실행, `Any` 완료 판정과 기존 성공 → `Attack` 전이 사용
+- 메인의 Alive.Approach는 ST_Duelist_Approach를 Linked Asset으로 실행한다. 내부 Chase·ApproachDash·DashFollowUp에서 이동과 돌진 후속타를 처리하고, 사거리 도달·후속타 완료 시 성공 반환한다. 대상 상실은 실패 반환하여 메인이 다음 행동을 선택한다. 기존 대상·거리 조회 컨텍스트와 바인딩을 보존한다.
+
+- `ST_Duelist_Approach.Alive.Chase`: 기존 `STT_Chase`와 `FMVChaseDistanceAttackTask` 병렬 실행, `Any` 완료 판정과 기존 성공 → `Attack` 전이 사용
 - 감시 대상: 소유 `AMVAIController.TargetActor`, 거리: Pawn·대상 원점 간 3차원 cm 거리
 - Duelist는 현재 대상이 접근 컴포넌트의 공격 거리 이내일 때 추적을 완료한다. 기본값은 300cm다.
 - 기존 `AI MoveTo` 도착 성공도 즉시 공격 전환 가능; 감시 성공 이후 공격 종류 선택·공격 사거리 검사는 기존 공격 트리 책임
@@ -138,7 +140,7 @@ flowchart TD
 
 - 대시 이동 중 몸은 현재 대상 쪽으로 초당 최대 360도 회전한다. 정렬을 기다리지 않고 공격을 시작하며 첫 0.15초 동안 같은 속도로 대상을 향해 회전한다. 속도는 `BP_Duelist`의 `ApproachDash → Turn Rate`에서 조절한다. 대상 없는 탐색 순찰의 회전은 `AI Patrol`이 담당한다.
 - 대시 중에는 본체 메시의 각 머터리얼 슬롯에 발광 머터리얼을 적용하고, 종료·중단 시 기존 머터리얼을 복원한다. 기본 발광색은 주황색이며 `BP_Duelist`의 `ApproachDash → Dash Color`에서 조절한다.
-- `ST_DuelistBossAIStateTree.Alive.Chase`에서 매 Tick `ApproachDash` 진입 검사, 실행·재사용 시각은 `BP_Duelist.ApproachDash` 컴포넌트 소유
+- `ST_Duelist_Approach.Alive.Chase`에서 매 Tick `ApproachDash` 진입 검사, 실행·재사용 시각은 `BP_Duelist.ApproachDash` 컴포넌트 소유
 - 초기 수치: 수평 거리 300cm 초과부터 530cm까지, 높이 차는 이동 컴포넌트의 최대 단차 이내. 지상·시야·행동 가능 상태와 캡슐 경로·발밑 지면 확인
 - 시작 시 대상에서 230cm 떨어진 목표점을 고정하고 0.30초 동안 최대 300cm 전진, 시작 기준 재사용 간격 2초
 - 캐릭터 이동 컴포넌트의 루트 모션 소스로 이동, 기존 Duelist 이동 혼합 애니메이션으로 표현. 방어 회피 토큰·스킬 행·피해 판정과 독립
@@ -260,3 +262,10 @@ flowchart LR
 
 검증 요약: [boss-attack-stall-validation.json](attachments/boss-attack-stall-validation.json)
 원본 재현·관측 기록: `Saved/BossAttackStall`, Git 제외
+- 접근 패턴은 왼쪽→앞 30, 오른쪽→앞 30, 앞→앞 40의 가중치로 안전한 후보에서 선택한다. Side Distance 기본 100cm, 첫 구간과 두 번째 구간은 Duration의 절반씩 사용하며 사거리 진입 시 후속타로 전환한다. 상세 위젯에 현재 패턴을 표시한다.
+- 2026-11-30 Windows 편집기 플레이에서 각 가중치를 개별 고정해 좌측 약 105cm, 우측 약 105cm의 횡방향 이동과 정면 접근 및 세 패턴의 BasicAttack1 연결을 확인했다. 기본 가중치 추첨도 로그로 확인했다. 선택은 [DuelistApproach] 로그로 추적할 수 있다.
+
+- 고정 거리 접근은 시작 시 보스→플레이어 수평 방향을 고정한다. 좌·우 패턴은 Side Distance만큼 옆으로, 이어 Forward Distance만큼 전진한다. 정면 패턴은 Forward Distance씩 두 번 전진한다. 사거리 진입으로 중간에 종료하지 않고 두 구간 후 후속타를 실행한다. 기본 두 거리는 각각 100cm다.
+- Approach Chance 기본 50%는 Chase 새 진입 시 한 번 판정한다. 달리기 선택이면 이번 추적의 대시 진입을 금지하고 재진입 때 다시 판정한다. 0%는 달리기, 100%는 대시 선택이며 대시 경로·재사용 조건은 별도로 검사한다.
+- 2026-11-30 Windows 편집기 플레이에서 Approach Chance 0%는 달리기, 100%는 대시를 선택했고 후속타 연결까지 확인했다. 시험 당시 BP 설정의 고정 거리로 오른쪽과 앞에 각각 약 300cm 이동한 뒤 BasicAttack1을 시작했다.
+- 2026-11-30 Windows 편집기 플레이에서 연결 트리의 달리기→일반 공격, 대시→후속타→메인 Attack 복귀 및 플레이어 약공격의 Evasion 진입·회피 확률 초기화를 확인했다. 에셋 변환 명령은 두 StateTree 컴파일·저장을 완료했지만 별도 WBP_ItemAcquisitionFeedEntry의 ItemAmountText GUID ensure로 프로세스 종료 코드는 1이었다.

@@ -18,6 +18,10 @@ EStateTreeRunStatus FMVChaseDistanceAttackTask::EnterState(
 		FInstanceDataType& Data = Context.GetInstanceData<FInstanceDataType>(*this);
 		Data.ElapsedTime = 0.0f;
 		Data.TrackedTarget.Reset();
+		const auto* Controller = Cast<AMVAIController>(Context.GetOwner());
+		const APawn* Pawn = Controller ? Controller->GetPawn() : nullptr;
+		if (auto* Approach = Pawn ? Pawn->FindComponentByClass<UMVDuelistApproachComponent>() : nullptr)
+			Approach->BeginChase();
 	}
 	return EStateTreeRunStatus::Running;
 }

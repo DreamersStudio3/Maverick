@@ -5,9 +5,9 @@
 #include "GameFramework/RootMotionSource.h"
 #include "Engine/World.h"
 
-bool MVDuelistDash::HasPath(const ACharacter* Pawn, const AActor* Target, const FVector& End)
+bool MVDuelistDash::HasPath(const ACharacter* Pawn, const AActor* Target, const FVector& End, const FVector* From)
 {
-	const FVector Start = Pawn->GetActorLocation();
+	const FVector Start = From ? *From : Pawn->GetActorLocation();
 	const float Travel = FVector::Dist2D(Start, End);
 	const UCharacterMovementComponent* Movement = Pawn->GetCharacterMovement();
 	const UCapsuleComponent* Capsule = Pawn->GetCapsuleComponent();

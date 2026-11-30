@@ -1,4 +1,8 @@
 #include "UI/HUD/MVMainHUDWidget.h"
+#include "UI/BossHUD/MVBossAttackTestWidget.h"
+#include "Character/NPC/Enemy/MVEnemy.h"
+#include "Components/Button.h"
+#include "UI/HUD/MVBossDetailWidget.h"
 
 #include "Blueprint/WidgetTree.h"
 #include "Character/PC/MVPlayerCharacter.h"
@@ -23,6 +27,7 @@ void UMVMainHUDWidget::NativeOnInitialized()
 	BuildNativeWidgetTree();
 	EnsureHealingPotionQuickSlot();
 	EnsurePlayerSkillHUD();
+	EnsureBossDetails();
 }
 
 void UMVMainHUDWidget::NativeConstruct()
@@ -32,6 +37,7 @@ void UMVMainHUDWidget::NativeConstruct()
 	if (!IsDesignTime())
 	{
 		if (!BoundBossStat.IsValid()) HideBossHPBar();
+		EnsureBossTestToggle();
 		BindWorldState();
 		RefreshHUD();
 	}
@@ -86,6 +92,8 @@ void UMVMainHUDWidget::BindBossStatus(UMVStatComponent* BossStatComponent, FText
 
 	if (BossHPBar)
 	{
+		if (BossDetails) BossDetails->SetBoss(BossStatComponent ? BossStatComponent->GetOwner() : nullptr);
+		if (BossTestPanel) BossTestPanel->SetTestBoss(BossStatComponent ? Cast<AMVEnemy>(BossStatComponent->GetOwner()) : nullptr);
 		BoundBossStat = BossStatComponent;
 		BossHPBar->BindToStatComponent(BossStatComponent, BossName);
 	}
@@ -111,6 +119,8 @@ bool UMVMainHUDWidget::IsShowingBoss(const UMVStatComponent* Stat) const
 
 void UMVMainHUDWidget::HideBossHPBar()
 {
+	if (BossDetails) BossDetails->SetBoss(nullptr);
+	if (BossTestPanel) BossTestPanel->SetTestBoss(nullptr);
 	if (BossHPBar)
 	{
 		BoundBossStat.Reset();
@@ -307,4 +317,61 @@ void UMVMainHUDWidget::MarkBossPlayStarted()
 	{
 		Txt_PlayInfo->SetText(FText::FromString(TEXT("O")));
 	}
+}
+
+void UMVMainHUDWidget::EnsureBossDetails()
+{
+	if (BossDetails || !WidgetTree) return;
+	UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget);
+	if (!Canvas) return;
+	BossDetails = WidgetTree->ConstructWidget<UMVBossDetailWidget>(UMVBossDetailWidget::StaticClass(), TEXT("BossDetails"));
+	if (UCanvasPanelSlot* DetailSlot = Canvas->AddChildToCanvas(BossDetails))
+	{
+		DetailSlot->SetAnchors(FAnchors(1.f, 0.f));
+		DetailSlot->SetAlignment(FVector2D(1.f, 0.f));
+		DetailSlot->SetPosition(FVector2D(-24.f, 150.f));
+		DetailSlot->SetAutoSize(true);
+	}
+}
+void UMVMainHUDWidget::EnsureBossTestToggle()
+{
+	if (!WidgetTree || BossTestToggle) return;
+	TArray<UWidget*> Widgets;
+	WidgetTree->GetAllWidgets(Widgets);
+	for (UWidget* Widget : Widgets)
+	{
+		if (auto* Panel = Cast<UMVBossAttackTestWidget>(Widget))
+		{
+			BossTestPanel = Panel;
+			break;
+		}
+	}
+	UCanvasPanel* Canvas = Cast<UCanvasPanel>(WidgetTree->RootWidget);
+	if (!BossTestPanel || !Canvas) return;
+	BossTestPanel->SetTestBoss(BoundBossStat.IsValid() ? Cast<AMVEnemy>(BoundBossStat->GetOwner()) : nullptr);
+	BossTestPanel->SetVisibility(ESlateVisibility::Collapsed);
+	BossTestPanel->SetUIMouseMode(false);
+	BossTestToggle = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), TEXT("BossTestToggle"));
+	BossTestToggle->SetBackgroundColor(FLinearColor(0.12f, 0.16f, 0.22f, 1.f));
+	BossTestToggleLabel = WidgetTree->ConstructWidget<UTextBlock>();
+	BossTestToggleLabel->SetText(FText::FromString(TEXT("보스 공격 테스트 열기")));
+	BossTestToggle->SetContent(BossTestToggleLabel);
+	BossTestToggle->OnClicked.AddUniqueDynamic(this, &ThisClass::ToggleBossTestPanel);
+	if (auto* ButtonSlot = Canvas->AddChildToCanvas(BossTestToggle))
+	{
+		ButtonSlot->SetAnchors(FAnchors(1.f, 0.f));
+		ButtonSlot->SetAlignment(FVector2D(1.f, 0.f));
+		ButtonSlot->SetPosition(FVector2D(-24.f, 96.f));
+		ButtonSlot->SetSize(FVector2D(220.f, 40.f));
+		ButtonSlot->SetZOrder(100);
+	}
+}
+
+void UMVMainHUDWidget::ToggleBossTestPanel()
+{
+	if (!BossTestPanel) return;
+	const bool bOpen = BossTestPanel->GetVisibility() == ESlateVisibility::Collapsed;
+	BossTestPanel->SetVisibility(bOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	BossTestPanel->SetUIMouseMode(bOpen);
+	BossTestToggleLabel->SetText(FText::FromString(bOpen ? TEXT("보스 공격 테스트 닫기") : TEXT("보스 공격 테스트 열기")));
 }
