@@ -132,6 +132,7 @@ protected:
 	TObjectPtr<UTexture2D> MissingArtwork;
 
 private:
+	friend class FMVSkillSelectionWidgetContractTest;
 	FMVSkillSelectionContext MakeSelectionContext() const;
 	void BuildSlotTabs();
 	void RefreshSlotTabs();
