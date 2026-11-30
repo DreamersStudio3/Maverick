@@ -1,7 +1,7 @@
 ---
 제목: "플레이어 애니메이션 교체"
 부제목: "기본 로코모션 레이어와 액션 몽타주의 편집 위치"
-최근수정일: 2026-11-29
+최근수정일: 2026-11-30
 최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
@@ -80,7 +80,7 @@ flowchart LR
 |---|---|
 | `IdleAnimation`, `WalkCycle`, `RunCycle`, `SprintCycle`, `SprintStopAnimation` | 기존 레이어 슬롯 대체 |
 | `SprintPivotAnimation` | 질주 반전 몽타주, CSV 026250 |
-| `RunStopCycle` | 달리기 정지 F/B/L/R |
+| `RunStopCycle` | 달리기 정지 F/B/L/R. 현재 레이어 미사용, 선택 로직은 ABP에서 구현 예정 |
 | `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose` | 낙하, 낙하 중 오른팔 고정 자세 |
 | `AimOffset`, `bUseOriginalIdlePose` | 에임 오프셋, Idle 원본 재생 여부 |
 | `Dodge` | 회피 행 슬롯(C++ 기반 클래스 `UMVLocomotionStanceData`) |
@@ -88,8 +88,7 @@ flowchart LR
 
 - 팔 고정: `AnimLayer_Cycle`·`AnimLayer_Stop`·`AnimLayer_Idle` 출력에서 clavicle 이하를 스탠스 Idle로 덮는 레이어드 블렌드 2단
 - 팔 고정 기본값: 한손 전용·겸용 스탠스 오른팔, 양손 전용 양팔, 000은 없음
-- 달리기 정지: 가속이 끊긴 프레임의 속도·Gait·락온·방향 스냅샷으로 `SelectLayerRunStopSequence`가 RunStop 선택
-- 걷기 정지와 비락온 고속 정지는 기존 Stop State 경로. RunStop 클립의 `enable_transition` 커브로 Idle 복귀
+- 정지: `AnimLayer_Stop` Stop State 경로만 사용. `UMVAnimInstanceBase`는 값 계산만 담당하고 RunStop 선택 분기는 ABP 소관
 - 081 오른어깨 거치: Idle·반전은 `_ShoulderCarry` 전용 시퀀스, 회피는 081 전용 행
 
 ### 스탠스 회피
