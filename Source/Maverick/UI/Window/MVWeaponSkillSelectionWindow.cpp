@@ -870,55 +870,82 @@ void UMVWeaponSkillSelectionWindow::SetRequestMessage(const FText& Message)
 void UMVWeaponSkillSelectionWindow::UpdateNavigation()
 {
 	UWidget* Candidate = PreviewedEntry.Get();
+	if (!Candidate) Candidate = CandidateEntries.IsEmpty() ? static_cast<UWidget*>(ClearEntry.Get()) : CandidateEntries[0].Get();
 	UWidget* Weapon = PreviousWeaponButton->GetVisibility() == ESlateVisibility::Visible ? PreviousWeaponButton.Get() : nullptr;
-	UWidget* Apply = ApplyButton->GetIsEnabled() ? ApplyButton.Get() : nullptr;
 	UWidget* Retry = RetrySaveButton && RetrySaveButton->GetVisibility() == ESlateVisibility::Visible ? RetrySaveButton.Get() : nullptr;
 	UWidget* ActiveTab = this;
 	for (UMVSkillSlotTabButton* Tab : SlotButtons) if (Tab->GetSkillSlot() == ViewedSlot) ActiveTab = Tab;
-	UWidget* Action = Apply ? Apply : Retry;
+	const auto SetSkillNavigationTarget = [](UWidget* From, EUINavigation Direction, UWidget* To)
+	{
+		if (To && To != From) From->SetNavigationRuleExplicit(Direction, To);
+		else From->SetNavigationRuleBase(Direction, EUINavigationRule::Stop);
+	};
+	for (EUINavigation Direction : {EUINavigation::Left, EUINavigation::Right, EUINavigation::Up, EUINavigation::Down})
+		SetNavigationRuleBase(Direction, bCandidatesOpen ? EUINavigationRule::Stop : EUINavigationRule::Escape);
+
+	if (bCandidatesOpen)
+	{
+		// 후보 밖을 클릭하거나 Tab으로 가리킨 뒤에도 방향키는 열린 후보 안으로 돌려준다.
+		UWidget* Return = Candidate ? Candidate : this;
+		const auto RouteSkillDirectionsIntoCandidates = [&](UWidget* Control)
+		{
+			if (!Control) return;
+			for (EUINavigation Direction : {EUINavigation::Left, EUINavigation::Right, EUINavigation::Up, EUINavigation::Down})
+				SetSkillNavigationTarget(Control, Direction, Return);
+		};
+		for (UMVSkillSlotTabButton* Tab : SlotButtons) RouteSkillDirectionsIntoCandidates(Tab);
+		RouteSkillDirectionsIntoCandidates(PreviousWeaponButton);
+		RouteSkillDirectionsIntoCandidates(NextWeaponButton);
+		RouteSkillDirectionsIntoCandidates(ApplyButton);
+		RouteSkillDirectionsIntoCandidates(RetrySaveButton);
+		for (int32 Index = 0; Index < CandidateEntries.Num(); ++Index)
+		{
+			auto* Entry = CandidateEntries[Index].Get();
+			const int32 Column = Index % CandidateColumns;
+			const int32 Row = Index / CandidateColumns;
+			const int32 LastRow = (CandidateEntries.Num() - 1) / CandidateColumns;
+			UWidget* Below = ClearEntry.Get();
+			if (Row < LastRow) Below = CandidateEntries[FMath::Min(Index + CandidateColumns, CandidateEntries.Num() - 1)];
+			SetSkillNavigationTarget(Entry, EUINavigation::Up, Row > 0 ? CandidateEntries[Index - CandidateColumns].Get() : nullptr);
+			SetSkillNavigationTarget(Entry, EUINavigation::Down, Below);
+			SetSkillNavigationTarget(Entry, EUINavigation::Left, Column > 0 ? CandidateEntries[Index - 1].Get() : nullptr);
+			SetSkillNavigationTarget(Entry, EUINavigation::Right, Column + 1 < CandidateColumns && Index + 1 < CandidateEntries.Num()
+				? CandidateEntries[Index + 1].Get() : nullptr);
+		}
+		if (ClearEntry)
+		{
+			SetSkillNavigationTarget(ClearEntry, EUINavigation::Up, CandidateEntries.IsEmpty() ? nullptr : CandidateEntries.Last().Get());
+			for (EUINavigation Direction : {EUINavigation::Left, EUINavigation::Right, EUINavigation::Down})
+				ClearEntry->SetNavigationRuleBase(Direction, EUINavigationRule::Stop);
+		}
+		return;
+	}
+
 	for (int32 Index = 0; Index < SlotButtons.Num(); ++Index)
 	{
 		auto* Tab = SlotButtons[Index].Get();
-		Tab->SetNavigationRuleExplicit(EUINavigation::Up, Index > 0 ? SlotButtons[Index - 1].Get() : (Weapon ? Weapon : Tab));
-		Tab->SetNavigationRuleExplicit(EUINavigation::Down, Index + 1 < SlotButtons.Num() ? SlotButtons[Index + 1].Get() : (Action ? Action : Tab));
-		Tab->SetNavigationRuleBase(EUINavigation::Left, EUINavigationRule::Stop);
-		Tab->SetNavigationRuleExplicit(EUINavigation::Right, Candidate ? Candidate : (Action ? Action : Tab));
+		SetSkillNavigationTarget(Tab, EUINavigation::Up, Index > 0 ? SlotButtons[Index - 1].Get() : Weapon);
+		SetSkillNavigationTarget(Tab, EUINavigation::Down, Index + 1 < SlotButtons.Num() ? SlotButtons[Index + 1].Get() : Retry);
+		SetSkillNavigationTarget(Tab, EUINavigation::Left, Weapon);
+		SetSkillNavigationTarget(Tab, EUINavigation::Right, Weapon ? NextWeaponButton.Get() : nullptr);
 	}
 	PreviousWeaponButton->SetNavigationRuleExplicit(EUINavigation::Right, NextWeaponButton);
 	NextWeaponButton->SetNavigationRuleExplicit(EUINavigation::Left, PreviousWeaponButton);
 	PreviousWeaponButton->SetNavigationRuleExplicit(EUINavigation::Down, ActiveTab);
 	NextWeaponButton->SetNavigationRuleExplicit(EUINavigation::Down, ActiveTab);
-	for (int32 Index = 0; Index < CandidateEntries.Num(); ++Index)
-	{
-		auto* Entry = CandidateEntries[Index].Get();
-		const int32 Column = Index % CandidateColumns;
-		const int32 Row = Index / CandidateColumns;
-		const int32 LastRow = (CandidateEntries.Num() - 1) / CandidateColumns;
-		UWidget* Below = ClearEntry ? static_cast<UWidget*>(ClearEntry.Get()) : (Action ? Action : ActiveTab);
-		if (Row < LastRow) Below = CandidateEntries[FMath::Min(Index + CandidateColumns, CandidateEntries.Num() - 1)];
-		Entry->SetNavigationRuleExplicit(EUINavigation::Up, Row > 0 ? CandidateEntries[Index - CandidateColumns].Get() : (Weapon ? Weapon : ActiveTab));
-		Entry->SetNavigationRuleExplicit(EUINavigation::Down, Below);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Left, Column > 0 ? CandidateEntries[Index - 1].Get() : ActiveTab);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Right, Column + 1 < CandidateColumns && Index + 1 < CandidateEntries.Num()
-			? CandidateEntries[Index + 1].Get() : (Action ? Action : ActiveTab));
-	}
-	if (ClearEntry)
-	{
-		ClearEntry->SetNavigationRuleExplicit(EUINavigation::Up, CandidateEntries.IsEmpty() ? ActiveTab : CandidateEntries.Last().Get());
-		ClearEntry->SetNavigationRuleExplicit(EUINavigation::Down, Action ? Action : ActiveTab);
-		ClearEntry->SetNavigationRuleExplicit(EUINavigation::Left, ActiveTab);
-		ClearEntry->SetNavigationRuleExplicit(EUINavigation::Right, Action ? Action : ActiveTab);
-	}
-	UWidget* Return = Candidate ? Candidate : ActiveTab;
-	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Up, Return);
-	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Left, Return);
+	PreviousWeaponButton->SetNavigationRuleBase(EUINavigation::Left, EUINavigationRule::Stop);
+	PreviousWeaponButton->SetNavigationRuleBase(EUINavigation::Up, EUINavigationRule::Stop);
+	NextWeaponButton->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Stop);
+	NextWeaponButton->SetNavigationRuleBase(EUINavigation::Up, EUINavigationRule::Stop);
+	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Up, ActiveTab);
+	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Left, ActiveTab);
 	ApplyButton->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Stop);
 	if (Retry) ApplyButton->SetNavigationRuleExplicit(EUINavigation::Down, Retry);
 	else ApplyButton->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Stop);
 	if (Retry)
 	{
-		Retry->SetNavigationRuleExplicit(EUINavigation::Up, Apply ? Apply : Return);
-		Retry->SetNavigationRuleExplicit(EUINavigation::Left, Return);
+		Retry->SetNavigationRuleExplicit(EUINavigation::Up, ActiveTab);
+		Retry->SetNavigationRuleExplicit(EUINavigation::Left, ActiveTab);
 		Retry->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Stop);
 		Retry->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Stop);
 	}
@@ -1081,6 +1108,7 @@ UWidget* UMVWeaponSkillSelectionWindow::NativeGetDesiredFocusTarget() const
 	{
 		return Entry;
 	}
+	if (bCandidatesOpen) return const_cast<UMVWeaponSkillSelectionWindow*>(this);
 	for (UMVSkillSlotTabButton* Tab : SlotButtons) if (Tab && SlotTabs->GetIsEnabled() && Tab->GetSkillSlot() == ViewedSlot) return Tab;
 	if (PreviousWeaponButton && PreviousWeaponButton->IsVisible()) return PreviousWeaponButton;
 	return const_cast<UMVWeaponSkillSelectionWindow*>(this);
