@@ -18,6 +18,7 @@
 #include "UI/HUD/MVPlayerStatusWidget.h"
 #include "System/MVWorldStateSubsystem.h"
 #include "UI/HUD/MVCurrencyStatusWidget.h"
+#include "UI/World/MVLockOnPromptWidget.h"
 
 void UMVMainHUDWidget::NativeOnInitialized()
 {
@@ -26,6 +27,14 @@ void UMVMainHUDWidget::NativeOnInitialized()
 	BuildNativeWidgetTree();
 	EnsurePlayerSkillHUD();
 	EnsureBossDetails();
+	if (UCanvasPanel* RootCanvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr)
+	{
+		auto* LockOnPrompt = WidgetTree->ConstructWidget<UMVLockOnPromptWidget>(
+			UMVLockOnPromptWidget::StaticClass(), TEXT("LockOnPrompt"));
+		UCanvasPanelSlot* PromptSlot = RootCanvas->AddChildToCanvas(LockOnPrompt);
+		PromptSlot->SetAlignment(FVector2D(0.5f, 1.0f));
+		PromptSlot->SetAutoSize(true);
+	}
 	HideBossHPBar();
 }
 

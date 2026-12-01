@@ -14,7 +14,7 @@ class UMVWeaponComponent;
 class UEnhancedInputLocalPlayerSubsystem;
 struct FMVSkillSelectionContext;
 
-/** 화면 슬롯과 실제 입력 동작의 연결. 보조키는 Blueprint의 W/E 분기와 같은 동작을 가리킨다. */
+/** 화면 슬롯과 실제 입력 동작의 연결. 보조키는 Blueprint의 W/E 분기, GamepadAction은 게임패드 전용 동작을 가리킨다. */
 USTRUCT(BlueprintType)
 struct FMVSkillHUDInputBinding
 {
@@ -22,6 +22,8 @@ struct FMVSkillHUDInputBinding
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) EMVSkillSlot Slot = EMVSkillSlot::NONE;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<UInputAction> Action;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<UInputAction> Modifier;
+	/** 게임패드에서 별도 동작을 쓰는 슬롯. 비어 있으면 Action·Modifier를 그대로 사용한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite) TSoftObjectPtr<UInputAction> GamepadAction;
 };
 
 /**
