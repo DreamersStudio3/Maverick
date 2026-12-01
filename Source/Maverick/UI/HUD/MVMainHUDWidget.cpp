@@ -16,7 +16,6 @@
 #include "UI/HUD/MVBossHPBarWidget.h"
 #include "UI/HUD/MVPlayerSkillHUDWidget.h"
 #include "UI/HUD/MVPlayerStatusWidget.h"
-#include "UI/HUD/MVQuickSlotWidget.h"
 #include "System/MVWorldStateSubsystem.h"
 #include "UI/HUD/MVCurrencyStatusWidget.h"
 
@@ -25,9 +24,9 @@ void UMVMainHUDWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 
 	BuildNativeWidgetTree();
-	EnsureHealingPotionQuickSlot();
 	EnsurePlayerSkillHUD();
 	EnsureBossDetails();
+	HideBossHPBar();
 }
 
 void UMVMainHUDWidget::NativeConstruct()
@@ -72,18 +71,15 @@ void UMVMainHUDWidget::RefreshHUD()
 
 void UMVMainHUDWidget::InitBossStatus(FText BossName, float MaxHP)
 {
-	CachedBossName = BossName;
-
 	if (BossHPBar)
 	{
+		BoundBossStat.Reset();
 		BossHPBar->InitializeBossBar(BossName, MaxHP);
 	}
 }
 
 void UMVMainHUDWidget::BindBossStatus(UMVStatComponent* BossStatComponent, FText BossName)
 {
-	CachedBossName = BossName;
-
 	const APawn* OwningPawn = GetOwningPlayerPawn();
 	if (BossStatComponent && BossStatComponent->GetOwner() == OwningPawn)
 	{
@@ -128,6 +124,30 @@ void UMVMainHUDWidget::HideBossHPBar()
 	}
 }
 
+bool UMVMainHUDWidget::TryShowMainBoss(UMVStatComponent* BossStatComponent, const FText& BossName)
+{
+	const UMVStatComponent* CurrentBoss = BoundBossStat.Get();
+	if (CurrentBoss == BossStatComponent)
+	{
+		return CurrentBoss != nullptr;
+	}
+	if (CurrentBoss && !CurrentBoss->IsDead())
+	{
+		return false;
+	}
+
+	BindBossStatus(BossStatComponent, BossName);
+	return BoundBossStat.Get() == BossStatComponent;
+}
+
+void UMVMainHUDWidget::HideBossHPBarFor(const UMVStatComponent* BossStatComponent)
+{
+	if (BossStatComponent && BoundBossStat.Get() == BossStatComponent)
+	{
+		HideBossHPBar();
+	}
+}
+
 void UMVMainHUDWidget::BuildNativeWidgetTree()
 {
 	if (!WidgetTree || WidgetTree->RootWidget)
@@ -137,10 +157,6 @@ void UMVMainHUDWidget::BuildNativeWidgetTree()
 
 	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUDRoot"));
 	PlayerStatus = WidgetTree->ConstructWidget<UMVPlayerStatusWidget>(UMVPlayerStatusWidget::StaticClass(), TEXT("PlayerStatus"));
-	PlayerSkillHUD = WidgetTree->ConstructWidget<UMVPlayerSkillHUDWidget>(
-		UMVPlayerSkillHUDWidget::StaticClass(),
-		TEXT("PlayerSkillHUD"));
-
 	WidgetTree->RootWidget = RootCanvas;
 
 	if (UCanvasPanelSlot* PlayerStatusSlot = RootCanvas->AddChildToCanvas(PlayerStatus))
@@ -150,39 +166,11 @@ void UMVMainHUDWidget::BuildNativeWidgetTree()
 		PlayerStatusSlot->SetAutoSize(true);
 		PlayerStatusSlot->SetPosition(FVector2D(32.0f, 32.0f));
 	}
-
-	if (UCanvasPanelSlot* SkillHUDSlot = RootCanvas->AddChildToCanvas(PlayerSkillHUD))
-	{
-		SkillHUDSlot->SetAnchors(FAnchors(0.5f, 1.0f));
-		SkillHUDSlot->SetAlignment(FVector2D(0.5f, 1.0f));
-		SkillHUDSlot->SetAutoSize(true);
-		SkillHUDSlot->SetPosition(PlayerSkillHUDCanvasOffset);
-	}
-}
-
-void UMVMainHUDWidget::EnsureHealingPotionQuickSlot()
-{
-	if (HPSlot || !WidgetTree)
-	{
-		return;
-	}
-	UCanvasPanel* RootCanvas = Cast<UCanvasPanel>(WidgetTree->RootWidget);
-	if (!RootCanvas)
-	{
-		return;
-	}
-
-	HPSlot = WidgetTree->ConstructWidget<UMVQuickSlotWidget>(UMVQuickSlotWidget::StaticClass(), TEXT("HPSlot"));
-	UCanvasPanelSlot* PotionSlot = RootCanvas->AddChildToCanvas(HPSlot);
-	PotionSlot->SetAnchors(FAnchors(0.0f, 1.0f));
-	PotionSlot->SetAlignment(FVector2D(0.0f, 1.0f));
-	PotionSlot->SetAutoSize(true);
-	PotionSlot->SetPosition(FVector2D(32.0f, -32.0f));
 }
 
 void UMVMainHUDWidget::EnsurePlayerSkillHUD()
 {
-	if (PlayerSkillHUD || !WidgetTree)
+	if (!WidgetTree)
 	{
 		return;
 	}
@@ -193,13 +181,17 @@ void UMVMainHUDWidget::EnsurePlayerSkillHUD()
 		return;
 	}
 
-	PlayerSkillHUD = WidgetTree->ConstructWidget<UMVPlayerSkillHUDWidget>(
-		UMVPlayerSkillHUDWidget::StaticClass(),
-		TEXT("PlayerSkillHUD"));
-	if (UCanvasPanelSlot* SkillHUDSlot = RootCanvas->AddChildToCanvas(PlayerSkillHUD))
+	if (!PlayerSkillHUD)
 	{
-		SkillHUDSlot->SetAnchors(FAnchors(0.5f, 1.0f));
-		SkillHUDSlot->SetAlignment(FVector2D(0.5f, 1.0f));
+		PlayerSkillHUD = WidgetTree->ConstructWidget<UMVPlayerSkillHUDWidget>(
+			UMVPlayerSkillHUDWidget::StaticClass(),
+			TEXT("PlayerSkillHUD"));
+		RootCanvas->AddChildToCanvas(PlayerSkillHUD);
+	}
+	if (UCanvasPanelSlot* SkillHUDSlot = Cast<UCanvasPanelSlot>(PlayerSkillHUD->Slot))
+	{
+		SkillHUDSlot->SetAnchors(FAnchors(1.0f, 1.0f));
+		SkillHUDSlot->SetAlignment(FVector2D(1.0f, 1.0f));
 		SkillHUDSlot->SetAutoSize(true);
 		SkillHUDSlot->SetPosition(PlayerSkillHUDCanvasOffset);
 	}
@@ -209,7 +201,7 @@ void UMVMainHUDWidget::BindPlayerConsumable(UMVPlayerConsumable* Consumable)
 {
 	if (BoundPlayerConsumable == Consumable)
 	{
-		ApplyHealingPotionQuickSlotView();
+		RefreshHealingPotionCharges();
 		return;
 	}
 
@@ -229,31 +221,24 @@ void UMVMainHUDWidget::BindPlayerConsumable(UMVPlayerConsumable* Consumable)
 			&UMVMainHUDWidget::HandleHealingPotionStateChanged);
 	}
 
-	ApplyHealingPotionQuickSlotView();
+	RefreshHealingPotionCharges();
 }
 
-void UMVMainHUDWidget::ApplyHealingPotionQuickSlotView()
+void UMVMainHUDWidget::RefreshHealingPotionCharges()
 {
-	if (!HPSlot)
+	if (PlayerStatus)
 	{
-		return;
+		PlayerStatus->SetHealingPotionCharges(
+			BoundPlayerConsumable ? BoundPlayerConsumable->GetHealingPotionState().CurrentCount : 0);
 	}
-
-	if (!BoundPlayerConsumable)
-	{
-		FMVQuickSlotViewData EmptyViewData;
-		EmptyViewData.bLocked = true;
-		HPSlot->SetViewData(EmptyViewData);
-		return;
-	}
-
-	HPSlot->SetViewData(BoundPlayerConsumable->BuildHealingPotionQuickSlotViewData());
 }
 
-void UMVMainHUDWidget::HandleHealingPotionStateChanged(
-	const FMVHealingPotionRuntimeState& /*HealingPotionState*/)
+void UMVMainHUDWidget::HandleHealingPotionStateChanged(const FMVHealingPotionRuntimeState& HealingPotionState)
 {
-	ApplyHealingPotionQuickSlotView();
+	if (PlayerStatus)
+	{
+		PlayerStatus->SetHealingPotionCharges(HealingPotionState.CurrentCount);
+	}
 }
 
 void UMVMainHUDWidget::BindWorldState()

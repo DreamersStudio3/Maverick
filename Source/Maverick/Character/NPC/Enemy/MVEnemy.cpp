@@ -5,6 +5,10 @@
 
 #include "AI/Controller/MVAIController.h"
 #include "Components/MVStatComponent.h"
+#include "Components/WidgetComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "LockOnTargetComponent.h"
+#include "UI/World/MVMonsterHPBarWidget.h"
 #include "Engine/World.h"
 #include "Tags/MVGameplayTags.h"
 #include "TargetComponent.h"
@@ -22,13 +26,17 @@ void AMVEnemy::BeginPlay()
 {
 	Super::BeginPlay();
 
-	GetWorldTimerManager().SetTimer(
-		BossHUDBindRetryTimerHandle,
-		this,
-		&AMVEnemy::BindBossHUDToMainHUD,
-		0.1f,
-		true,
-		0.0f);
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+
+	static const FName MainBossTag(TEXT("MainBoss"));
+	const bool bMainBoss = ActorHasTag(MainBossTag);
+	FTimerDelegate RefreshHealth = bMainBoss
+		? FTimerDelegate::CreateUObject(this, &ThisClass::BindBossHUDToMainHUD)
+		: FTimerDelegate::CreateUObject(this, &ThisClass::RefreshMonsterHealthBar);
+	GetWorldTimerManager().SetTimer(HealthDisplayTimer, RefreshHealth, 0.1f, true, 0.0f);
 }
 
 FRotator AMVEnemy::GetTargetRotation() const
@@ -60,14 +68,16 @@ void AMVEnemy::BindBossHUDToMainHUD()
 {
 	const AMVAIController* AI = Cast<AMVAIController>(GetController());
 	const APawn* Player = AI ? Cast<APawn>(AI->TargetActor) : nullptr;
-	if (!StatComponent || StatComponent->IsDead() || !Player || !Player->IsPlayerControlled())
+	if (!StatComponent || StatComponent->IsDead())
 	{
-		if (auto* HUD = BoundBossHUD.Get(); HUD && HUD->IsShowingBoss(StatComponent)) HUD->HideBossHPBar();
-		BoundBossHUD.Reset();
+		HideBoundBossHUD();
 		return;
 	}
-	if (!StatComponent)
+	// 플레이어를 대상으로 전투 중일 때만 화면 상단 체력 바에 표시. 갱신 타이머는 유지
+	if (!Player || !Player->IsPlayerControlled())
 	{
+		if (UMVMainHUDWidget* HUD = BoundBossHUD.Get()) HUD->HideBossHPBarFor(StatComponent);
+		BoundBossHUD.Reset();
 		return;
 	}
 
@@ -75,15 +85,48 @@ void AMVEnemy::BindBossHUDToMainHUD()
 	UMVUISubsystem* UISubsystem = GameInstance ? GameInstance->GetSubsystem<UMVUISubsystem>() : nullptr;
 	UMVMainHUDWidget* MainHUD = UISubsystem ? Cast<UMVMainHUDWidget>(UISubsystem->GetMainHUD()) : nullptr;
 
-	if (MainHUD)
+	if (MainHUD && BoundBossHUD.Get() != MainHUD
+		&& MainHUD->TryShowMainBoss(StatComponent, FText::FromString(GetName())))
 	{
-		if (BoundBossHUD.Get() != MainHUD)
+		BoundBossHUD = MainHUD;
+	}
+}
+
+void AMVEnemy::RefreshMonsterHealthBar()
+{
+	APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	const APawn* PlayerPawn = Player ? Player->GetPawn() : nullptr;
+	const ULockOnTargetComponent* LockOn = PlayerPawn ? PlayerPawn->FindComponentByClass<ULockOnTargetComponent>() : nullptr;
+	const bool bLockedOn = LockOn && LockOn->IsTargetLocked() && LockOn->GetTargetActor() == this;
+	// Damage also starts an encounter for enemies without an active AI target.
+	constexpr double MonsterHealthAfterPlayerHitSeconds = 5.0;
+	const bool bRecentlyHitByPlayer = LastPlayerHitTime >= 0.0
+		&& GetWorld()->GetTimeSeconds() - LastPlayerHitTime < MonsterHealthAfterPlayerHitSeconds;
+	const bool bFightingPlayer = PlayerPawn && (AttackTarget == PlayerPawn || bRecentlyHitByPlayer);
+	const bool bShow = StatComponent && !StatComponent->IsDead() && (bLockedOn || bFightingPlayer);
+	if (!MonsterHealthBar && bShow)
+	{
+		MonsterHealthBar = NewObject<UWidgetComponent>(this);
+		MonsterHealthBar->SetupAttachment(GetRootComponent());
+		MonsterHealthBar->SetWidgetSpace(EWidgetSpace::Screen);
+		MonsterHealthBar->SetDrawAtDesiredSize(true);
+		MonsterHealthBar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		MonsterHealthBar->SetWidget(CreateWidget<UMVMonsterHPBarWidget>(Player));
+		MonsterHealthBar->RegisterComponent();
+	}
+	if (MonsterHealthBar)
+	{
+		MonsterHealthBar->SetVisibility(bShow);
+		if (bShow)
 		{
-			MainHUD->BindBossStatus(StatComponent, FText::FromString(GetName()));
-			BoundBossHUD = MainHUD;
+			MonsterHealthBar->SetWorldLocation(UMVWorldWidgetBase::GetOverheadAnchor(*this));
+			// Leave space above the bar for the prompt while the player is unlocked.
+			MonsterHealthBar->SetPivot(FVector2D(0.5f, bLockedOn ? 1.0f : 0.0f));
+			if (auto* Widget = Cast<UMVMonsterHPBarWidget>(MonsterHealthBar->GetUserWidgetObject()))
+			{
+				Widget->BindToActor(this);
+			}
 		}
-
-
 	}
 }
 
@@ -92,7 +135,7 @@ void AMVEnemy::HideBoundBossHUD()
 	UWorld* World = GetWorld();
 	if (World)
 	{
-		World->GetTimerManager().ClearTimer(BossHUDBindRetryTimerHandle);
+		World->GetTimerManager().ClearTimer(HealthDisplayTimer);
 	}
 
 	if (World && World->bIsTearingDown)
@@ -101,9 +144,15 @@ void AMVEnemy::HideBoundBossHUD()
 		return;
 	}
 
+	if (MonsterHealthBar)
+	{
+		MonsterHealthBar->DestroyComponent();
+		MonsterHealthBar = nullptr;
+	}
+
 	if (UMVMainHUDWidget* MainHUD = BoundBossHUD.Get())
 	{
-		if (MainHUD->IsShowingBoss(StatComponent)) MainHUD->HideBossHPBar();
+		MainHUD->HideBossHPBarFor(StatComponent);
 	}
 
 	BoundBossHUD.Reset();
@@ -124,5 +173,10 @@ void AMVEnemy::BindDamageHandlers()
 
 void AMVEnemy::HandleEnemyDamaged(const FMVResolvedHitData& HitData)
 {
+	if (HitData.Attacker && HitData.Attacker->IsLocallyControlled() && HitData.Attacker->IsPlayerControlled()
+		&& HitData.FinalDamage > 0.0f)
+	{
+		LastPlayerHitTime = GetWorld()->GetTimeSeconds();
+	}
 	OnEnemyDamaged.Broadcast(HitData);
 }

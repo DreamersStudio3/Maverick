@@ -8,4 +8,7 @@ UCLASS(Abstract, Blueprintable)
 class MAVERICK_API UMVWorldWidgetBase : public UMVWidgetBase
 {
 	GENERATED_BODY()
+
+public:
+	static FVector GetOverheadAnchor(const AActor& Target);
 };

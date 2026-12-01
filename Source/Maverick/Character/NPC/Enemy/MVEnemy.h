@@ -8,12 +8,13 @@
 #include "MVEnemy.generated.h"
 
 class UMVMainHUDWidget;
+class UWidgetComponent;
 class AActor;
 struct FMVAIDodgeRequest;
 
 /**
- * 적 공통 대상·순찰 경로 참조·피해 이벤트·보스 HUD 연결의 캐릭터 브리지
- * BeginPlay의 HUD 연결 재시도와 EndPlay의 해제 소유
+ * 적 공통 대상·순찰 경로·피해 이벤트의 캐릭터 브리지
+ * 생존 중 메인 보스는 HUD에 연결하고 일반 적은 전투·락온 중 머리 위에 체력을 표시
  * 대상 방향 계산은 C++, 회전 실행·구간 제어는 StateTree Task·Notify 책임
  */
 UCLASS()
@@ -56,10 +57,15 @@ protected:
 	virtual void BindDamageHandlers() override;
 
 	void BindBossHUDToMainHUD();
+	void RefreshMonsterHealthBar();
 	UFUNCTION()
 	void HandleEnemyDamaged(const FMVResolvedHitData& HitData);
 
-	FTimerHandle BossHUDBindRetryTimerHandle;
+	FTimerHandle HealthDisplayTimer;
+	double LastPlayerHitTime = -1.0;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidgetComponent> MonsterHealthBar;
 	TWeakObjectPtr<UMVMainHUDWidget> BoundBossHUD;
 	FName ResetFieldId;
 };

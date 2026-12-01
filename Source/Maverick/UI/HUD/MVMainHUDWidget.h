@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Struct/MVHealingPotionTypes.h"
 #include "Struct/MVProgressionTypes.h"
+#include "TimerManager.h"
 #include "UI/Base/MVHUDWidgetBase.h"
 #include "MVMainHUDWidget.generated.h"
 
@@ -16,7 +17,6 @@ class UMVCurrencyStatusWidget;
 class UMVPlayerConsumable;
 class UMVPlayerSkillHUDWidget;
 class UMVPlayerStatusWidget;
-class UMVQuickSlotWidget;
 class UMVStatComponent;
 class UMVWorldStateSubsystem;
 class UTextBlock;
@@ -50,6 +50,9 @@ public:
 	void HideBossHPBar();
 	bool IsShowingBoss(const UMVStatComponent* Stat) const;
 
+	bool TryShowMainBoss(UMVStatComponent* BossStatComponent, const FText& BossName);
+	void HideBossHPBarFor(const UMVStatComponent* BossStatComponent);
+
 	UFUNCTION(BlueprintCallable, Category = "Maverick|UI|Boss")
 	void MarkBossPatrolComplete();
 
@@ -72,12 +75,6 @@ protected:
 	TObjectPtr<UMVPlayerStatusWidget> PlayerStatus;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|HUD")
-	TObjectPtr<UMVQuickSlotWidget> HPSlot;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|HUD")
-	TObjectPtr<UMVQuickSlotWidget> StaminaSlot;
-
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|HUD")
 	TObjectPtr<UMVCurrencyStatusWidget> CurrencyStatus;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|HUD")
@@ -87,7 +84,7 @@ protected:
 	TObjectPtr<UMVPlayerSkillHUDWidget> PlayerSkillHUD;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|HUD|Skill")
-	FVector2D PlayerSkillHUDCanvasOffset = FVector2D(0.0f, -36.0f);
+	FVector2D PlayerSkillHUDCanvasOffset = FVector2D(-32.0f, -36.0f);
 
 private:
 	void EnsureBossTestToggle();
@@ -98,10 +95,9 @@ private:
 	void EnsureBossDetails();
 	UPROPERTY(Transient) TObjectPtr<UMVBossDetailWidget> BossDetails;
 	void BuildNativeWidgetTree();
-	void EnsureHealingPotionQuickSlot();
 	void EnsurePlayerSkillHUD();
 	void BindPlayerConsumable(UMVPlayerConsumable* Consumable);
-	void ApplyHealingPotionQuickSlotView();
+	void RefreshHealingPotionCharges();
 	void BindWorldState();
 	void UnbindWorldState();
 	void RefreshCurrencyHUD();
@@ -113,7 +109,6 @@ private:
 	void HandleHealingPotionStateChanged(const FMVHealingPotionRuntimeState& HealingPotionState);
 
 	TWeakObjectPtr<UMVStatComponent> BoundBossStat;
-	FText CachedBossName;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMVPlayerConsumable> BoundPlayerConsumable;
