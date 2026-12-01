@@ -1,7 +1,7 @@
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Components/MVStatComponent.h"
 #include "Components/MVWeaponComponent.h"
 #include "Components/MVCombatComponent.h"

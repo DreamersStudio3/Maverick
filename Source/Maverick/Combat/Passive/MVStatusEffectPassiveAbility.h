@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Struct/MVStatusEffectTypes.h"
 
 #include "MVStatusEffectPassiveAbility.generated.h"

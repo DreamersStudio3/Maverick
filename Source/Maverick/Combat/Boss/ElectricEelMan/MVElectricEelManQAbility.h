@@ -1,6 +1,6 @@
 #pragma once
 
-#include "Combat/MVBoxDamageAbility.h"
+#include "Combat/Common/MVBoxDamageAbility.h"
 #include "MVElectricEelManQAbility.generated.h"
 
 /**

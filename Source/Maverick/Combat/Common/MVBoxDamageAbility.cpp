@@ -1,7 +1,7 @@
-#include "Combat/MVBoxDamageAbility.h"
+#include "Combat/Common/MVBoxDamageAbility.h"
 
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/MVStatComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/OverlapResult.h"

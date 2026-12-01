@@ -14,7 +14,7 @@
 
 ## 사용 위치
 
-- C++: `Source/Maverick/Combat/MVBoxDamageAbility.h`, `MVBoxDamageAbility.cpp`
+- C++: `Source/Maverick/Combat/Common/MVBoxDamageAbility.h`, `MVBoxDamageAbility.cpp`
 - Blueprint: `/Game/Characters/Components/Combat/Abilities/BP_BoxCollision`
 - 부모 클래스: `UMVBoxDamageAbility`
 - 에어본 설정: `BP_BoxCollision_Airborne`, `BP_BoxCollision`의 자식 Blueprint

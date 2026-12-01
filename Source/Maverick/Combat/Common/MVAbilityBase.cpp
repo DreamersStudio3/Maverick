@@ -1,12 +1,11 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 
 #include "Character/MVCharacterBase.h"
 #include "Components/MVStatComponent.h"
 #include "Components/MVCombatComponent.h"
 #include "Components/MVStatusEffectComponent.h"
-#include "MVAbilityBase.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMVAbilityBase, Log, All);
 

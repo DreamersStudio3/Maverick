@@ -1,7 +1,7 @@
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Engine/Texture2D.h"
 #include "EnhancedActionKeyMapping.h"
 #include "InputTriggers.h"

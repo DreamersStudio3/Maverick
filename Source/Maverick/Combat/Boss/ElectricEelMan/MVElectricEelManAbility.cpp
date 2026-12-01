@@ -2,7 +2,7 @@
 #include "Combat/Boss/ElectricEelMan/MVElectricEelManSkillComponent.h"
 #include "Character/MVCharacterBase.h"
 #include "AI/Controller/MVAIController.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/MVStatComponent.h"
 #include "Engine/OverlapResult.h"
 #include "Kismet/GameplayStatics.h"

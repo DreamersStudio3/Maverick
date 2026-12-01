@@ -2,7 +2,7 @@
 
 #include "Character/MVCharacterBase.h"
 #include "Combat/Boss/Duelist/MVDuelistChainPullAbility.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/MVActionComponent.h"

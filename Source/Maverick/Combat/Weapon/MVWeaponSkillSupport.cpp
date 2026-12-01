@@ -1,10 +1,10 @@
-#include "Combat/MVWeaponSkillSupport.h"
+#include "Combat/Weapon/MVWeaponSkillSupport.h"
 
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Character/MVCharacterBase.h"
 #include "Character/PC/MVPlayerCharacter.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Combat/Projectile/MVProjectileBase.h"
 #include "Combat/Projectile/MVProjectileTargeting.h"
 #include "Components/CapsuleComponent.h"

@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "MVDuelistChainPullAbility.generated.h"
 
 class AMVDuelistChainProjectile;

@@ -4,7 +4,7 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/MVStatComponent.h"
 #include "Components/StaticMeshComponent.h"

@@ -1,6 +1,6 @@
-#include "Combat/MVWeaponSkillCircleAbility.h"
+#include "Combat/Weapon/MVWeaponSkillCircleAbility.h"
 
-#include "Combat/MVWeaponSkillSupport.h"
+#include "Combat/Weapon/MVWeaponSkillSupport.h"
 
 void UMVWeaponSkillCircleAbility::StartAbility_Implementation(int32 AbilityIndex)
 {

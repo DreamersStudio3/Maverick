@@ -1,7 +1,7 @@
-#include "Combat/MVTutorialBossBasicAttackAbility.h"
+#include "Combat/Boss/TutorialBoss/MVTutorialBossBasicAttackAbility.h"
 
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/MVStatComponent.h"
 #include "DrawDebugHelpers.h"

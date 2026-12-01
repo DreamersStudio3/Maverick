@@ -23,7 +23,7 @@
 #include "UObject/SavePackage.h"
 #include "UObject/UnrealType.h"
 #include "Components/StateTreeAIComponent.h"
-#include "Combat/MVTutorialBossBasicAttackAbility.h"
+#include "Combat/Boss/TutorialBoss/MVTutorialBossBasicAttackAbility.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/NotifyStates/MVAnimNotifyState_Ability.h"
 #include "AssetRegistry/AssetRegistryModule.h"

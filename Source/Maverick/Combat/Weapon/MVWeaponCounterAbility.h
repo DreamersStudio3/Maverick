@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "MVWeaponCounterAbility.generated.h"
 
 /** 방어 Notify 구간에 1회 차단을 등록한다. 차단을 소비하면 방어를 닫고 같은 실행에 반격 판정을 귀속한다. */

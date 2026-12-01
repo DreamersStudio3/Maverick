@@ -64,7 +64,7 @@
 현재 좋은 기준점은 다음과 같다.
 
 - `Source/Maverick/Character/MVCharacterBase.h`: 공통 책임, 위임 경계, BeginPlay/Input/Tick 흐름.
-- `Source/Maverick/Combat/MVHitResolverSubsystem.h`: 입력 경계, 맨손 fallback, 결과 전달 순서.
+- `Source/Maverick/Combat/Common/MVHitResolverSubsystem.h`: 입력 경계, 맨손 fallback, 결과 전달 순서.
 - `Source/Maverick/Public/Interface/MVActionInputHandlerInterface.h`: 중앙 라우터와 구현자의 소비 계약.
 - `Source/Maverick/UI/HUD/MVStatusBarWidget.h`: Blueprint 소유 영역과 C++ fallback.
 

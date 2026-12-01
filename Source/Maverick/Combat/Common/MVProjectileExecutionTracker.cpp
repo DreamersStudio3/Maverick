@@ -1,7 +1,7 @@
-#include "Combat/MVProjectileExecutionTracker.h"
+#include "Combat/Common/MVProjectileExecutionTracker.h"
 
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Combat/Projectile/MVProjectileBase.h"
 #include "Components/ActorComponent.h"
 #include "UObject/StrongObjectPtr.h"

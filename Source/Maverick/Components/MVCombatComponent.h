@@ -599,7 +599,6 @@ private:
 	bool BuildSkillEntryFromRowHandle(const FDataTableRowHandle& StartingRowHandle, FMVSkillEntry& OutEntry);
 	bool TryStartDirectCombatAction(const FDataTableRowHandle& RowHandle, FName StartSection, bool bForBossAttackTest);
 	bool PrepareSelectedSkillEntry(const FDataTableRowHandle& Row, FMVSkillEntry& OutEntry);
-	friend class FMVSkillSafeReplacementTest;
 	bool IsValidSkillActionRowHandle(const FDataTableRowHandle& RowHandle, const TCHAR* Context) const;
 	bool IsCurrentAbilityAction(FName ActionTableName, FName ActionRowName) const;
 	bool TryStartActionWithAbility(
@@ -719,7 +718,6 @@ public:
 
 private:
 	double LastBasicAttackedTime = 0.0;
-	friend class FMVProjectileExecutionTest;
 	TObjectPtr<UMVStatComponent> StatComponent;
 
 	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "Maverick|Combat|Passive Skill", meta = (AllowPrivateAccess = "true"))
