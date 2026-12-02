@@ -93,10 +93,10 @@ void UMVBossAttackTestWidget::SetTestBoss(AMVEnemy* InBoss)
 	RefreshButtons();
 }
 
-bool UMVBossAttackTestWidget::CanControlMouseInput() const
+bool UMVBossAttackTestWidget::CanControlMouseInput(const bool bAllowHidden) const
 {
 	APlayerController* Player = GetOwningPlayer();
-	if (!Player || !IsVisible()) return false;
+	if (!Player || (!bAllowHidden && !IsVisible())) return false;
 	const AMVAIController* AI = IsValid(TestBoss) ? Cast<AMVAIController>(TestBoss->GetController()) : nullptr;
 	if (AI && AI->bBossIntroBlocked) return false;
 	if (const ULocalPlayer* LocalPlayer = Player->GetLocalPlayer())
@@ -114,14 +114,15 @@ bool UMVBossAttackTestWidget::CanControlMouseInput() const
 
 void UMVBossAttackTestWidget::SetUIMouseMode(const bool bEnable)
 {
-	if (!CanControlMouseInput()) return;
+	// HUD는 먼저 패널을 숨긴 뒤 호출하므로 명시적인 게임 입력 복귀는 숨김 상태에도 허용한다
+	if (!CanControlMouseInput(!bEnable)) return;
 	bUIMouseMode = bEnable;
-	EnsureMouseInput();
+	EnsureMouseInput(!bEnable);
 }
 
-void UMVBossAttackTestWidget::EnsureMouseInput()
+void UMVBossAttackTestWidget::EnsureMouseInput(const bool bAllowHidden)
 {
-	if (!CanControlMouseInput()) return;
+	if (!CanControlMouseInput(bAllowHidden)) return;
 	APlayerController* Player = GetOwningPlayer();
 	UGameViewportClient* Viewport = GetWorld() ? GetWorld()->GetGameViewport() : nullptr;
 	if (!bUIMouseMode)

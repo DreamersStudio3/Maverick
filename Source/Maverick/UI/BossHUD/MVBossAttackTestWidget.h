@@ -95,8 +95,8 @@ private:
 	void AcquireManualControl();
 	void ReleaseManualControl(bool bRestoreAI = true);
 	void RefreshButtons();
-	void EnsureMouseInput();
-	bool CanControlMouseInput() const;
+	void EnsureMouseInput(bool bAllowHidden = false);
+	bool CanControlMouseInput(bool bAllowHidden = false) const;
 
 	TWeakObjectPtr<AMVAIController> ControlledAI;
 	TWeakObjectPtr<UStateTreeAIComponent> ControlledTree;

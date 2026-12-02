@@ -41,8 +41,8 @@ EStateTreeRunStatus FMVDuelistApproachTask::Tick(FStateTreeExecutionContext& Con
 	auto* Approach = Data.Approach.Get();
 	if (!Controller || !Approach || Controller->TargetActor != Data.Target.Get() || !Approach->CanContinue(Data.Target.Get()))
 		return EStateTreeRunStatus::Failed;
-	Approach->TurnTowards(Data.Target.Get(), DeltaTime);
-return Approach->AdvanceApproach() ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Succeeded;
+	if (!Approach->bUseAnimationRootMotion) Approach->TurnTowards(Data.Target.Get(), DeltaTime);
+	return Approach->AdvanceApproach() ? EStateTreeRunStatus::Running : EStateTreeRunStatus::Succeeded;
 }
 
 void FMVDuelistApproachTask::ExitState(FStateTreeExecutionContext& Context, const FStateTreeTransitionResult& Transition) const

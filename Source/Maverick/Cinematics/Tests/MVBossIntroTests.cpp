@@ -162,6 +162,12 @@ bool FMVBossIntroTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("J restores UI mouse mode and cursor"), MouseWidget->bUIMouseMode && PC->bShowMouseCursor);
 	MouseWidget->NativeTick(FGeometry(), 0.016f);
 	TestTrue(TEXT("Subsequent widget tick preserves UI cursor mode"), PC->bShowMouseCursor);
+	MouseWidget->SetVisibility(ESlateVisibility::Collapsed);
+	MouseWidget->SetUIMouseMode(false);
+	TestFalse(TEXT("Collapsing the HUD test panel restores game mouse mode"), MouseWidget->bUIMouseMode);
+	TestFalse(TEXT("Collapsing the HUD test panel hides cursor"), PC->bShowMouseCursor);
+	MouseWidget->SetVisibility(ESlateVisibility::Visible);
+	MouseWidget->SetUIMouseMode(true);
 	const auto SpawnTrigger = [&](FName Id, ULevelSequence* Sequence)
 	{
 		const FTransform Transform(FVector(5000, 5000, 1000));

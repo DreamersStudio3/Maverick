@@ -1,7 +1,7 @@
 ---
 제목: AI StateTree
 부제목: StateTree 감지·판단·Action 실행 경계
-최근수정일: 2026-11-26
+최근수정일: 2026-12-02
 최근수정자: Codex
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
@@ -11,6 +11,43 @@
 ---
 
 # AI StateTree
+
+## 플레이어 애니메이션 마네퀸 보스
+
+- 에셋 위치: `/Game/Characters/NPC/Boss/MannequinBoss`, 배치 맵: `/Game/Characters/NPC/Enemy/Level/MannequinBossLevel`
+- `BP_MannequinBoss`는 `AMVEnemy`를 상속한 `AMVMannequinBoss` 기반, Manny 메시·플레이어 `ABP_Base`와 한손검 레이어 사용
+- `UMVMannequinLocomotionComponent`가 애니메이션 초기화·교체 시 `ABP_PlayerOneHand` 연결, `WalkDistance=1000cm` 초과 대상은 걷기, 이내는 달리기 요청; 공격 사거리 안에서는 StateTree의 대시·공격이 우선
+- 플레이어 `DA_LocomotionStance_081`의 전후좌우 걷기·달리기 재사용, 속도는 CharacterBase·StatComponent 기준; Windows UE 5.8 PIE에서 걷기 200cm/s·달리기 500cm/s와 발 본 자세 변화 확인
+- `WalkDistance=0`은 원거리 걷기 비활성화, 기존 BP는 `Scripts/Editor/ConfigureMannequinWalkDistance.py`로 1000cm 적용 가능
+- `AMVMannequinBossController`가 시야와 1200cm 거리로 플레이어 인지, 1800cm 초과 시 해제, 전용 StateTree는 Chase → ApproachDash 또는 Attack → Chase 반복, 선택된 회피는 Evasion → Chase
+- `FMVMannequinChaseTask`가 추적 시작 시 대시 확률 추첨, 생성 초기값 `ApproachChance=50%`·방향 가중치 왼/오른/앞 `30/30/40`, 두 구간 이동은 기존 접근 컴포넌트 담당
+- 추적·대시·공격 선택의 기준은 `Approach.AttackRange` 하나, 기본 220cm; 수평 거리와 CharacterMovement의 허용 높이 차로 판정, 별도 Task 공격 거리 제거
+- 범위 밖에서만 이동 입력, 진입 시 입력·잔여 속도 정리 후 Chase 성공 전환; ApproachDash 조건을 먼저 검사하고 확률 미선택·재사용 대기·경로 불가·캡슐 접촉이면 Attack 즉시 선택
+- 마네퀸은 `bUseAttackRangeForDash=true`, `DashStartDistance` 미사용·편집 항목 숨김; 다른 보스의 기존 거리 방식은 기본 false로 유지, 기존 BP·트리는 `-CombatRangeOnly`로 갱신
+- 마네퀸 접근 대시는 `bUseAnimationRootMotion=true`, 몽타주의 루트 이동을 CharacterMovement가 캡슐에 적용, `MoveToForce` 미사용; 기존 다른 보스의 거리 기반 방식은 설정으로 유지
+- 이동량은 애니메이션 기준, `DashPlayRate=1`은 각 Step 1초·약 2.9m, 두 구간 완료 후 공격; 기존 `SideDistance`·`ForwardDistance`·`Duration`은 애니메이션 방식에서 미사용·편집 항목 숨김
+- 대시 중 방향 보정 없이 시작 방향 유지, 플레이어 캡슐 접촉 시 조기 종료 후 공격, 대시 완료 후에는 대상이 범위를 벗어나도 후속 공격 실행
+- 루트 이동 경로를 0.05초 간격으로 추출해 벽·발밑 검사, 접근 대상 접촉은 사전 취소 사유에서 제외하되 실제 캡슐 충돌 유지
+- 대시 동작은 플레이어 `AM_1H_Step_F/L/R`의 보스 전용 복사본 사용, `Approach / Animation`에서 전방·좌·우 몽타주 지정
+- 마네퀸 보스는 `Approach.DashMaterial=None`으로 원래 머티리얼 유지, 전용 발광 머티리얼 제거; 재생성 코드도 발광 머티리얼 생성·연결 제외, 기존 다른 보스 설정은 공용 컴포넌트에서 유지
+- 두 번째 구간은 전방 몽타주 재시작, 재생 중 `RootMotionFromMontagesOnly` 사용, 종료·중단 시 이전 모드와 잔여 속도 정리
+- 왼쪽 첫 구간은 추출한 루트 이동량 95%에서 전방 스텝으로 조기 연결, 남은 마무리 자세 대기 제외; 오른쪽·전방 첫 구간과 후방 회피의 종료 기준 유지
+- 플레이어 전용 무적·입력 차단 알림 제거, 대시 종료·중단 시 대시 몽타주만 정리, `-DashAnimationOnly`로 BP 연결과 몽타주 3개만 갱신
+- 전용 공격 테이블은 기본 공격 2개·SkillQ·SkillW 순환, 몽타주는 플레이어 애니메이션·Q 박스 판정과 W 사슬은 기존 Ability 재사용
+- 보스 전용 `Attack1/2`·`SkillQ/W` 몽타주의 `TargetRotation` 트랙에 `ANS_RotateActor` 적용, `InterpSpeed=5`로 `AttackTarget` 방향 추적, 기존 피해·스킬 알림 유지
+- 회전 구간은 몽타주 시작부터 종료 0.02초 전까지, 공격 몽타주 재생성 후 `Scripts/Editor/ConfigureMannequinAttackRotation.py`로 재적용, 중복 추가 방지와 명시적 패키지 저장 사용
+- `UMVMannequinDodgeChanceComponent`가 대상 플레이어의 공격·스킬 시작 구독, 몽타주·시퀀스에 기존 공격 예고 Notify가 있으면 해당 경로 사용, 없는 공격만 기존 Enemy 공격 알림으로 연결
+- 기본 회피 확률 20%·플레이어에게 유효 피해를 받을 때마다 +10%·100% 확정 선택, 회피 몽타주 시작 시 20% 초기화; 사망·그로기·공중·중단 불가 액션·회피 중에는 선택 제외
+- Chase·ApproachDash·Attack의 공격 알림이 Evasion으로 높은 우선순위 전환, 기존 `FMVEnemyDodgeActionTask`와 `FMVDuelistWaitForEvasion`이 몽타주·후방 이동 종료 대기
+- `DT_MannequinBossDodge.BackStep`은 후방 Step 복사본·재생 속도 1배·루트 이동 약 2.9m/1초, 무적 구간만 보존하고 플레이어 입력·회복 알림 제외; 확률 규칙과 Evasion 전환 유지
+- `Scripts/Editor/ConfigureMannequinDashRootMotion.py`로 기존 BP·회피 테이블에 애니메이션 방식을 적용, 플레이어 원본 시퀀스는 읽기만 수행
+- 별도 `UMVMannequinAttackRangeComponent`가 같은 `AttackRange`로 보스 발밑 원 표시, 노랑은 범위 밖·초록은 대상 진입·빨강은 공격/스킬 실행 중, 실제 피해 판정 범위와 구분
+- 표시 설정은 `BP_MannequinBoss → AttackRangeDisplay`, `ShowAttackRange`는 공격 원·`ShowWalkRange`는 하늘색 걷기 경계 원을 독립 제어; 보스별 선 묶음을 매 틱 교체하고 표시 해제·등록 해제 시 해당 보스의 선만 제거
+- 걷기 원 반경은 `BossLocomotion.WalkDistance` 직접 참조, 원 밖은 걷기·원 안에서 공격 사거리 밖은 달리기, 값 변경 즉시 반영·0이면 걷기 원 생략: [두 경계 표시](attachments/boss-walk-range.png)
+- Windows UE 5.8 고정 30fps PIE의 7개 행동 사례에서 진입 후 1프레임 내 전환 확인, 220cm 원 3색과 숨김 화면 확인: [사거리 표시](attachments/boss-attack-range.png)
+- Windows UE 5.8 화면 렌더링 PIE에서 세 방향 대시·일반 접근·기본 공격과 Q/W 자동 선택·HUD 커서 열기/닫기 확인, 피해량 0 로그는 기본 공격력 1과 방어력 차감 구성으로 별도 조정 필요
+- 검증 범위·미관측 항목·기존 UI 초기화 오류: [마네퀸 보스 검증](attachments/mannequin-boss-validation.json), 입력 회귀 검사 `Maverick.Cinematics.BossIntro` 성공
+- `MVMannequinBoss` Commandlet은 전용 에셋 재생성 도구, 기존 플레이어·Duelist 원본 에셋은 변경하지 않음
 
 ## 실행 흐름
 

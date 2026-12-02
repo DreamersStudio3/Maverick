@@ -4,14 +4,39 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/RootMotionSource.h"
 #include "Engine/World.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimationAsset.h"
+#include "Components/SkeletalMeshComponent.h"
 
-bool MVDuelistDash::HasPath(const ACharacter* Pawn, const AActor* Target, const FVector& End, const FVector* From)
+bool MVDuelistDash::HasAnimationPath(const ACharacter* Pawn, const AActor* Target, const UAnimMontage* Montage,
+	FVector& End, const FVector* From, const bool bAllowTargetContact)
+{
+	if (!Pawn || !Montage || !Montage->HasRootMotion() || Montage->GetPlayLength() <= 0.f) return false;
+	const FVector Start = From ? *From : Pawn->GetActorLocation();
+	FVector Previous = Start;
+	const int32 Steps = FMath::Max(1, FMath::CeilToInt(Montage->GetPlayLength() / 0.05f));
+	for (int32 Index = 1; Index <= Steps; ++Index)
+	{
+		const float Time = Montage->GetPlayLength() * float(Index) / Steps;
+		FVector Delta = Pawn->GetMesh()->GetComponentTransform().TransformVector(
+			Montage->ExtractRootMotionFromTrackRange(0.f, Time, FAnimExtractContext(Time, true)).GetTranslation());
+		Delta.Z = 0.f;
+		End = Start + Delta;
+		if (!HasPath(Pawn, Target, End, &Previous, bAllowTargetContact)) return false;
+		Previous = End;
+	}
+	return FVector::DistSquared2D(Start, End) > 1.f;
+}
+
+bool MVDuelistDash::HasPath(const ACharacter* Pawn, const AActor* Target, const FVector& End, const FVector* From, const bool bAllowTargetContact)
 {
 	const FVector Start = From ? *From : Pawn->GetActorLocation();
 	const float Travel = FVector::Dist2D(Start, End);
 	const UCharacterMovementComponent* Movement = Pawn->GetCharacterMovement();
 	const UCapsuleComponent* Capsule = Pawn->GetCapsuleComponent();
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(DuelistApproach), false, Pawn);
+	// 실제 이동의 캡슐 충돌은 유지하고, 접근 대상과의 접촉만 사전 경로 취소 사유에서 제외한다
+	if (bAllowTargetContact) Query.AddIgnoredActor(Target);
 	const ECollisionChannel Channel = Capsule->GetCollisionObjectType();
 	const FCollisionResponseParams Response(Capsule->GetCollisionResponseToChannels());
 	if (Pawn->GetWorld()->SweepTestByChannel(Start, End, FQuat::Identity, Channel,

@@ -6,21 +6,26 @@
 #include "MVDuelistDodgeChanceComponent.generated.h"
 
 class UAnimMontage;
+class UAnimInstance;
 
-/** Duelist의 공격 알림별 회피 판정. 피격과 실제 회피 몽타주 시작 이벤트로 확률을 갱신한다. */
+/** 공격 알림별 회피 확률·후방 이동 소유. 피격과 몽타주 시작으로 확률 갱신, 애니메이션 방식은 종료·중단 시 이전 루트 모션 모드 복원 */
 UCLASS(ClassGroup=(Maverick), meta=(BlueprintSpawnableComponent))
 class MAVERICK_API UMVDuelistDodgeChanceComponent : public UActorComponent
 {
 	GENERATED_BODY()
 public:
 	UMVDuelistDodgeChanceComponent();
-	bool ShouldEvade(AActor* Attacker);
+	virtual bool ShouldEvade(AActor* Attacker);
 	bool IsEvasionPlaying() const;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Dodge")
+	TObjectPtr<UAnimMontage> EvasionMontage;
+	UPROPERTY(EditDefaultsOnly, Category="Dodge|Dash")
+	bool bUseAnimationRootMotion = false;
 
-	UPROPERTY(EditAnywhere, Category="Dodge|Dash", meta=(ClampMin="0", Units="cm"))
+	UPROPERTY(EditAnywhere, Category="Dodge|Dash", meta=(ClampMin="0", Units="cm", EditCondition="!bUseAnimationRootMotion", EditConditionHides))
 	float BackDashDistance = 250.f;
 
-	UPROPERTY(EditAnywhere, Category="Dodge|Dash", meta=(ClampMin="0.01", Units="s"))
+	UPROPERTY(EditAnywhere, Category="Dodge|Dash", meta=(ClampMin="0.01", Units="s", EditCondition="!bUseAnimationRootMotion", EditConditionHides))
 	float BackDashDuration = 0.3f;
 
 	UPROPERTY(VisibleInstanceOnly, BlueprintReadOnly, Category="Dodge")
@@ -36,8 +41,11 @@ private:
 	void StopBackDash();
 	UFUNCTION()
 	void OnMontageBlendOut(UAnimMontage* Montage, bool bInterrupted);
-	UPROPERTY(EditDefaultsOnly, Category="Dodge")
-	TObjectPtr<UAnimMontage> EvasionMontage;
+	UFUNCTION() void BindOwnerAnimation();
+	TWeakObjectPtr<UAnimInstance> BoundAnimation;
+	TWeakObjectPtr<UAnimInstance> RootMotionAnimation;
+	uint8 PreviousRootMotionMode = 0;
+	UFUNCTION() void OnMontageEnded(UAnimMontage* Montage, bool bInterrupted);
 
 	UFUNCTION()
 	void OnDamaged(const FMVResolvedHitData& Hit);

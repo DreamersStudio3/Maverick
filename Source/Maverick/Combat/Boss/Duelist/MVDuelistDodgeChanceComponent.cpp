@@ -21,11 +21,27 @@ void UMVDuelistDodgeChanceComponent::BeginPlay()
 	if (AMVEnemy* Enemy = Cast<AMVEnemy>(GetOwner()))
 	{
 		Enemy->OnEnemyDamaged.AddUniqueDynamic(this, &ThisClass::OnDamaged);
-		if (UAnimInstance* Anim = Enemy->GetMesh()->GetAnimInstance())
-		{
-			Anim->OnMontageStarted.AddUniqueDynamic(this, &ThisClass::OnMontageStarted);
-			Anim->OnMontageBlendingOut.AddUniqueDynamic(this, &ThisClass::OnMontageBlendOut);
-		}
+		Enemy->GetMesh()->OnAnimInitialized.AddUniqueDynamic(this, &ThisClass::BindOwnerAnimation);
+		BindOwnerAnimation();
+	}
+}
+
+void UMVDuelistDodgeChanceComponent::BindOwnerAnimation()
+{
+	if (UAnimInstance* Previous = BoundAnimation.Get())
+	{
+		Previous->OnMontageStarted.RemoveDynamic(this, &ThisClass::OnMontageStarted);
+		Previous->OnMontageBlendingOut.RemoveDynamic(this, &ThisClass::OnMontageBlendOut);
+		Previous->OnMontageEnded.RemoveDynamic(this, &ThisClass::OnMontageEnded);
+	}
+	const auto* Enemy = Cast<AMVEnemy>(GetOwner());
+	UAnimInstance* Anim = Enemy ? Enemy->GetMesh()->GetAnimInstance() : nullptr;
+	BoundAnimation = Anim;
+	if (Anim)
+	{
+		Anim->OnMontageStarted.AddUniqueDynamic(this, &ThisClass::OnMontageStarted);
+		Anim->OnMontageBlendingOut.AddUniqueDynamic(this, &ThisClass::OnMontageBlendOut);
+		Anim->OnMontageEnded.AddUniqueDynamic(this, &ThisClass::OnMontageEnded);
 	}
 }
 
@@ -34,12 +50,15 @@ void UMVDuelistDodgeChanceComponent::EndPlay(const EEndPlayReason::Type Reason)
 	if (AMVEnemy* Enemy = Cast<AMVEnemy>(GetOwner()))
 	{
 		Enemy->OnEnemyDamaged.RemoveDynamic(this, &ThisClass::OnDamaged);
-		if (UAnimInstance* Anim = Enemy->GetMesh()->GetAnimInstance())
-		{
-			Anim->OnMontageStarted.RemoveDynamic(this, &ThisClass::OnMontageStarted);
-			Anim->OnMontageBlendingOut.RemoveDynamic(this, &ThisClass::OnMontageBlendOut);
-		}
+		Enemy->GetMesh()->OnAnimInitialized.RemoveDynamic(this, &ThisClass::BindOwnerAnimation);
 	}
+	if (UAnimInstance* Anim = BoundAnimation.Get())
+	{
+		Anim->OnMontageStarted.RemoveDynamic(this, &ThisClass::OnMontageStarted);
+		Anim->OnMontageBlendingOut.RemoveDynamic(this, &ThisClass::OnMontageBlendOut);
+		Anim->OnMontageEnded.RemoveDynamic(this, &ThisClass::OnMontageEnded);
+	}
+	BoundAnimation.Reset();
 	StopBackDash();
 	Super::EndPlay(Reason);
 }
@@ -72,9 +91,18 @@ void UMVDuelistDodgeChanceComponent::OnMontageStarted(UAnimMontage* Montage)
 		ACharacter* Pawn = CastChecked<ACharacter>(GetOwner());
 		StopBackDash();
 		if (UAnimInstance* Anim = Pawn->GetMesh()->GetAnimInstance())
-			if (auto* Instance = Anim->GetActiveInstanceForMontage(Montage))
+		{
+			if (bUseAnimationRootMotion)
+			{
+				RootMotionAnimation = Anim;
+				PreviousRootMotionMode = Anim->RootMotionMode;
+				Anim->SetRootMotionMode(ERootMotionMode::RootMotionFromMontagesOnly);
+				Pawn->GetCharacterMovement()->StopMovementImmediately();
+			}
+			else if (auto* Instance = Anim->GetActiveInstanceForMontage(Montage))
 				Instance->PushDisableRootMotion();
-		if (Threat.IsValid() && Pawn->GetCharacterMovement()->IsMovingOnGround() && BackDashDuration > 0.f)
+		}
+		if (!bUseAnimationRootMotion && Threat.IsValid() && Pawn->GetCharacterMovement()->IsMovingOnGround() && BackDashDuration > 0.f)
 		{
 			const FVector Start = Pawn->GetActorLocation();
 			FVector Away = (Start - Threat->GetActorLocation()).GetSafeNormal2D();
@@ -97,12 +125,23 @@ void UMVDuelistDodgeChanceComponent::OnMontageStarted(UAnimMontage* Montage)
 
 void UMVDuelistDodgeChanceComponent::StopBackDash()
 {
+	if (UAnimInstance* Anim = RootMotionAnimation.Get())
+	{
+		Anim->SetRootMotionMode(static_cast<ERootMotionMode::Type>(PreviousRootMotionMode));
+		if (const ACharacter* Pawn = Cast<ACharacter>(GetOwner())) Pawn->GetCharacterMovement()->StopMovementImmediately();
+	}
+	RootMotionAnimation.Reset();
 	if (BackDashId)
 	{
 		if (const ACharacter* Pawn = Cast<ACharacter>(GetOwner()))
 			Pawn->GetCharacterMovement()->RemoveRootMotionSourceByID(BackDashId);
 		BackDashId = 0;
 	}
+}
+
+void UMVDuelistDodgeChanceComponent::OnMontageEnded(UAnimMontage* Montage, bool bInterrupted)
+{
+	if (bUseAnimationRootMotion && Montage == EvasionMontage) StopBackDash();
 }
 
 void UMVDuelistDodgeChanceComponent::OnMontageBlendOut(UAnimMontage* Montage, bool bInterrupted)
@@ -113,5 +152,7 @@ bool UMVDuelistDodgeChanceComponent::IsEvasionPlaying() const
 {
 	const ACharacter* Pawn = Cast<ACharacter>(GetOwner());
 	const UAnimInstance* Anim = Pawn ? Pawn->GetMesh()->GetAnimInstance() : nullptr;
-	return EvasionMontage && Anim && Anim->Montage_IsPlaying(EvasionMontage);
+	const bool bBackDashMoving = BackDashId && Pawn && Pawn->GetCharacterMovement()->GetRootMotionSourceByID(BackDashId).IsValid();
+	return bBackDashMoving || (EvasionMontage && Anim && (bUseAnimationRootMotion
+		? Anim->Montage_IsActive(EvasionMontage) : Anim->Montage_IsPlaying(EvasionMontage)));
 }
