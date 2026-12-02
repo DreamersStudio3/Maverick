@@ -102,3 +102,5 @@ docs/wiki/.obsidian/plugins/*/*
 !docs/wiki/.obsidian/plugins/dragger/data.json
 !docs/wiki/.obsidian/plugins/obsidian-kanban/data.json
 !docs/wiki/.obsidian/plugins/obsidian-excalidraw-plugin/data.json
+
+/.claude/

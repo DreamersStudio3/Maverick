@@ -17,6 +17,10 @@
 - **스킬 선택 화면 재구성(2026-11-30):** 먹색·연노랑 개요, 다섯 칸, 원형 후보와 상세, 적용·저장 재시도 흐름 구현 완료. Windows UE 5.8 빌드·자동 시험 5개·실제 거점 흐름의 독립 게임/에디터 실행·새 프로세스 복원 및 두 해상도 촬영을 확인했고, 키 해제 누락과 빈 키 그림을 수정했다. 실물 패드와 사람이 직접 하는 입력 시험은 미실행: [설계와 최종 화면](../design/weapon-skill-slot-selection.md), [검증 범위](../wiki/Features/Combat/Weapon-Skill-Selection/document.md#재구성-5단계-통합-검증)
 - **스킬 선택 방향키 보정(2026-11-30):** 개요의 좌우를 무기 버튼으로 연결하고, 후보판의 네 방향을 해당 후보·해제 안에 제한했다. Windows UE 5.8 빌드·위젯 자동 시험·TestMap 키보드/패드 합성 입력 8항목 통과; 실물 패드는 미검증: [방향키 규칙](../wiki/Features/Combat/Weapon-Skill-Selection/document.md#원형-후보와-상세-설명)
 - **문서 운영:** 사람용 내부 위키는 `docs/wiki/`, 에이전트용 Graphify 출력은 로컬 `graphify-out/` 캐시로 분리했다. 에이전트의 근거 기반 초안, 개발자의 Obsidian 편집 완료 전달, 별도 위키 커밋, PR의 커밋 고정 문서 링크 흐름을 사용하며 별도 승인·초안 비교 절차는 두지 않는다. 현재 절차는 [프로젝트 매버릭 위키 README](../wiki/README.md) 기준이다.
+- **로코모션 폴백·스탠스 무브셋:** 빈 대각 Cycle 슬롯의 4방향+Orientation Warping 대체, 질주 전용 Pivot, 스탠스 데이터 21종과 팔 고정·RunStop 선택, Graceborne 스탠스 시퀀스 아래팔 리타겟 보정, 081 오른어깨 거치·전용 회피 반영; 사용자 Windows UE 5.8 PIE 확인: [플레이어 애니메이션 교체](../wiki/Features/Player-Animation/document.md)
+- **질주 반전·카메라 랙:** 반전 몽타주 조기 블렌드 아웃·중복 재생 방지, 다음 애님 갱신의 최고 속도 복귀로 반전 직후 스태미너 회복 지속 해소(PIE 반전 43회), 질주 SpringArm 랙 서브모듈: [플레이어 애니메이션 교체](../wiki/Features/Player-Animation/document.md), [기본 재화 회복과 소비](../wiki/Features/Resource-Recovery/document.md)
+- **Stance081 회피·피격 사운드와 발 구분:** `ArtAssets/Sound/{Walk,Roll,Backstep,Dodge,Hit}`의 `Switch(ShoeType)` 큐, 걷기·달리기·회피 `foot_l`·`foot_r` 부착 노티파이와 `LeftFoot`·`RightFoot` 싱크마커, `DT_HitTest` 몽타주 17개 첫 구간 피격음; 위키 변경 없음
+- **Graceborne 081 팔 각도:** 원본 FBX·리타겟 비교 결과 리타겟 오차는 아래팔 약 10°뿐이며, Graceborne에 블러드본식 팔 90° 거치 원본이 없어 081 거치 각도는 시퀀스 직접 편집으로 확정
 
 ## 별도 조사 결론
 
