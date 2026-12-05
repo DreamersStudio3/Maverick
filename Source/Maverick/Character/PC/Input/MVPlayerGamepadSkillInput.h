@@ -14,7 +14,8 @@ struct FInputActionInstance;
  * 게임패드에서 한 버튼이 '탭=스킬, 누른 채=조합키'를 겸하는 입력을 InputManager 제출로 변환한다.
  * LB 탭은 Q, LT 탭은 E, RT는 W, Y는 E를 제출한다. LB+RB·LB+Y·LT+RT 조합은 기존 Blueprint 분기와
  * Enhanced Input 코드 액션이 처리하며, 이 객체는 누르는 동안 다른 공격·스킬 입력이 시작된 탭 버튼의
- * 해제 제출만 막는다. 키보드 입력과 BP의 Q·W·E·R 분기는 소유하지 않는다.
+ * 해제 제출만 막는다. IA_SkillW·IA_SkillE에 매핑된 키보드 Shift+우클릭·Shift+좌클릭도 같은 경로로 제출된다.
+ * 그 밖의 키보드 입력과 BP의 Q·W·E·R 분기는 소유하지 않는다.
  * 플레이어 SetupPlayerInputComponent에서 BindInput으로 한 번 구독하고, 입력 컴포넌트 수명에 따라 해제된다.
  */
 UCLASS(BlueprintType, DefaultToInstanced, EditInlineNew)

@@ -36,8 +36,8 @@ UMVPlayerSkillHUDWidget::UMVPlayerSkillHUDWidget(const FObjectInitializer& Objec
 		if (GamepadActionName) Binding.GamepadAction = MakeAction(GamepadActionName);
 	};
 	AddBinding(EMVSkillSlot::QSkill, TEXT("SkillQ"), false, TEXT("GamepadSkillQTap"));
-	AddBinding(EMVSkillSlot::WSkill, TEXT("LightAttack"), true, TEXT("SkillW"));
-	AddBinding(EMVSkillSlot::ESkill, TEXT("SkillQ"), true, TEXT("SkillE"));
+	AddBinding(EMVSkillSlot::WSkill, TEXT("SkillW"), false, TEXT("SkillW"));
+	AddBinding(EMVSkillSlot::ESkill, TEXT("SkillE"), false, TEXT("SkillE"));
 	AddBinding(EMVSkillSlot::RSkill, TEXT("SkillR"), false, nullptr);
 }
 
