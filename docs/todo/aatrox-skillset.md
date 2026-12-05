@@ -1,0 +1,27 @@
+# 아트록스 임시 스킬셋
+
+- 목표: 대검 스타일에 원작 아트록스 키트 기반 패시브·Q1~Q3·W·E·R 임시 구성, 다운로드 폴더 아트록스 SFX 연결
+- 상태: 전용 C++(`Combat/Aatrox/`) 삭제. 스킬 로직은 에디터 에셋으로 재구성 예정, 의존 BP·상태효과 에셋 정리 미결
+- 결정:
+  - 무기: 대검. 기존 `Player_GreatSword` 행 유지, 신규 표 `Player_GreatSword_Aatrox` 행을 `PC_GreatSword` 0포인트 후보로 추가
+  - Q: `Immediate` 3단 체인. Q1·Q2 부채꼴, Q3 원형. 바깥 띠 스윗스팟 1.7배·`Airborne`
+  - W: 투사체 적중 1.5초 뒤 350 cm 안이면 2차 피해·적중 지점 끌기
+  - E: 신규 `AM_PC_GS_Aatrox_E`의 Ability 구간에 입력 방향 돌진. Q 후딜 취소는 기존 RecoveryEscapeWindow
+  - R: 게이지 조건 유지. 원형 공격 + 10초 피해 1.2배·이동속도 30%
+  - 패시브: 12초마다 다음 기본 공격 대상 최대 체력 5% 추가 피해·회복, 적중 시 쿨다운 감소
+  - 테스트 대검 `GreatSword_TestGreatSword.WeaponTypeTag = Weapon.Type.GreatSword` (패시브 후보 조건)
+  - 공용 변경: `UMVWeaponSkillAreaWindow::SetHitHandling`, `UMVWeaponSkillSupport::ApplyGroundPull`
+- 입력 재매핑(후속 요청):
+  - `IMC_DefaultLocomotion`: 게임패드 Q=LB 탭, W=RT/LB+RB, E=Y/LT 탭, R=LB+Y/LT+RT, 락온 키보드 휠클릭→Q, 아이템 F·X, 무기 변경 십자키 좌우
+  - 신규 `IA_GamepadSkillQTap`·`IA_GamepadSkillETap`·`IA_SkillW`·`IA_SkillE`, C++ `UMVPlayerGamepadSkillInput`
+  - HUD E 키 표시가 없는 `IA_HeavyChargeAttack`을 가리키던 문제 수정, 게임패드 전용 동작 표시
+  - 미구현: 아이템 슬롯 선택·핫키 2~4·Tab+휠
+- 사운드 재임포트: `Aatrox-SFX-Ordered` 폴더 구조 그대로 326개, 기존 `SW_Aatrox_SFX###` 131개 삭제, 시험 몽타주 시전음 재연결
+- 위키 검토: 갱신: `docs/wiki/Features/Combat/Aatrox-Skillset/document.md` 신규, `docs/wiki/Features/Combat/Skill/document.md` 입력 표
+- 검증:
+  - [x] `MaverickEditor Win64 Development` 빌드 성공
+  - [x] 사운드 131개 임포트, BP 9개·상태효과 2개·표 7행·스킬맵 후보 5개 생성 값 재조회 확인, 미저장 패키지 0
+  - [x] `PC_GreatSword`·`Player_GreatSword_Aatrox` 데이터 검증 통과
+  - [x] 입력: Editor 빌드, 플레이어 BP 라우터·HUD 바인딩 확인, PIE 키보드 HUD 표시 Q 우클릭·W Shift+좌클릭·E Shift+우클릭·R
+  - [ ] 게임패드 실기 탭·조합 동작
+  - [ ] PIE: 스킬 선택 적용, Q 3연계·스윗스팟, W 2차 판정·끌기, E 돌진, R 버프·종료음, 패시브 강화 적중·회복

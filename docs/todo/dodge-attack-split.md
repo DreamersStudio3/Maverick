@@ -1,0 +1,26 @@
+# 회피 종류별 후속 약공 분리와 윈도우 단축
+
+- 목표: 단일 DodgeLightAttack을 Roll·Step·Backstep 후속 약공 1:1 매핑으로 분리, 회피 동작 종료 직후만 후속 약공 허용
+- 상태: 빌드·SkillMap 재저장 완료, PIE 확인 대기
+- 결정:
+  - `EMVCombatActionTypes` 10 `DodgeLightAttack` → `RollLightAttack`, 11 `DirectionalStepLightAttack`, 12 `BackstepLightAttack`. EnumRedirect 유지
+  - `FMVWeaponBasicAttackMap` 회피 슬롯 3개. 기존 SA를 `PC_DualWield`·`PC_GreatSword`·`PC_Hammer`·`PC_Mage`·`PC_OneHand` 세 슬롯에 재저장, 임시 마이그레이션 코드 제거
+  - 회피 종류: `UMVPlayerDodge` 시작 성공 시 `UMVCombatComponent::NotifyDodgeStarted(InstanceId, Kind)` 통지(사용자 승인 구조). 이동 입력 없음=Backstep, 락온·조준 스텝=DirectionalStep, 그 외=Roll
+  - 윈도우: 회피 몽타주 RecoveryEscapeWindow 개방 후 `DodgeAttackRecoveryGraceSeconds`(0.15s) 초과 시 일반 약공
+  - 무기 맵에 해당 회피 종류 Row 없으면 일반 약공
+  - 1차 PIE 후 유예 0.15s → 0.08s(성공 입력 0~0.12s 분포)
+  - 회피 문맥 누름도 탭/홀드 판정: 누름 시점 회피 문맥 보존, 탭=회피 후속 약공, 홀드=차지(연격 단계 제한 없음)
+  - 차지 시작·확정 스태미너 기준을 약공과 통일: `HasStamina(Cost)` 제거, 남은 스태미너가 있으면 시작 후 부족분 허용 소진
+  - 백스텝 전용 유예 `BackstepAttackRecoveryGraceSeconds` 0.04s, 구르기·방향스텝은 0.08s 유지
+  - 플레이어 회피도 같은 스태미너 기준: 비용 전량 검사 제거, `ConsumeStaminaAllowPartial`. Exhaustion 거부 유지
+  - `FMVDodgeActionRow::MinRequiredStamina` 삭제(스팸 방지 목적이었으나 동작 딜레이로 불필요, 사용자 결정). `DT_Dodge_Player` 40행 재저장 완료. Sprint 행의 같은 이름 필드는 유지
+- 남은 작업: PIE 확인 후 `[DodgeAttackTrace]` 임시 로그 제거, 위키 갱신
+- 확인 필요: `STT_BindCombatactionStarted_Dodge`(NamelessPuppet StateTree)의 구 `DodgeLightAttack` 참조, Redirect로 Roll만 매칭
+- 위키 검토: 검증 후 `docs/wiki/Features/Combat/Combat-System/document.md`, `docs/wiki/Features/Input-to-Action/document.md`, `docs/wiki/Features/Combat/Weapon-Passives/document.md`(회피 비용 검사·`MinRequiredStamina` 문장) 갱신 예정
+- 검증:
+  - MaverickEditor Win64 Development 빌드 성공
+  - SkillMap 5종 마이그레이션 코드 없이 세 슬롯 로드 확인
+  - `Maverick.Combat.WeaponSkillMap`: BasicAttackRows·PrototypeAssets·SelectionDataContract 통과. PlayerConfiguredAssets 실패(BareHand 패시브 무기 타입 누락, OneHand 후보 중복 슬롯), 회피 슬롯과 무관
+  - 2차(유예 축소·차지 스태미너·회피 홀드 차지): 빌드 성공, `Maverick.Combat` 16개 중 14개 통과. 실패 PlayerConfiguredAssets(위와 동일), DuelistResonance(채널 공중 판정·그로기 포이즈 기대값), 변경 범위 밖
+  - 4차(`StepLightAttack`→`DirectionalStepLightAttack`, `EMVDodgeKind::DirectionalStep`): 임시 PropertyRedirect로 SkillMap 6종 값 이전·재저장 후 Redirect 제거, `PC_GreatSword` 사용자 전용 행 3종 유지 확인, `Maverick.Combat` 14/16 동일
+  - 3차(백스텝 유예·회피 부분 소진·MinRequiredStamina 삭제): 빌드 성공, `Maverick.Combat` 결과 동일(14/16). PIE 확인 대기

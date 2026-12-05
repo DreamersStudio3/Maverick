@@ -4,6 +4,7 @@
 
 ## 남겨 둔 결과
 
+- 대검 Tempo는 판정 시퀀스에서 단계별 결과 큐를 재생한다. 일반·끝단과 Enemy·NonEnemy 조합은 [대검 Tempo](../wiki/Features/Combat/Aatrox-Skillset/document.md)에 정리했다.
 - **레벨업 프로토타입:** `8001a813`에 HP·Stamina·MP 투자·재화 차감·실제 최대값·재화 HUD·입력 복구·테스트 저장 구성 반영, 사용자 Windows UE 5.8.1 빌드·자동 검사 7개·PIE 확인 범위에서 종료: [레벨업 프로토타입](../wiki/Features/Progression/Level-Up/document.md)
 
 - **입력과 액션:** GameplayTag 입력을 `UMVInputManagerComponent`에서 버퍼링하고 Dodge·Combat 같은 도메인 처리기로 전달하는 구조, recovery window 전환, hold/instant 입력, 오래된 montage 종료 이벤트 방지가 정리됐다. 현재 흐름은 [Maverick Architecture](../wiki/Architecture/document.md)의 입력·Action 절을 따른다.
