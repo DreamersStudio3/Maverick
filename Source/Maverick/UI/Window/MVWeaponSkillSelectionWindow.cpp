@@ -6,6 +6,12 @@
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
+#include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
+#include "Components/CanvasPanelSlot.h"
+#include "Components/Border.h"
+#include "Components/ButtonSlot.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Blueprint/WidgetTree.h"
 #include "Weapon/Skill/MVSkillSelectionData.h"
 #include "System/MVWorldStateSubsystem.h"
@@ -16,6 +22,10 @@
 #include "Components/MVWeaponComponent.h"
 #include "Components/ScrollBox.h"
 #include "Components/TextBlock.h"
+#include "Components/RichTextBlock.h"
+#include "Components/UniformGridPanel.h"
+#include "Components/UniformGridSlot.h"
+#include "Internationalization/Regex.h"
 #include "GameFramework/PlayerController.h"
 #include "Tables/MVSkillDataTableColumn.h"
 #include "UI/Base/MVHUDWidgetBase.h"
@@ -27,11 +37,29 @@
 #include "UI/System/MVMenuInputHint.h"
 #include "ICommonInputModule.h"
 #include "Input/CommonUIInputTypes.h"
+#include "Framework/Application/IInputProcessor.h"
+#include "Framework/Application/SlateApplication.h"
 
 #define LOCTEXT_NAMESPACE "MVWeaponPassiveSelection"
 
 namespace
 {
+// 버튼이 KeyUp을 소비하더라도 창의 누름 잠금은 풀어 준다. 입력 자체는 소비하지 않는다.
+class FMVSkillSelectionConfirmReleaseProcessor final : public IInputProcessor
+{
+public:
+	explicit FMVSkillSelectionConfirmReleaseProcessor(TFunction<void(const FKeyEvent&)> InOnRelease)
+		: OnRelease(MoveTemp(InOnRelease)) {}
+	virtual void Tick(float, FSlateApplication&, TSharedRef<ICursor>) override {}
+	virtual bool HandleKeyUpEvent(FSlateApplication&, const FKeyEvent& Event) override
+	{
+		OnRelease(Event);
+		return false;
+	}
+private:
+	TFunction<void(const FKeyEvent&)> OnRelease;
+};
+
 FText MVPassiveUIName(const FMVSkillDataTableColumn& Skill)
 {
 	return Skill.DisplayName.IsEmpty() ? LOCTEXT("Unnamed", "이름 없는 스킬") : Skill.DisplayName;
@@ -78,25 +106,49 @@ void UMVPassiveCandidateEntryWidget::SetWeapon(const FMVWeaponTableRow& Weapon, 
 	SetPreviewed(false);
 }
 
-void UMVSkillSlotTabButton::InitializeSlot(UWidgetTree& Tree, const FMVSkillSlotDefinition& Definition)
+void UMVSkillSlotTabButton::InitializeSlot(UWidgetTree& Tree, const FMVSkillSlotDefinition& Definition, const FSlateFontInfo& Font)
 {
 	SkillSlotValue = Definition.Slot;
 	InitIsFocusable(true);
 	auto* Content = Tree.ConstructWidget<UHorizontalBox>();
+	auto* Ring = Tree.ConstructWidget<UBorder>();
+	Ring->SetBrush(FSlateRoundedBoxBrush(FLinearColor(0.04f, 0.04f, 0.04f, 0.4f), 40.0f, FLinearColor(0.42f, 0.42f, 0.42f), 1.5f));
+	Ring->SetPadding(FMargin(6));
 	IconImage = Tree.ConstructWidget<UImage>();
+	Ring->SetContent(IconImage);
 	auto* Size = Tree.ConstructWidget<USizeBox>();
-	Size->SetWidthOverride(24.0f);
-	Size->SetHeightOverride(24.0f);
-	Size->SetContent(IconImage);
-	Content->AddChildToHorizontalBox(Size)->SetPadding(FMargin(4, 2, 6, 2));
-	auto* Label = Tree.ConstructWidget<UTextBlock>();
-	Label->SetText(Definition.DisplayName);
-	FSlateFontInfo Font = Label->GetFont();
-	Font.Size = 18;
-	Label->SetFont(Font);
-	Label->SetColorAndOpacity(FSlateColor(FLinearColor(0.92f, 0.84f, 0.68f, 1)));
-	Content->AddChildToHorizontalBox(Label)->SetVerticalAlignment(VAlign_Center);
+	Size->SetWidthOverride(80);
+	Size->SetHeightOverride(80);
+	Size->SetContent(Ring);
+	Content->AddChildToHorizontalBox(Size)->SetVerticalAlignment(VAlign_Center);
+	SlotLabel = Tree.ConstructWidget<UTextBlock>();
+	SlotLabel->SetText(Definition.DisplayName);
+	SlotLabel->SetFont(Font);
+	auto* LabelSize = Tree.ConstructWidget<USizeBox>();
+	LabelSize->SetWidthOverride(110);
+	LabelSize->SetContent(SlotLabel);
+	auto* LabelSlot = Content->AddChildToHorizontalBox(LabelSize);
+	LabelSlot->SetPadding(FMargin(20, 0, 8, 0));
+	LabelSlot->SetVerticalAlignment(VAlign_Center);
+	Details = Tree.ConstructWidget<UVerticalBox>();
+	SkillName = Tree.ConstructWidget<UTextBlock>();
+	SkillName->SetFont(Font);
+	SkillName->SetAutoWrapText(true);
+	SkillState = Tree.ConstructWidget<UTextBlock>();
+	auto StateFont = Font;
+	StateFont.Size = 16;
+	SkillState->SetFont(StateFont);
+	Details->AddChildToVerticalBox(SkillName);
+	Details->AddChildToVerticalBox(SkillState);
+	auto* DetailSlot = Content->AddChildToHorizontalBox(Details);
+	DetailSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	DetailSlot->SetVerticalAlignment(VAlign_Center);
 	SetContent(Content);
+	CastChecked<UButtonSlot>(Content->Slot)->SetHorizontalAlignment(HAlign_Fill);
+	FButtonStyle Style;
+	const FSlateRoundedBoxBrush Base(FLinearColor(1, 1, 1, 0.55f), 2);
+	Style.SetNormal(Base).SetHovered(Base).SetPressed(Base).SetNormalPadding(FMargin(8, 4)).SetPressedPadding(FMargin(8, 4));
+	SetStyle(Style);
 	OnClicked.AddUniqueDynamic(this, &ThisClass::HandleClicked);
 	SetSlotSelected(false);
 }
@@ -105,12 +157,24 @@ void UMVSkillSlotTabButton::HandleClicked() { OnSlotChosen.Broadcast(SkillSlotVa
 
 void UMVSkillSlotTabButton::SetSlotSelected(const bool bSelected)
 {
-	SetBackgroundColor(bSelected ? FLinearColor(0.48f, 0.34f, 0.14f, 1) : FLinearColor(0.10f, 0.08f, 0.045f, 1));
+	SetBackgroundColor(bSelected ? FLinearColor(0.25f, 0.20f, 0.12f, 0.8f) : FLinearColor(0, 0, 0, 0));
+	const FSlateColor Color(bSelected ? FLinearColor(1, 0.87f, 0.63f) : FLinearColor(0.82f, 0.82f, 0.82f));
+	SlotLabel->SetColorAndOpacity(Color);
+	SkillName->SetColorAndOpacity(Color);
+	SkillState->SetColorAndOpacity(FSlateColor(FLinearColor(0.65f, 0.60f, 0.48f)));
 }
 
 void UMVSkillSlotTabButton::SetSlotIcon(const TSoftObjectPtr<UTexture2D>& Icon, UTexture2D* Fallback)
 {
 	if (IconImage) MVPassiveUISetArtwork(*IconImage, Icon, Fallback);
+}
+
+void UMVSkillSlotTabButton::SetSlotDetails(const FText& Name, const FText& State, bool bShowDetails)
+{
+	SkillName->SetText(Name);
+	SkillState->SetText(State);
+	SkillState->SetVisibility(State.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+	Details->SetVisibility(bShowDetails ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 }
 
 FMVSkillSelectionContext UMVWeaponSkillSelectionWindow::MakeSelectionContext() const
@@ -135,9 +199,12 @@ void UMVWeaponSkillSelectionWindow::BuildSlotTabs()
 	for (const auto& Definition : MVSkillSelectionData::GetSlots())
 	{
 		auto* Tab = WidgetTree->ConstructWidget<UMVSkillSlotTabButton>();
-		Tab->InitializeSlot(*WidgetTree, Definition);
+		auto Font = PreviewDescription->GetCurrentDefaultTextStyle().Font;
+		Font.Size = 24;
+		Tab->InitializeSlot(*WidgetTree, Definition, Font);
 		Tab->OnSlotChosen.AddUObject(this, &ThisClass::SelectSkillSlot);
-		SlotTabs->AddChildToHorizontalBox(Tab)->SetPadding(FMargin(2, 0));
+		Tab->OnReceivedFocus.BindUObject(this, &ThisClass::BrowseSkillSlot, Definition.Slot);
+		SlotTabs->AddChildToVerticalBox(Tab)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		SlotButtons.Add(Tab);
 	}
 }
@@ -145,25 +212,92 @@ void UMVWeaponSkillSelectionWindow::BuildSlotTabs()
 void UMVWeaponSkillSelectionWindow::RefreshSlotTabs()
 {
 	auto* Player = ViewedPlayer.Get();
-	if (!Player) return;
+	if (auto* TabsCanvasSlot = Cast<UCanvasPanelSlot>(SlotTabs->Slot))
+	{
+		TabsCanvasSlot->SetAnchors(FAnchors(0.04f, 0.22f, bCandidatesOpen ? 0.25f : 0.63f, 0.85f));
+		TabsCanvasSlot->SetOffsets(FMargin(0));
+	}
 	for (UMVSkillSlotTabButton* Tab : SlotButtons)
 	{
 		Tab->SetSlotSelected(Tab->GetSkillSlot() == ViewedSlot);
 		auto Context = MakeSelectionContext();
 		Context.Slot = Tab->GetSkillSlot();
 		FDataTableRowHandle Selected;
-		const bool bSelected = Player->WeaponComponent->GetSelectedSkill(Context, Selected);
+		const bool bSelected = Player && Player->WeaponComponent->GetSelectedSkill(Context, Selected);
 		const auto* Data = bSelected ? Selected.GetRow<FMVSkillDataTableColumn>(TEXT("SkillSelection.TabIcon")) : nullptr;
-		Tab->SetSlotIcon(Data ? Data->Icon : TSoftObjectPtr<UTexture2D>(), MissingArtwork);
+		Tab->SetSlotIcon(Data ? Data->Icon : TSoftObjectPtr<UTexture2D>(), Data ? MissingArtwork : nullptr);
+		FText State;
+		if (Data && Player)
+		{
+			const auto Equipped = Player->WeaponComponent->GetEquippedWeaponState();
+			const bool bCurrentScope = Equipped.bValid && (Context.Slot == EMVSkillSlot::PassiveSkill
+				? Equipped.WeaponTypeTag == Context.WeaponType : Equipped.EquippedStyle == Context.Style);
+			const bool bActive = Data->ImplementationState != EMVSkillImplementationState::Prototype && bCurrentScope
+				&& (Context.Slot == EMVSkillSlot::PassiveSkill ? MVPassiveUIIsActive(*Player->CombatComponent, Selected)
+					: Player->CombatComponent->IsSkillSlotExecutable(Context.Slot));
+			State = bActive ? LOCTEXT("Equipped", "장착 중") : LOCTEXT("Selected", "선택됨");
+		}
+		Tab->SetSlotDetails(Data ? MVPassiveUIName(*Data) : LOCTEXT("OverviewEmpty", "미선택"), State, !bCandidatesOpen);
 	}
 }
 
 void UMVWeaponSkillSelectionWindow::SelectSkillSlot(const EMVSkillSlot InSkillSlot)
 {
 	if (!IsActivated() || IsFadingOut() || bApplyingSelection || (InSkillSlot != EMVSkillSlot::PassiveSkill && !MVSkillSelectionData::IsActiveSlot(InSkillSlot))) return;
+	PreviewedEntry.Reset();
 	ViewedSlot = InSkillSlot;
+	bCandidatesOpen = true;
 	SetRequestMessage(FText::GetEmpty());
 	RebuildCandidates();
+}
+
+void UMVWeaponSkillSelectionWindow::BrowseSkillSlot(const EMVSkillSlot InSkillSlot)
+{
+	if (!IsActivated() || IsFadingOut() || bApplyingSelection || bCandidatesOpen || ViewedSlot == InSkillSlot) return;
+	ViewedSlot = InSkillSlot;
+	ShowOverview();
+}
+
+void UMVWeaponSkillSelectionWindow::ShowOverview()
+{
+	bCandidatesOpen = false;
+	PreviewedEntry.Reset();
+	ResetCandidateEntries();
+	CandidateList->SetVisibility(ESlateVisibility::Collapsed);
+	ApplyButton->SetIsEnabled(false);
+	ApplyButton->SetVisibility(ESlateVisibility::Collapsed);
+	if (ConfirmInputHint) ConfirmInputHint->SetVisibility(ESlateVisibility::Collapsed);
+	SharingScopeText->SetVisibility(ESlateVisibility::Collapsed);
+	CandidateHeading->SetVisibility(ESlateVisibility::Collapsed);
+	RefreshInputHints();
+	RefreshSlotTabs();
+	FDataTableRowHandle Selected;
+	const auto* Player = ViewedPlayer.Get();
+	const bool bSelected = Player && Player->WeaponComponent->GetSelectedSkill(MakeSelectionContext(), Selected);
+	const auto* Skill = bSelected ? Selected.GetRow<FMVSkillDataTableColumn>(TEXT("SkillSelection.Overview")) : nullptr;
+	if (Skill)
+	{
+		ShowSkillDetails(*Skill);
+	}
+	else
+	{
+		PreviewName->SetText(LOCTEXT("OverviewEmpty", "미선택"));
+		SetDetailDescription(LOCTEXT("OpenSlotHint", "칸을 열어 기술을 선택하세요"));
+		MVPassiveUISetArtwork(*PreviewImage, {}, nullptr);
+	}
+	UpdateNavigation();
+}
+
+bool UMVWeaponSkillSelectionWindow::NativeOnHandleBackAction()
+{
+	if (bApplyingSelection) return true;
+	if (bCandidatesOpen && IsActivated() && !IsFadingOut())
+	{
+		ShowOverview();
+		NativeGetDesiredFocusTarget()->SetUserFocus(GetOwningPlayer());
+		return true;
+	}
+	return Super::NativeOnHandleBackAction();
 }
 
 void UMVWeaponSkillSelectionWindow::HandleSkillSelectionChanged(const FMVSkillSelectionContext& Scope)
@@ -213,6 +347,22 @@ void UMVWeaponSkillSelectionWindow::ShowSelectionResult(const FMVSkillSelectionR
 		? FText::Format(LOCTEXT("ApplyAndSaveFailed", "{0}\n선택 기록 저장에도 실패했습니다"), Message) : Message);
 }
 
+void UMVWeaponSkillSelectionWindow::FinishSelectionRequest(const FMVSkillSelectionResult& Result)
+{
+	TGuardValue<bool> ApplyingGuard(bApplyingSelection, true);
+	if (Result.IsSuccess())
+	{
+		ShowOverview();
+		if (IsActivated() && GetOwningPlayer())
+			NativeGetDesiredFocusTarget()->SetUserFocus(GetOwningPlayer());
+	}
+	else
+	{
+		RebuildCandidates();
+	}
+	ShowSelectionResult(Result);
+}
+
 void UMVWeaponSkillSelectionWindow::RetrySave()
 {
 	if (!IsActivated() || IsFadingOut() || bApplyingSelection || !ViewedPlayer.IsValid()) return;
@@ -224,13 +374,18 @@ void UMVWeaponSkillSelectionWindow::RetrySave()
 }
 
 void UMVPassiveCandidateEntryWidget::SetCandidate(const FDataTableRowHandle& InHandle,
-	const FMVSkillDataTableColumn& Data, const FText& State, bool bInCanApply, UTexture2D* MissingArtwork)
+	const FMVSkillDataTableColumn& Data, const FText& State, bool bInCanApply, UTexture2D* MissingArtwork, bool bInSelected)
 {
 	SkillRow = InHandle;
 	bClearSelection = false;
 	bCanApply = bInCanApply;
 	CandidateName->SetText(MVPassiveUIName(Data));
 	CandidateState->SetText(State);
+	EquippedMarker->SetVisibility(bInSelected ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
+	CandidateRing->SetVisibility(ESlateVisibility::HitTestInvisible);
+	CandidateRing->SetBrush(FSlateRoundedBoxBrush(FLinearColor(0, 0, 0, 0), 52.0f, FLinearColor(0.42f, 0.42f, 0.42f), 1.5f));
+	if (auto* Marker = Cast<UBorder>(PreviewMarker))
+		Marker->SetBrush(FSlateRoundedBoxBrush(FLinearColor(0, 0, 0, 0), 52.0f, FLinearColor(1, 0.85f, 0.50f), 2.0f));
 	MVPassiveUISetArtwork(*CandidateIcon, Data.Icon, MissingArtwork);
 	SetPreviewed(false);
 }
@@ -239,6 +394,22 @@ void UMVPassiveCandidateEntryWidget::SetClearSelection(const FDataTableRowHandle
 {
 	SkillRow = Selected;
 	bClearSelection = true;
+	SetMinDimensions(0, 60);
+	CandidateRing->SetVisibility(ESlateVisibility::Hidden);
+	EquippedMarker->SetVisibility(ESlateVisibility::Hidden);
+	CandidateState->SetVisibility(ESlateVisibility::Collapsed);
+	if (auto* NameSlot = Cast<UCanvasPanelSlot>(CandidateName->Slot))
+	{
+		NameSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+		NameSlot->SetOffsets(FMargin(8, 8, 8, 8));
+	}
+	if (auto* Marker = Cast<UBorder>(PreviewMarker))
+	{
+		auto* MarkerSlot = CastChecked<UCanvasPanelSlot>(Marker->Slot);
+		MarkerSlot->SetAnchors(FAnchors(0, 0, 1, 1));
+		MarkerSlot->SetOffsets(FMargin(0));
+		Marker->SetBrush(FSlateRoundedBoxBrush(FLinearColor(0, 0, 0, 0), 2.0f, FLinearColor(1, 0.85f, 0.50f), 1.0f));
+	}
 	bCanApply = !Selected.IsNull();
 	CandidateName->SetText(LOCTEXT("ClearSelection", "선택 해제"));
 	CandidateState->SetText(bCanApply ? FText::GetEmpty() : LOCTEXT("NoSelection", "미선택"));
@@ -248,6 +419,8 @@ void UMVPassiveCandidateEntryWidget::SetClearSelection(const FDataTableRowHandle
 
 void UMVPassiveCandidateEntryWidget::SetPreviewed(bool bPreviewed)
 {
+	CandidateName->SetColorAndOpacity(FSlateColor(bPreviewed
+		? FLinearColor(1, 0.87f, 0.63f) : FLinearColor(0.84f, 0.84f, 0.82f)));
 	if (PreviewMarker)
 	{
 		PreviewMarker->SetVisibility(bPreviewed ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Hidden);
@@ -280,7 +453,7 @@ void UMVWeaponSkillSelectionWindow::NativeOnActivated()
 		DeactivateWidget();
 		return;
 	}
-	if (!SlotTabs || !SharingScopeText || !RetrySaveButton || !CandidateEntryClass || !WeaponList || !CandidateList || !WeaponName || !PreviewName || !PreviewDescription || !PreviewImage || !ApplyButton)
+	if (!SlotTabs || !SharingScopeText || !CandidateHeading || !InputGuide || !RetrySaveButton || !CandidateEntryClass || !PreviousWeaponButton || !NextWeaponButton || !CandidateList || !CandidateContent || !CandidateGrid || !WeaponName || !PreviewName || !PreviewDescription || !PreviewImage || !ApplyButton)
 	{
 		UE_LOG(LogTemp, Warning, TEXT("%s: assign CandidateEntryClass and all required designer widgets."), *GetName());
 		DeactivateWidget();
@@ -302,8 +475,12 @@ void UMVWeaponSkillSelectionWindow::NativeOnActivated()
 	}
 	ViewedPlayer = Player;
 	ViewedSlot = EMVSkillSlot::PassiveSkill;
+	bCandidatesOpen = false;
+	bConfirmHeld = false;
 	LastSaveStatus = EMVSkillSelectionSaveStatus::NotRequested;
 	BuildSlotTabs();
+	PreviousWeaponButton->OnClicked.AddUniqueDynamic(this, &ThisClass::BrowsePreviousWeapon);
+	NextWeaponButton->OnClicked.AddUniqueDynamic(this, &ThisClass::BrowseNextWeapon);
 	RetrySaveButton->SetVisibility(ESlateVisibility::Collapsed);
 	RetrySaveButton->OnClicked.AddUniqueDynamic(this, &ThisClass::RetrySave);
 	SkillChangedHandle = Player->WeaponComponent->OnSkillSelectionChanged.AddUObject(this, &ThisClass::HandleSkillSelectionChanged);
@@ -337,95 +514,63 @@ void UMVWeaponSkillSelectionWindow::OnEquippedWeaponChanged(const FMVEquippedWea
 
 void UMVWeaponSkillSelectionWindow::RefreshWeapons()
 {
-	AMVPlayerCharacter* Player = ViewedPlayer.Get();
-	if (!Player || !IsActivated())
+	auto* Player = ViewedPlayer.Get();
+	if (!Player || !IsActivated()) return;
+	if (auto* World = GetWorld()) World->GetTimerManager().ClearTimer(RefreshTimer);
+	const auto& Weapons = *Player->WeaponComponent;
+	const auto Equipped = Weapons.GetEquippedWeaponState();
+	const auto Owned = Weapons.GetOwnedWeapons();
+	const FGameplayTag Preferred = ViewedItemTag.IsValid() ? ViewedItemTag : Equipped.ItemTag;
+	OwnedWeaponItems.Reset();
+	for (const auto& Item : Owned)
 	{
-		return;
+		if (MVPassiveUIFindWeapon(Owned, Weapons, Equipped, Item.Key)) OwnedWeaponItems.Add(Item.Key);
 	}
-	if (auto* World = GetWorld())
-	{
-		World->GetTimerManager().ClearTimer(RefreshTimer);
-	}
-	SetRequestMessage(FText::GetEmpty());
-	const UMVWeaponComponent& Weapons = *Player->WeaponComponent;
-	const FMVEquippedWeaponState Equipped = Weapons.GetEquippedWeaponState();
-	const auto OwnedWeapons = Weapons.GetOwnedWeapons();
-	TArray<FGameplayTag> Items;
-	OwnedWeapons.GetKeys(Items);
-	Items.Sort([](const FGameplayTag& A, const FGameplayTag& B)
-	{
-		return A.GetTagName().LexicalLess(B.GetTagName());
-	});
-	if (Equipped.bValid && MVPassiveUIFindWeapon(OwnedWeapons, Weapons, Equipped, Equipped.ItemTag))
-	{
-		Items.Remove(Equipped.ItemTag);
-		Items.Insert(Equipped.ItemTag, 0);
-	}
-	const FGameplayTag Preferred = ViewedWeaponEntry.IsValid() ? ViewedItemTag : Equipped.ItemTag;
-	ViewedWeaponEntry.Reset();
-	WeaponList->ClearChildren();
-	UMVPassiveCandidateEntryWidget* Initial = nullptr;
-	for (const FGameplayTag& Tag : Items)
-	{
-		const auto* Item = MVPassiveUIFindWeapon(OwnedWeapons, Weapons, Equipped, Tag);
-		if (!Item)
-		{
-			continue;
-		}
-		auto* Entry = CreateWidget<UMVPassiveCandidateEntryWidget>(GetOwningPlayer(), CandidateEntryClass);
-		if (!Entry)
-		{
-			continue;
-		}
-		Entry->SetWeapon(*Item, Equipped.bValid && Tag == Equipped.ItemTag, MissingArtwork);
-		WeaponList->AddChild(Entry);
-		Entry->OnClicked().AddUObject(this, &ThisClass::BrowseWeapon, Entry, Tag, Item->WeaponTypeTag, true);
-		Entry->OnFocusReceived().AddUObject(this, &ThisClass::BrowseWeapon, Entry, Tag, Item->WeaponTypeTag, false);
-		if (!Initial || Tag == Preferred)
-		{
-			Initial = Entry;
-			ViewedItemTag = Tag;
-			ViewedWeaponType = Item->WeaponTypeTag;
-		}
-	}
-	WeaponName->SetVisibility(Initial ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
-	if (Initial)
-	{
-		BrowseWeapon(Initial, ViewedItemTag, ViewedWeaponType, true);
-	}
-	else
-	{
-		ViewedItemTag = {};
-		ViewedWeaponType = {};
-		RebuildCandidates();
-	}
+	OwnedWeaponItems.Sort([](const FGameplayTag& A, const FGameplayTag& B) { return A.GetTagName().LexicalLess(B.GetTagName()); });
+	if (Equipped.bValid && OwnedWeaponItems.Remove(Equipped.ItemTag)) OwnedWeaponItems.Insert(Equipped.ItemTag, 0);
+	const bool bMultiple = OwnedWeaponItems.Num() > 1;
+	PreviousWeaponButton->SetVisibility(bMultiple ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	NextWeaponButton->SetVisibility(bMultiple ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	const FGameplayTag Target = OwnedWeaponItems.Contains(Preferred) ? Preferred
+		: (OwnedWeaponItems.IsEmpty() ? FGameplayTag() : OwnedWeaponItems[0]);
+	BrowseWeapon(Target, true);
 }
 
-void UMVWeaponSkillSelectionWindow::BrowseWeapon(UMVPassiveCandidateEntryWidget* Entry, FGameplayTag ItemTag, FGameplayTag WeaponType, bool bFocusCandidates)
+void UMVWeaponSkillSelectionWindow::BrowseWeapon(FGameplayTag ItemTag, bool bFocusSlot)
 {
-	if (!IsActivated() || IsFadingOut() || !IsValid(Entry) || Entry->GetParent() != WeaponList)
+	auto* Player = ViewedPlayer.Get();
+	if (!Player || !IsActivated() || IsFadingOut() || bApplyingSelection) return;
+	const auto& Weapons = *Player->WeaponComponent;
+	const auto Equipped = Weapons.GetEquippedWeaponState();
+	const auto* Item = MVPassiveUIFindWeapon(Weapons.GetOwnedWeapons(), Weapons, Equipped, ItemTag);
+	if (ViewedItemTag != ItemTag)
 	{
-		return;
+		bCandidatesOpen = false;
+		PreviewedEntry.Reset();
 	}
-	if (ViewedWeaponEntry.Get() == Entry)
-	{
-		if (bFocusCandidates)
-		{
-			NativeGetDesiredFocusTarget()->SetUserFocus(GetOwningPlayer());
-		}
-		return;
-	}
-	if (auto* Previous = ViewedWeaponEntry.Get())
-	{
-		Previous->SetPreviewed(false);
-	}
-	ViewedWeaponEntry = Entry;
-	ViewedItemTag = ItemTag;
-	ViewedWeaponType = WeaponType;
-	Entry->SetPreviewed(true);
-	WeaponList->ScrollWidgetIntoView(Entry, false);
+	ViewedItemTag = Item ? ItemTag : FGameplayTag();
+	ViewedWeaponType = Item ? Item->WeaponTypeTag : FGameplayTag();
+	WeaponName->SetText(Item ? FText::Format(LOCTEXT("ViewedWeapon", "{0}  ({1}/{2}) {3}"),
+		Item->DisplayName.IsEmpty() ? FText::FromName(ItemTag.GetTagName()) : Item->DisplayName,
+		FText::AsNumber(OwnedWeaponItems.IndexOfByKey(ItemTag) + 1), FText::AsNumber(OwnedWeaponItems.Num()),
+		Equipped.bValid && Equipped.ItemTag == ItemTag ? LOCTEXT("EquippedWeapon", "장착 중") : FText::GetEmpty())
+		: LOCTEXT("NoOwnedWeapon", "보유 무기 없음"));
+	SlotTabs->SetIsEnabled(Item != nullptr);
+	if (!Item) bCandidatesOpen = false;
 	SetRequestMessage(FText::GetEmpty());
-	RebuildCandidates(bFocusCandidates);
+	RebuildCandidates(bFocusSlot);
+}
+
+void UMVWeaponSkillSelectionWindow::BrowsePreviousWeapon() { CycleWeapon(-1); }
+void UMVWeaponSkillSelectionWindow::BrowseNextWeapon() { CycleWeapon(1); }
+
+void UMVWeaponSkillSelectionWindow::CycleWeapon(int32 Direction)
+{
+	if (!IsActivated() || IsFadingOut() || bApplyingSelection || OwnedWeaponItems.Num() < 2) return;
+	const int32 Current = OwnedWeaponItems.IndexOfByKey(ViewedItemTag);
+	if (Current == INDEX_NONE) { RefreshWeapons(); return; }
+	bCandidatesOpen = false;
+	BrowseWeapon(OwnedWeaponItems[(Current + Direction + OwnedWeaponItems.Num()) % OwnedWeaponItems.Num()], true);
 }
 
 void UMVWeaponSkillSelectionWindow::RebuildCandidates(bool bFocusCandidates)
@@ -435,9 +580,28 @@ void UMVWeaponSkillSelectionWindow::RebuildCandidates(bool bFocusCandidates)
 	{
 		return;
 	}
+	if (!bCandidatesOpen)
+	{
+		ShowOverview();
+		if (bFocusCandidates) NativeGetDesiredFocusTarget()->SetUserFocus(GetOwningPlayer());
+		return;
+	}
+	CandidateList->SetVisibility(ESlateVisibility::Visible);
+	ApplyButton->SetVisibility(ESlateVisibility::Visible);
+	if (ConfirmInputHint) ConfirmInputHint->SetVisibility(ESlateVisibility::HitTestInvisible);
+	SharingScopeText->SetVisibility(ESlateVisibility::HitTestInvisible);
+	CandidateHeading->SetVisibility(ESlateVisibility::HitTestInvisible);
+	for (const auto& Definition : MVSkillSelectionData::GetSlots())
+	{
+		if (Definition.Slot == ViewedSlot) CandidateHeading->SetText(FText::Format(LOCTEXT("SlotCandidates", "{0} 후보"), Definition.DisplayName));
+	}
+	RefreshInputHints();
+	const auto* PreviousPreview = PreviewedEntry.Get();
+	const FDataTableRowHandle PreferredRow = PreviousPreview ? PreviousPreview->GetSkillRow() : FDataTableRowHandle();
+	const bool bPreferClear = PreviousPreview && PreviousPreview->IsClearSelection();
 	PreviewedEntry.Reset();
 	ApplyButton->SetIsEnabled(false);
-	CandidateList->ClearChildren();
+	ResetCandidateEntries();
 	const UMVWeaponComponent& Weapons = *Player->WeaponComponent;
 	const auto Context = MakeSelectionContext();
 	const auto Equipped = Weapons.GetEquippedWeaponState();
@@ -471,9 +635,10 @@ void UMVWeaponSkillSelectionWindow::RebuildCandidates(bool bFocusCandidates)
 		if (bPrototype)
 			State = FText::Format(LOCTEXT("PrototypeState", "{0} 준비 중 · 전투 사용 불가"), State);
 		const bool bCanApply = Candidate.bUnlocked && !Candidate.bSelected;
-		Entry->SetCandidate(Candidate.Row, *Skill, State, bCanApply, MissingArtwork);
+		Entry->SetCandidate(Candidate.Row, *Skill, State, bCanApply, MissingArtwork, Candidate.bSelected);
 		AddEntry(Entry);
 		if (!Initial) Initial = Entry;
+		if (!bPreferClear && !PreferredRow.IsNull() && Candidate.Row == PreferredRow) Initial = Entry;
 	}
 	if (ViewedSlot == EMVSkillSlot::PassiveSkill && (Initial || bHasSelection))
 	{
@@ -481,7 +646,7 @@ void UMVWeaponSkillSelectionWindow::RebuildCandidates(bool bFocusCandidates)
 		{
 			Clear->SetClearSelection(Selected);
 			AddEntry(Clear);
-			if (!Initial) Initial = Clear;
+			if (!Initial || bPreferClear) Initial = Clear;
 		}
 	}
 	if (Initial)
@@ -495,7 +660,7 @@ void UMVWeaponSkillSelectionWindow::RebuildCandidates(bool bFocusCandidates)
 	else
 	{
 		PreviewName->SetText(LOCTEXT("Empty", "등록된 스킬 없음"));
-		PreviewDescription->SetText(FText::GetEmpty());
+		SetDetailDescription(FText::GetEmpty());
 		MVPassiveUISetArtwork(*PreviewImage, {}, nullptr);
 		if (bFocusCandidates)
 		{
@@ -505,16 +670,62 @@ void UMVWeaponSkillSelectionWindow::RebuildCandidates(bool bFocusCandidates)
 	UpdateNavigation();
 }
 
+void UMVWeaponSkillSelectionWindow::ResetCandidateEntries()
+{
+	PreviewedEntry.Reset();
+	CandidateEntries.Reset();
+	if (CandidateGrid) CandidateGrid->ClearChildren();
+	if (ClearEntry) ClearEntry->RemoveFromParent();
+	ClearEntry = nullptr;
+}
+
+bool UMVWeaponSkillSelectionWindow::IsCurrentCandidate(const UMVPassiveCandidateEntryWidget* Entry) const
+{
+	return IsValid(Entry) && (CandidateEntries.Contains(Entry) || ClearEntry == Entry);
+}
+
 void UMVWeaponSkillSelectionWindow::AddEntry(UMVPassiveCandidateEntryWidget* Entry)
 {
-	CandidateList->AddChild(Entry);
+	if (Entry->IsClearSelection())
+	{
+		ClearEntry = Entry;
+		CandidateContent->AddChildToVerticalBox(Entry);
+	}
+	else
+	{
+		const int32 Index = CandidateEntries.Add(Entry);
+		auto* GridSlot = CandidateGrid->AddChildToUniformGrid(Entry, Index / CandidateColumns, Index % CandidateColumns);
+		GridSlot->SetHorizontalAlignment(HAlign_Fill);
+		GridSlot->SetVerticalAlignment(VAlign_Fill);
+	}
 	Entry->OnClicked().AddUObject(this, &ThisClass::PreviewCandidate, Entry);
 	Entry->OnFocusReceived().AddUObject(this, &ThisClass::PreviewCandidate, Entry);
 }
 
+void UMVWeaponSkillSelectionWindow::UpdateCandidateColumns(float Width)
+{
+	if (Width <= 0) return;
+	const int32 Columns = FMath::Clamp(FMath::FloorToInt(Width / 170.0f), 1, 3);
+	if (Columns == CandidateColumns) return;
+	CandidateColumns = Columns;
+	for (int32 Index = 0; Index < CandidateEntries.Num(); ++Index)
+	{
+		auto* GridSlot = CastChecked<UUniformGridSlot>(CandidateEntries[Index]->Slot);
+		GridSlot->SetRow(Index / Columns);
+		GridSlot->SetColumn(Index % Columns);
+	}
+	UpdateNavigation();
+}
+
+void UMVWeaponSkillSelectionWindow::NativeTick(const FGeometry& Geometry, float DeltaTime)
+{
+	Super::NativeTick(Geometry, DeltaTime);
+	if (bCandidatesOpen) UpdateCandidateColumns(CandidateList->GetCachedGeometry().GetLocalSize().X);
+}
+
 void UMVWeaponSkillSelectionWindow::PreviewCandidate(UMVPassiveCandidateEntryWidget* Entry)
 {
-	if (!IsActivated() || IsFadingOut() || !IsValid(Entry) || Entry->GetParent() != CandidateList || PreviewedEntry.Get() == Entry)
+	if (!bCandidatesOpen || !IsActivated() || IsFadingOut() || !IsCurrentCandidate(Entry) || PreviewedEntry.Get() == Entry)
 	{
 		return;
 	}
@@ -539,32 +750,69 @@ void UMVWeaponSkillSelectionWindow::PreviewCandidate(UMVPassiveCandidateEntryWid
 		PreviewName->SetText(LOCTEXT("ClearSelection", "선택 해제"));
 		if (Skill)
 		{
-			PreviewDescription->SetText(FText::Format(LOCTEXT("ClearNamed", "적용을 누르면 ‘{0}’ 패시브를 해제합니다."), MVPassiveUIName(*Skill)));
+			SetDetailDescription(FText::Format(LOCTEXT("ClearNamed", "적용을 누르면 ‘{0}’ 패시브를 해제합니다."), MVPassiveUIName(*Skill)));
 		}
 		else
 		{
-			PreviewDescription->SetText(Entry->CanApply() ? LOCTEXT("ClearSaved", "적용을 누르면 현재 무기의 패시브 선택을 해제합니다.")
+			SetDetailDescription(Entry->CanApply() ? LOCTEXT("ClearSaved", "적용을 누르면 현재 무기의 패시브 선택을 해제합니다.")
 				: LOCTEXT("AlreadyClear", "현재 선택한 패시브가 없습니다."));
 		}
 		MVPassiveUISetArtwork(*PreviewImage, {}, nullptr);
 		return;
 	}
-	PreviewName->SetText(MVPassiveUIName(*Skill));
-	const FText Description = Skill->Description.IsEmpty() ? LOCTEXT("NoDescription", "등록된 설명이 없습니다") : Skill->Description;
-	PreviewDescription->SetText(Skill->ImplementationState == EMVSkillImplementationState::Prototype
+	ShowSkillDetails(*Skill);
+}
+
+void UMVWeaponSkillSelectionWindow::SetDetailDescription(const FText& Text)
+{
+	if (!PreviewDescription->GetTextStyleSet())
+	{
+		auto* Styles = NewObject<UDataTable>(PreviewDescription);
+		Styles->RowStruct = FRichTextStyleRow::StaticStruct();
+		FRichTextStyleRow Default;
+		Default.TextStyle = PreviewDescription->GetCurrentDefaultTextStyle();
+		Styles->AddRow(TEXT("Default"), Default);
+		FRichTextStyleRow Value = Default;
+		Value.TextStyle.SetColorAndOpacity(FSlateColor(FLinearColor(1, 0.87f, 0.63f)));
+		Styles->AddRow(TEXT("Value"), Value);
+		PreviewDescription->SetTextStyleSet(Styles);
+	}
+	const FString Plain = Text.ToString();
+	const auto Escape = [](FString Part)
+	{
+		return Part.Replace(TEXT("&"), TEXT("&amp;")).Replace(TEXT("<"), TEXT("&lt;")).Replace(TEXT(">"), TEXT("&gt;"));
+	};
+	const FRegexPattern Pattern(TEXT("[+-]?[0-9]+(?:[.,][0-9]+)?(?:%|초|회|개|배|cm|m)?"));
+	FRegexMatcher Matcher(Pattern, Plain);
+	FString Markup;
+	int32 Offset = 0;
+	while (Matcher.FindNext())
+	{
+		Markup += Escape(Plain.Mid(Offset, Matcher.GetMatchBeginning() - Offset));
+		Markup += TEXT("<Value>") + Escape(Matcher.GetCaptureGroup(0)) + TEXT("</>");
+		Offset = Matcher.GetMatchEnding();
+	}
+	Markup += Escape(Plain.Mid(Offset));
+	PreviewDescription->SetText(FText::FromString(Markup));
+}
+
+void UMVWeaponSkillSelectionWindow::ShowSkillDetails(const FMVSkillDataTableColumn& Skill)
+{
+	PreviewName->SetText(MVPassiveUIName(Skill));
+	const FText Description = Skill.Description.IsEmpty() ? LOCTEXT("NoDescription", "등록된 설명이 없습니다") : Skill.Description;
+	SetDetailDescription(Skill.ImplementationState == EMVSkillImplementationState::Prototype
 		? FText::Format(LOCTEXT("PrototypeDescription", "준비 중 · 전투 사용 불가\n{0}"), Description) : Description);
-	MVPassiveUISetArtwork(*PreviewImage, Skill->PreviewImage.IsNull() ? Skill->Icon : Skill->PreviewImage, MissingArtwork);
+	MVPassiveUISetArtwork(*PreviewImage, Skill.PreviewImage.IsNull() ? Skill.Icon : Skill.PreviewImage, MissingArtwork);
 }
 
 void UMVWeaponSkillSelectionWindow::ApplyPreviewedCandidate()
 {
 	AMVPlayerCharacter* Player = ViewedPlayer.Get();
 	const auto* Entry = PreviewedEntry.Get();
-	if (!IsActivated() || IsFadingOut() || bApplyingSelection || !Player || !Entry || Entry->GetParent() != CandidateList || !Entry->CanApply())
+	if (!bCandidatesOpen || !IsActivated() || IsFadingOut() || bApplyingSelection || !Player || !IsCurrentCandidate(Entry) || !Entry->CanApply())
 	{
 		return;
 	}
-	TGuardValue<bool> ApplyingGuard(bApplyingSelection, true);
 	auto* Controller = GetOwningPlayer();
 	if (!CanOpenForPlayer(Controller) || Controller->GetPawn() != Player)
 	{
@@ -589,11 +837,14 @@ void UMVWeaponSkillSelectionWindow::ApplyPreviewedCandidate()
 		SetRequestMessage(LOCTEXT("SelectionChanged", "선택 상태가 바뀌었습니다. 다시 확인해 주세요"));
 		return;
 	}
-	const auto Result = Weapons.TrySelectSkill(Context, Entry->IsClearSelection() ? FDataTableRowHandle() : Entry->GetSkillRow());
-	GetWorld()->GetTimerManager().ClearTimer(RefreshTimer);
+	FMVSkillSelectionResult Result;
+	{
+		TGuardValue<bool> ApplyingGuard(bApplyingSelection, true);
+		Result = Weapons.TrySelectSkill(Context, Entry->IsClearSelection() ? FDataTableRowHandle() : Entry->GetSkillRow());
+	}
+	if (auto* World = GetWorld()) World->GetTimerManager().ClearTimer(RefreshTimer);
 	if (!IsActivated() || ViewedPlayer.Get() != Player) return;
-	RebuildCandidates();
-	ShowSelectionResult(Result);
+	FinishSelectionRequest(Result);
 }
 
 void UMVWeaponSkillSelectionWindow::QueueRefresh()
@@ -619,46 +870,82 @@ void UMVWeaponSkillSelectionWindow::SetRequestMessage(const FText& Message)
 void UMVWeaponSkillSelectionWindow::UpdateNavigation()
 {
 	UWidget* Candidate = PreviewedEntry.Get();
-	UWidget* Weapon = ViewedWeaponEntry.Get();
-	UWidget* Apply = ApplyButton->GetIsEnabled() ? ApplyButton.Get() : nullptr;
+	if (!Candidate) Candidate = CandidateEntries.IsEmpty() ? static_cast<UWidget*>(ClearEntry.Get()) : CandidateEntries[0].Get();
+	UWidget* Weapon = PreviousWeaponButton->GetVisibility() == ESlateVisibility::Visible ? PreviousWeaponButton.Get() : nullptr;
 	UWidget* Retry = RetrySaveButton && RetrySaveButton->GetVisibility() == ESlateVisibility::Visible ? RetrySaveButton.Get() : nullptr;
 	UWidget* ActiveTab = this;
 	for (UMVSkillSlotTabButton* Tab : SlotButtons) if (Tab->GetSkillSlot() == ViewedSlot) ActiveTab = Tab;
+	const auto SetSkillNavigationTarget = [](UWidget* From, EUINavigation Direction, UWidget* To)
+	{
+		if (To && To != From) From->SetNavigationRuleExplicit(Direction, To);
+		else From->SetNavigationRuleBase(Direction, EUINavigationRule::Stop);
+	};
+	for (EUINavigation Direction : {EUINavigation::Left, EUINavigation::Right, EUINavigation::Up, EUINavigation::Down})
+		SetNavigationRuleBase(Direction, bCandidatesOpen ? EUINavigationRule::Stop : EUINavigationRule::Escape);
+
+	if (bCandidatesOpen)
+	{
+		// 후보 밖을 클릭하거나 Tab으로 가리킨 뒤에도 방향키는 열린 후보 안으로 돌려준다.
+		UWidget* Return = Candidate ? Candidate : this;
+		const auto RouteSkillDirectionsIntoCandidates = [&](UWidget* Control)
+		{
+			if (!Control) return;
+			for (EUINavigation Direction : {EUINavigation::Left, EUINavigation::Right, EUINavigation::Up, EUINavigation::Down})
+				SetSkillNavigationTarget(Control, Direction, Return);
+		};
+		for (UMVSkillSlotTabButton* Tab : SlotButtons) RouteSkillDirectionsIntoCandidates(Tab);
+		RouteSkillDirectionsIntoCandidates(PreviousWeaponButton);
+		RouteSkillDirectionsIntoCandidates(NextWeaponButton);
+		RouteSkillDirectionsIntoCandidates(ApplyButton);
+		RouteSkillDirectionsIntoCandidates(RetrySaveButton);
+		for (int32 Index = 0; Index < CandidateEntries.Num(); ++Index)
+		{
+			auto* Entry = CandidateEntries[Index].Get();
+			const int32 Column = Index % CandidateColumns;
+			const int32 Row = Index / CandidateColumns;
+			const int32 LastRow = (CandidateEntries.Num() - 1) / CandidateColumns;
+			UWidget* Below = ClearEntry.Get();
+			if (Row < LastRow) Below = CandidateEntries[FMath::Min(Index + CandidateColumns, CandidateEntries.Num() - 1)];
+			SetSkillNavigationTarget(Entry, EUINavigation::Up, Row > 0 ? CandidateEntries[Index - CandidateColumns].Get() : nullptr);
+			SetSkillNavigationTarget(Entry, EUINavigation::Down, Below);
+			SetSkillNavigationTarget(Entry, EUINavigation::Left, Column > 0 ? CandidateEntries[Index - 1].Get() : nullptr);
+			SetSkillNavigationTarget(Entry, EUINavigation::Right, Column + 1 < CandidateColumns && Index + 1 < CandidateEntries.Num()
+				? CandidateEntries[Index + 1].Get() : nullptr);
+		}
+		if (ClearEntry)
+		{
+			SetSkillNavigationTarget(ClearEntry, EUINavigation::Up, CandidateEntries.IsEmpty() ? nullptr : CandidateEntries.Last().Get());
+			for (EUINavigation Direction : {EUINavigation::Left, EUINavigation::Right, EUINavigation::Down})
+				ClearEntry->SetNavigationRuleBase(Direction, EUINavigationRule::Stop);
+		}
+		return;
+	}
+
 	for (int32 Index = 0; Index < SlotButtons.Num(); ++Index)
 	{
 		auto* Tab = SlotButtons[Index].Get();
-		Tab->SetNavigationRuleExplicit(EUINavigation::Left, Index > 0 ? SlotButtons[Index - 1].Get() : Tab);
-		Tab->SetNavigationRuleExplicit(EUINavigation::Right, Index + 1 < SlotButtons.Num() ? SlotButtons[Index + 1].Get() : Tab);
-		Tab->SetNavigationRuleBase(EUINavigation::Up, EUINavigationRule::Stop);
-		Tab->SetNavigationRuleExplicit(EUINavigation::Down, Candidate ? Candidate : (Weapon ? Weapon : Tab));
+		SetSkillNavigationTarget(Tab, EUINavigation::Up, Index > 0 ? SlotButtons[Index - 1].Get() : Weapon);
+		SetSkillNavigationTarget(Tab, EUINavigation::Down, Index + 1 < SlotButtons.Num() ? SlotButtons[Index + 1].Get() : Retry);
+		SetSkillNavigationTarget(Tab, EUINavigation::Left, Weapon);
+		SetSkillNavigationTarget(Tab, EUINavigation::Right, Weapon ? NextWeaponButton.Get() : nullptr);
 	}
-	UWidget* Action = Apply ? Apply : Retry;
-	for (int32 Index = 0; Index < WeaponList->GetChildrenCount(); ++Index)
-	{
-		auto* Entry = WeaponList->GetChildAt(Index);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Up, Index > 0 ? WeaponList->GetChildAt(Index - 1) : ActiveTab);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Down, Index + 1 < WeaponList->GetChildrenCount() ? WeaponList->GetChildAt(Index + 1) : (Action ? Action : ActiveTab));
-		Entry->SetNavigationRuleBase(EUINavigation::Left, EUINavigationRule::Stop);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Right, Candidate ? Candidate : ActiveTab);
-	}
-	for (int32 Index = 0; Index < CandidateList->GetChildrenCount(); ++Index)
-	{
-		auto* Entry = CandidateList->GetChildAt(Index);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Up, Index > 0 ? CandidateList->GetChildAt(Index - 1) : ActiveTab);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Down, Index + 1 < CandidateList->GetChildrenCount() ? CandidateList->GetChildAt(Index + 1) : (Action ? Action : ActiveTab));
-		Entry->SetNavigationRuleExplicit(EUINavigation::Left, Weapon ? Weapon : ActiveTab);
-		Entry->SetNavigationRuleExplicit(EUINavigation::Right, Action ? Action : ActiveTab);
-	}
-	UWidget* Return = Candidate ? Candidate : ActiveTab;
-	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Up, Return);
-	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Left, Return);
+	PreviousWeaponButton->SetNavigationRuleExplicit(EUINavigation::Right, NextWeaponButton);
+	NextWeaponButton->SetNavigationRuleExplicit(EUINavigation::Left, PreviousWeaponButton);
+	PreviousWeaponButton->SetNavigationRuleExplicit(EUINavigation::Down, ActiveTab);
+	NextWeaponButton->SetNavigationRuleExplicit(EUINavigation::Down, ActiveTab);
+	PreviousWeaponButton->SetNavigationRuleBase(EUINavigation::Left, EUINavigationRule::Stop);
+	PreviousWeaponButton->SetNavigationRuleBase(EUINavigation::Up, EUINavigationRule::Stop);
+	NextWeaponButton->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Stop);
+	NextWeaponButton->SetNavigationRuleBase(EUINavigation::Up, EUINavigationRule::Stop);
+	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Up, ActiveTab);
+	ApplyButton->SetNavigationRuleExplicit(EUINavigation::Left, ActiveTab);
 	ApplyButton->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Stop);
 	if (Retry) ApplyButton->SetNavigationRuleExplicit(EUINavigation::Down, Retry);
 	else ApplyButton->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Stop);
 	if (Retry)
 	{
-		Retry->SetNavigationRuleExplicit(EUINavigation::Up, Apply ? Apply : Return);
-		Retry->SetNavigationRuleExplicit(EUINavigation::Left, Return);
+		Retry->SetNavigationRuleExplicit(EUINavigation::Up, ActiveTab);
+		Retry->SetNavigationRuleExplicit(EUINavigation::Left, ActiveTab);
 		Retry->SetNavigationRuleBase(EUINavigation::Right, EUINavigationRule::Stop);
 		Retry->SetNavigationRuleBase(EUINavigation::Down, EUINavigationRule::Stop);
 	}
@@ -666,6 +953,16 @@ void UMVWeaponSkillSelectionWindow::UpdateNavigation()
 
 void UMVWeaponSkillSelectionWindow::RegisterConfirmInput()
 {
+	if (!ConfirmReleaseProcessor && FSlateApplication::IsInitialized())
+	{
+		const TWeakObjectPtr<UMVWeaponSkillSelectionWindow> WeakThis(this);
+		ConfirmReleaseProcessor = MakeShared<FMVSkillSelectionConfirmReleaseProcessor>([WeakThis](const FKeyEvent& Event)
+		{
+			if (auto* Window = WeakThis.Get(); Window && Window->IsActivated() && Window->IsConfirmKey(Event.GetKey()))
+				Window->HandleConfirmInput(IE_Released);
+		});
+		FSlateApplication::Get().RegisterInputPreProcessor(ConfirmReleaseProcessor, 0);
+	}
 	const UCommonInputSettings& Settings = ICommonInputModule::GetSettings();
 	const FDataTableRowHandle ConfirmAction = Settings.GetDefaultClickAction();
 	if (!ConfirmAction.IsNull())
@@ -695,6 +992,17 @@ void UMVWeaponSkillSelectionWindow::RegisterConfirmInput()
 
 void UMVWeaponSkillSelectionWindow::RefreshInputHints()
 {
+	const auto ConfirmAction = ICommonInputModule::GetSettings().GetDefaultClickAction();
+	if (ConfirmInputHint)
+	{
+		const FSlateBrush Icon = ConfirmInputHint->GetIcon();
+		const bool bHasIcon = Icon.DrawAs != ESlateBrushDrawType::NoDrawType
+			&& (Icon.GetResourceObject() || !Icon.GetResourceName().IsNone());
+		ConfirmInputHint->SetVisibility(bCandidatesOpen && bHasIcon ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
+	}
+	const FText ConfirmLabel = bCandidatesOpen ? LOCTEXT("ApplyHint", "적용") : LOCTEXT("OpenSlot", "칸 열기");
+	InputGuide->SetText(FText::Format(LOCTEXT("SkillInputGuide", "이동 · {0}"),
+		MVMenuInputHint::MakeActionLabel(GetOwningLocalPlayer(), ConfirmAction, ConfirmLabel)));
 	const FDataTableRowHandle Action = MVMenuInputHint::GetBackAction(GetOwningLocalPlayer());
 	bool bHasIcon = false;
 	if (CancelInputHint)
@@ -711,12 +1019,21 @@ void UMVWeaponSkillSelectionWindow::RefreshInputHints()
 	}
 }
 
+bool UMVWeaponSkillSelectionWindow::ConsumeConfirmPress(EInputEvent InputEvent)
+{
+	if (InputEvent == IE_Released)
+	{
+		bConfirmHeld = false;
+		return false;
+	}
+	if (InputEvent != IE_Pressed || bConfirmHeld) return false;
+	bConfirmHeld = true;
+	return true;
+}
+
 void UMVWeaponSkillSelectionWindow::HandleConfirmInput(EInputEvent InputEvent)
 {
-	if (InputEvent != IE_Pressed || !IsActivated() || IsFadingOut() || bApplyingSelection)
-	{
-		return;
-	}
+	if (!ConsumeConfirmPress(InputEvent) || !IsActivated() || IsFadingOut() || bApplyingSelection) return;
 	APlayerController* Controller = GetOwningPlayer();
 	if (RetrySaveButton && RetrySaveButton->HasUserFocus(Controller))
 	{
@@ -727,10 +1044,8 @@ void UMVWeaponSkillSelectionWindow::HandleConfirmInput(EInputEvent InputEvent)
 		for (UMVSkillSlotTabButton* Tab : SlotButtons) if (Tab->HasUserFocus(Controller)) { SelectSkillSlot(Tab->GetSkillSlot()); break; }
 		NativeGetDesiredFocusTarget()->SetUserFocus(Controller);
 	}
-	else if (WeaponList->HasUserFocusedDescendants(Controller))
-	{
-		NativeGetDesiredFocusTarget()->SetUserFocus(Controller);
-	}
+	else if (PreviousWeaponButton->HasUserFocus(Controller)) { BrowsePreviousWeapon(); }
+	else if (NextWeaponButton->HasUserFocus(Controller)) { BrowseNextWeapon(); }
 	else if (CandidateList->HasUserFocusedDescendants(Controller) || ApplyButton->HasUserFocus(Controller))
 	{
 		ApplyPreviewedCandidate();
@@ -773,8 +1088,18 @@ FReply UMVWeaponSkillSelectionWindow::NativeOnPreviewKeyDown(const FGeometry& In
 
 FReply UMVWeaponSkillSelectionWindow::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (IsActivated() && IsConfirmKey(InKeyEvent.GetKey())) return FReply::Handled();
+	if (IsActivated() && IsConfirmKey(InKeyEvent.GetKey()))
+	{
+		HandleConfirmInput(IE_Released);
+		return FReply::Handled();
+	}
 	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
+}
+
+void UMVWeaponSkillSelectionWindow::NativeOnRemovedFromFocusPath(const FFocusEvent& InFocusEvent)
+{
+	if (!bApplyingSelection) bConfirmHeld = false;
+	Super::NativeOnRemovedFromFocusPath(InFocusEvent);
 }
 
 UWidget* UMVWeaponSkillSelectionWindow::NativeGetDesiredFocusTarget() const
@@ -783,8 +1108,9 @@ UWidget* UMVWeaponSkillSelectionWindow::NativeGetDesiredFocusTarget() const
 	{
 		return Entry;
 	}
-	for (UMVSkillSlotTabButton* Tab : SlotButtons) if (Tab && Tab->GetSkillSlot() == ViewedSlot) return Tab;
-	if (auto* WeaponEntry = ViewedWeaponEntry.Get()) return WeaponEntry;
+	if (bCandidatesOpen) return const_cast<UMVWeaponSkillSelectionWindow*>(this);
+	for (UMVSkillSlotTabButton* Tab : SlotButtons) if (Tab && SlotTabs->GetIsEnabled() && Tab->GetSkillSlot() == ViewedSlot) return Tab;
+	if (PreviousWeaponButton && PreviousWeaponButton->IsVisible()) return PreviousWeaponButton;
 	return const_cast<UMVWeaponSkillSelectionWindow*>(this);
 }
 
@@ -817,6 +1143,9 @@ void UMVWeaponSkillSelectionWindow::OnPlayerDamageApplied(float AppliedDamage, f
 
 void UMVWeaponSkillSelectionWindow::ReleasePreview()
 {
+	if (ConfirmReleaseProcessor && FSlateApplication::IsInitialized())
+		FSlateApplication::Get().UnregisterInputPreProcessor(ConfirmReleaseProcessor);
+	ConfirmReleaseProcessor.Reset();
 	if (UCommonInputSubsystem* Input = UCommonInputSubsystem::Get(GetOwningLocalPlayer()))
 	{
 		Input->OnInputMethodChangedNative.RemoveAll(this);
@@ -866,21 +1195,26 @@ void UMVWeaponSkillSelectionWindow::ReleasePreview()
 		ApplyButton->OnClicked.RemoveDynamic(this, &ThisClass::ApplyPreviewedCandidate);
 	}
 	if (RetrySaveButton) RetrySaveButton->OnClicked.RemoveDynamic(this, &ThisClass::RetrySave);
-	for (UMVSkillSlotTabButton* Tab : SlotButtons) if (Tab) Tab->OnSlotChosen.RemoveAll(this);
+	for (UMVSkillSlotTabButton* Tab : SlotButtons)
+	{
+		if (!Tab) continue;
+		Tab->OnSlotChosen.RemoveAll(this);
+		Tab->OnReceivedFocus.Unbind();
+	}
+	bCandidatesOpen = false;
+	bConfirmHeld = false;
 	SlotButtons.Reset();
 	if (SlotTabs) SlotTabs->ClearChildren();
 	ViewedPlayer.Reset();
-	ViewedWeaponEntry.Reset();
+	OwnedWeaponItems.Reset();
 	ViewedItemTag = {};
 	ViewedWeaponType = {};
-	if (WeaponList)
-	{
-		WeaponList->ClearChildren();
-	}
+	if (PreviousWeaponButton) PreviousWeaponButton->OnClicked.RemoveDynamic(this, &ThisClass::BrowsePreviousWeapon);
+	if (NextWeaponButton) NextWeaponButton->OnClicked.RemoveDynamic(this, &ThisClass::BrowseNextWeapon);
 	PreviewedEntry.Reset();
 	if (CandidateList)
 	{
-		CandidateList->ClearChildren();
+		ResetCandidateEntries();
 	}
 	if (PreviewImage)
 	{
