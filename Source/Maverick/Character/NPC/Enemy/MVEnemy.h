@@ -58,6 +58,8 @@ protected:
 
 	void BindBossHUDToMainHUD();
 	void RefreshMonsterHealthBar();
+	/** 플레이어 락온, AI·공격 대상이 플레이어, 최근 플레이어 피격 중 하나면 교전 중으로 본다 */
+	bool IsEngagedWithPlayer(const APawn* PlayerPawn, bool& bOutLockedOn) const;
 	UFUNCTION()
 	void HandleEnemyDamaged(const FMVResolvedHitData& HitData);
 

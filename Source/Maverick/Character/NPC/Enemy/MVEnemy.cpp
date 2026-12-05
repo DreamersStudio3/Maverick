@@ -64,29 +64,48 @@ void AMVEnemy::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+bool AMVEnemy::IsEngagedWithPlayer(const APawn* PlayerPawn, bool& bOutLockedOn) const
+{
+	const ULockOnTargetComponent* LockOn = PlayerPawn ? PlayerPawn->FindComponentByClass<ULockOnTargetComponent>() : nullptr;
+	bOutLockedOn = LockOn && LockOn->IsTargetLocked() && LockOn->GetTargetActor() == this;
+	if (!PlayerPawn)
+	{
+		return false;
+	}
+	// 피격도 교전 시작으로 본다. AI 대상이 없는 적·수동 시험 중인 보스 포함
+	constexpr double EnemyEngagementAfterPlayerHitSeconds = 5.0;
+	const bool bRecentlyHitByPlayer = LastPlayerHitTime >= 0.0
+		&& GetWorld()->GetTimeSeconds() - LastPlayerHitTime < EnemyEngagementAfterPlayerHitSeconds;
+	const AMVAIController* AI = Cast<AMVAIController>(GetController());
+	const bool bAITargetsPlayer = AI && AI->TargetActor == PlayerPawn;
+	return bOutLockedOn || bAITargetsPlayer || AttackTarget == PlayerPawn || bRecentlyHitByPlayer;
+}
+
 void AMVEnemy::BindBossHUDToMainHUD()
 {
-	const AMVAIController* AI = Cast<AMVAIController>(GetController());
-	const APawn* Player = AI ? Cast<APawn>(AI->TargetActor) : nullptr;
 	if (!StatComponent || StatComponent->IsDead())
 	{
 		HideBoundBossHUD();
-		return;
-	}
-	// 플레이어를 대상으로 전투 중일 때만 화면 상단 체력 바에 표시. 갱신 타이머는 유지
-	if (!Player || !Player->IsPlayerControlled())
-	{
-		if (UMVMainHUDWidget* HUD = BoundBossHUD.Get()) HUD->HideBossHPBarFor(StatComponent);
-		BoundBossHUD.Reset();
 		return;
 	}
 
 	UGameInstance* GameInstance = GetGameInstance();
 	UMVUISubsystem* UISubsystem = GameInstance ? GameInstance->GetSubsystem<UMVUISubsystem>() : nullptr;
 	UMVMainHUDWidget* MainHUD = UISubsystem ? Cast<UMVMainHUDWidget>(UISubsystem->GetMainHUD()) : nullptr;
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	bool bLockedOn = false;
+	const bool bEngaged = IsEngagedWithPlayer(Player ? Player->GetPawn() : nullptr, bLockedOn);
+	const bool bShowing = MainHUD && MainHUD->IsShowingBoss(StatComponent);
 
-	if (MainHUD && BoundBossHUD.Get() != MainHUD
-		&& MainHUD->TryShowMainBoss(StatComponent, FText::FromString(GetName())))
+	// 교전이 끝나면 숨기고 갱신 타이머는 유지
+	if (!bEngaged)
+	{
+		if (UMVMainHUDWidget* HUD = BoundBossHUD.Get()) HUD->HideBossHPBarFor(StatComponent);
+		BoundBossHUD.Reset();
+		return;
+	}
+	// HUD가 다른 보스로 바뀌었거나 초기화됐으면 다시 연결
+	if (MainHUD && !bShowing && MainHUD->TryShowMainBoss(StatComponent, FText::FromString(GetName())))
 	{
 		BoundBossHUD = MainHUD;
 	}
@@ -95,15 +114,9 @@ void AMVEnemy::BindBossHUDToMainHUD()
 void AMVEnemy::RefreshMonsterHealthBar()
 {
 	APlayerController* Player = GetWorld()->GetFirstPlayerController();
-	const APawn* PlayerPawn = Player ? Player->GetPawn() : nullptr;
-	const ULockOnTargetComponent* LockOn = PlayerPawn ? PlayerPawn->FindComponentByClass<ULockOnTargetComponent>() : nullptr;
-	const bool bLockedOn = LockOn && LockOn->IsTargetLocked() && LockOn->GetTargetActor() == this;
-	// Damage also starts an encounter for enemies without an active AI target.
-	constexpr double MonsterHealthAfterPlayerHitSeconds = 5.0;
-	const bool bRecentlyHitByPlayer = LastPlayerHitTime >= 0.0
-		&& GetWorld()->GetTimeSeconds() - LastPlayerHitTime < MonsterHealthAfterPlayerHitSeconds;
-	const bool bFightingPlayer = PlayerPawn && (AttackTarget == PlayerPawn || bRecentlyHitByPlayer);
-	const bool bShow = StatComponent && !StatComponent->IsDead() && (bLockedOn || bFightingPlayer);
+	bool bLockedOn = false;
+	const bool bShow = StatComponent && !StatComponent->IsDead()
+		&& IsEngagedWithPlayer(Player ? Player->GetPawn() : nullptr, bLockedOn);
 	if (!MonsterHealthBar && bShow)
 	{
 		MonsterHealthBar = NewObject<UWidgetComponent>(this);
