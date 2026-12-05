@@ -3,7 +3,7 @@
 - 목표: `feat/aatrox-skillset`을 `origin/develop`(f151b167) 위로 rebase하면서 develop 버전을 채택한 바이너리 에셋에 로컬 변경 재적용
 - 상태: rebase·`MaverickEditor Win64 Development` 빌드 성공. 아래 에디터 작업 대기. 백업 브랜치 `backup/aatrox-skillset-pre-rebase`
 - 재적용:
-  - [ ] `/Game/Characters/NPC/Boss/DuelistComplete/BP_Duelist`: Actor Tags `MainBoss`·`DuelistTest` 추가, 이벤트 그래프의 보스 체력 갱신(`In Current HP`·`In Max HP`) 호출 노드 제거
+  - [ ] `/Game/Characters/NPC/Boss/DuelistComplete/BP_Duelist`: Actor Tags `MainBoss`·`DuelistTest` 추가. 그래프의 `SetCurrentHP`·`SetMaxHP` 노드는 유지
   - [ ] `/Game/UI/HUD/WBP_MainHUD`: `/Game/UI/HUD/Help/Test` 자식 위젯 제거와 배치 조정
   - [ ] `PC_OneHand`: 기본 공격 `RollLightAttack`·`DirectionalStepLightAttack`·`BackstepLightAttack` 행 지정(기존 `DodgeLightAttack` 값 유실)
   - [ ] `Yone_Attack`: 행별 `SwingStartSide`·`SwingEndSide` 지정(기존 `SwingDirection` 값 유실), develop의 `SkillW_CorpsePiler_01~03` 행 유지
