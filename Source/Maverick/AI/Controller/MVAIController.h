@@ -50,6 +50,7 @@ public:
 	// 공격 트리 재진입 중 보존, 선택 순서와 범위 밖 예외 정책은 선택 Task 책임
 	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "AI|Boss Attack")
 	int32 NextBossAttackChoiceIndex = 0;
+	FName NextBossAttackPreview = NAME_None;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI|Boss Debug")

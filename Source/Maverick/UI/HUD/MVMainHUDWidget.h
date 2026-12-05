@@ -6,6 +6,10 @@
 #include "UI/Base/MVHUDWidgetBase.h"
 #include "MVMainHUDWidget.generated.h"
 
+class UMVBossAttackTestWidget;
+class UButton;
+class UTextBlock;
+class UMVBossDetailWidget;
 class UMVBossHPBarWidget;
 class UMVCombatComponent;
 class UMVCurrencyStatusWidget;
@@ -44,6 +48,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|UI|Boss")
 	void HideBossHPBar();
+	bool IsShowingBoss(const UMVStatComponent* Stat) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|UI|Boss")
 	void MarkBossPatrolComplete();
@@ -85,6 +90,13 @@ protected:
 	FVector2D PlayerSkillHUDCanvasOffset = FVector2D(0.0f, -36.0f);
 
 private:
+	void EnsureBossTestToggle();
+	UFUNCTION() void ToggleBossTestPanel();
+	UPROPERTY(Transient) TObjectPtr<UMVBossAttackTestWidget> BossTestPanel;
+	UPROPERTY(Transient) TObjectPtr<UButton> BossTestToggle;
+	UPROPERTY(Transient) TObjectPtr<UTextBlock> BossTestToggleLabel;
+	void EnsureBossDetails();
+	UPROPERTY(Transient) TObjectPtr<UMVBossDetailWidget> BossDetails;
 	void BuildNativeWidgetTree();
 	void EnsureHealingPotionQuickSlot();
 	void EnsurePlayerSkillHUD();
@@ -100,6 +112,7 @@ private:
 	UFUNCTION()
 	void HandleHealingPotionStateChanged(const FMVHealingPotionRuntimeState& HealingPotionState);
 
+	TWeakObjectPtr<UMVStatComponent> BoundBossStat;
 	FText CachedBossName;
 
 	UPROPERTY(Transient)

@@ -1,7 +1,7 @@
 ---
 제목: "Maverick 전투 시스템"
 부제목: "현재 공격 실행 흐름과 공격·스킬 구성"
-최근수정일: 2026-11-23
+최근수정일: 2026-11-30
 최근수정자: "Kwon-Nahoo-Man"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
@@ -14,6 +14,20 @@
 ---
 
 # Maverick 전투 시스템
+
+## Combat 소스 분류
+
+| 폴더 | 책임 |
+|---|---|
+| Common | Ability 기반·박스 피해·적중 해석·발사체 실행 추적 |
+| Weapon | 무기 반격·원형·부채꼴 판정 |
+| Projectile | 발사체 이동·충돌·표적 선택 |
+| Boss | Duelist·ElectricEelMan·TutorialBoss 전용 전투 |
+| Passive | 무기 패시브 Ability와 상태 효과 수명 연결 |
+
+- Combat/Tests의 자동화 시험 13개와 전용 friend 선언 제거
+- 클래스 이름과 /Script/Maverick 참조 경로 보존, include 경로만 새 소스 위치로 갱신
+- Passive의 MVStatusEffectPassiveAbility는 무기 패시브 Blueprint의 부모 타입으로 사용
 
 ## 전투 흐름
 

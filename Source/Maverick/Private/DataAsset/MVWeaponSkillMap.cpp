@@ -2,7 +2,7 @@
 
 
 #include "DataAsset/MVWeaponSkillMap.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Public/Tables/MVSkillDataTableColumn.h"
 #include "Weapon/Skill/MVSkillSelectionData.h"
 #if WITH_EDITOR

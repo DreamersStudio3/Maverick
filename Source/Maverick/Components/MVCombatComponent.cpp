@@ -6,16 +6,16 @@
 #include "Animation/AnimInstance.h"
 #include "Animation/AnimMontage.h"
 #include "Components/SkeletalMeshComponent.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Misc/ScopeExit.h"
-#include "Combat/MVProjectileExecutionTracker.h"
+#include "Combat/Common/MVProjectileExecutionTracker.h"
 #include "Weapon/Skill/MVSkillExecutionData.h"
 #include "Combat/Projectile/MVProjectileAbility.h"
 #include "Combat/Projectile/MVProjectileBase.h"
 #include "Components/MVActionComponent.h"
 #include "Components/MVWeaponComponent.h"
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/MVStatComponent.h"
 #include "Engine/DataTable.h"
 #include "Public/Interface/MVAbilityInterface.h"
@@ -721,6 +721,17 @@ bool UMVCombatComponent::TryStartCombatActionFromRowHandle(
 	const FDataTableRowHandle& RowHandle,
 	FName StartSection)
 {
+	return TryStartDirectCombatAction(RowHandle, StartSection, false);
+}
+
+bool UMVCombatComponent::TryStartBossAttackTest(const FDataTableRowHandle& RowHandle)
+{
+	return TryStartDirectCombatAction(RowHandle, NAME_None, true);
+}
+
+bool UMVCombatComponent::TryStartDirectCombatAction(
+	const FDataTableRowHandle& RowHandle, FName StartSection, const bool bForBossAttackTest)
+{
 	const AMVCharacterBase* Character = Cast<AMVCharacterBase>(GetOwner());
 	if (!Character || !Character->ActionComponent || Character->ActionComponent->IsActionRunning()
 		|| !IsValidSkillActionRowHandle(RowHandle, TEXT("TryStartCombatActionFromRowHandle")))
@@ -741,6 +752,10 @@ bool UMVCombatComponent::TryStartCombatActionFromRowHandle(
 		return false;
 	}
 
+	if (UMVAbilityBase* Ability = Entry.GetCurrentAbility())
+	{
+		Ability->bBossAttackTest = bForBossAttackTest;
+	}
 	DirectActionEntry = MoveTemp(Entry);
 	return TryStartActionWithAbility(DirectActionEntry, RowHandle, StartSection);
 }
@@ -1884,6 +1899,10 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 	}
 
 	UMVInputManagerComponent* InputManager = Owner->InputManagerComponent;
+	if (UMVAbilityBase* Ability = ActionEntry.GetCurrentAbility(); Ability && !Ability->CanActivateAbility())
+	{
+		return false;
+	}
 	const bool bRecoveryOpen = InputManager ? InputManager->IsRecoveryEscapeWindowOpen() : true;
 	const bool bIsActionRunning = ActionComponent->IsActionRunning();
 	const bool bCanInterrupt = ActionComponent->CanInterruptActiveAction();

@@ -134,3 +134,12 @@ flowchart TD
 - 시험 UI 버튼 클릭은 게임 배경 클릭 판정에서 제외
 - 보스 등장 대기에는 시험 허용, 실제 재생의 `bBossIntroBlocked` 활성 시 수동 공격 차단·패널의 마우스 입력 강제 설정 제외; 연출 입력·카메라 복구는 [[Features/Boss-Intro/document|최초 보스 등장 연출]] 소유
 - 버튼 연결·공명 반복 시험·검증 범위: [[Features/Boss-Attack-Test/document|보스 공격 시험 UI]]
+
+### 보스 인지와 체력바
+
+- 적의 AI 대상이 플레이어일 때만 MainHUD의 BossHPBar에 해당 적의 StatComponent를 연결한다. 인지를 잃거나 사망하면 자신이 연결한 체력바만 숨긴다. 0.1초 주기로 HUD 생성 지연과 대상 변화를 확인한다.
+- BossHPBar 초기화 시 ResetBossBar로 Collapsed 상태를 적용한다. MainHUD 생성 시에도 연결 보스가 없으면 숨김 상태를 적용한다.
+- MVBossDetailWidget는 MainHUD 오른쪽 상단에서 연결된 보스의 StateTree 상태·현재 공격·다음 순서 후보·회피 확률·수평 속도·대상 거리를 표시한다. MainHUD의 BindBossStatus/HideBossHPBar를 따라 표시·숨김을 갱신한다.
+- 2026-11-27 Windows 편집기 렌더링 플레이 시험에서 초기 숨김·보스 연결 후 표시·연결 해제 후 숨김을 확인했다. 전투 대상을 시험 중 유지한 상태에서 BasicAttack1, 다음 후보 AttackQ, 회피 확률 20%, 이동 속도 445cm/s와 대상 거리 72cm의 실제 텍스트 갱신을 확인했다.
+- MainHUD는 기존 BossAttackTest 패널을 초기 Collapsed로 두고 오른쪽 상단에 보스 공격 테스트 열기/닫기 버튼을 생성한다. 2026-11-30 Windows 편집기 렌더링 플레이에서 실제 생성 버튼의 클릭 이벤트로 Collapsed→Visible→Collapsed 전환을 확인했다.
+- 공격 시험 패널의 대상은 MainHUD BossHPBar와 동일하다. 대상 보스의 Boss Test Attack Table에서 활성 공격 행을 읽어 버튼을 생성하며, 대상 교체·해제 시 기존 수동 제어를 정리한다. Duelist와 Eelman에 각 공격 테이블을 저장했다. 2026-11-30 Windows 렌더링 플레이에서 4개→5개 버튼 목록 교체, 각 보스의 SkillW 실행 및 대상 해제를 확인했다. 시험은 HUD의 공개 바인딩 함수와 생성 버튼 클릭 이벤트를 사용했다.

@@ -1,6 +1,6 @@
 #include "Animation/NotifyStates/MVAnimNotifyState_Ability.h"
 
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Animation/AnimNotifyQueue.h"
 #include "Components/MVCombatComponent.h"
 #include "Components/SkeletalMeshComponent.h"

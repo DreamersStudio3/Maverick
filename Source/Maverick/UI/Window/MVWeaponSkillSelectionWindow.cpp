@@ -1,7 +1,7 @@
 #include "UI/Window/MVWeaponSkillSelectionWindow.h"
 
 #include "Character/PC/MVPlayerCharacter.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Components/Button.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"

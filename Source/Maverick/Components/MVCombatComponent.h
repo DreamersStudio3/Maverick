@@ -475,6 +475,7 @@ public:
 	/** AI 전투 행의 Ability 준비·액션 시작 진입점; 실행 중 액션 교체 제외, 향후 무기 스킬 정의 경로로 전환 */
 	UFUNCTION(BlueprintCallable, Category = "Action")
 	bool TryStartCombatActionFromRowHandle(const FDataTableRowHandle& RowHandle, FName StartSection = NAME_None);
+	bool TryStartBossAttackTest(const FDataTableRowHandle& RowHandle);
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|Combat|Skill UI")
 	bool GetSkillSlotRuntimeState(EMVSkillSlot SkillSlot, FMVSkillSlotRuntimeState& OutState) const;
@@ -596,8 +597,8 @@ private:
 	FMVSkillEntry DirectActionEntry;
 
 	bool BuildSkillEntryFromRowHandle(const FDataTableRowHandle& StartingRowHandle, FMVSkillEntry& OutEntry);
+	bool TryStartDirectCombatAction(const FDataTableRowHandle& RowHandle, FName StartSection, bool bForBossAttackTest);
 	bool PrepareSelectedSkillEntry(const FDataTableRowHandle& Row, FMVSkillEntry& OutEntry);
-	friend class FMVSkillSafeReplacementTest;
 	bool IsValidSkillActionRowHandle(const FDataTableRowHandle& RowHandle, const TCHAR* Context) const;
 	bool IsCurrentAbilityAction(FName ActionTableName, FName ActionRowName) const;
 	bool TryStartActionWithAbility(
@@ -717,7 +718,6 @@ public:
 
 private:
 	double LastBasicAttackedTime = 0.0;
-	friend class FMVProjectileExecutionTest;
 	TObjectPtr<UMVStatComponent> StatComponent;
 
 	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "Maverick|Combat|Passive Skill", meta = (AllowPrivateAccess = "true"))

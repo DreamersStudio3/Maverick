@@ -1,7 +1,7 @@
 #include "StatusEffects/MVStatusEffectDamageUtility.h"
 
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/MVStatComponent.h"
 
 bool MVStatusEffectDamage::ApplyTargetMaxHealthDamage(

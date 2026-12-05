@@ -3,7 +3,7 @@
 #include "Character/MVCharacterBase.h"
 #include "Character/NPC/Enemy/MVEnemy.h"
 #include "Character/PC/MVPlayerCharacter.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Combat/Projectile/MVProjectileBase.h"
 #include "Combat/Projectile/MVProjectileTargeting.h"
 #include "Components/MVCombatComponent.h"

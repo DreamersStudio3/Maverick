@@ -13,7 +13,7 @@
 #include "Components/MVWeaponComponent.h"
 #include "MotionWarpingComponent.h"
 #include "Components/MVActionComponent.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Tags/MVGameplayTags.h"
 #include "Components/MVInputManagerComponent.h"
 

@@ -1,5 +1,5 @@
 #include "Weapon/Skill/MVSkillExecutionData.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Public/Tables/MVSkillDataTableColumn.h"
 
 bool MVSkillExecutionData::ValidateDefinition(const FDataTableRowHandle& Start, TArray<FName>& OutRows, const bool bAllowPrototype)

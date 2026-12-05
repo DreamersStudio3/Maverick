@@ -1,6 +1,6 @@
 #include "Components/MVWeaponComponent.h"
 
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Misc/ScopeExit.h"
 #include "MVActionComponent.h"
 #include "Components/MVInputManagerComponent.h"

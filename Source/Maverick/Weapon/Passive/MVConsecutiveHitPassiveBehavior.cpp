@@ -1,7 +1,7 @@
 #include "Weapon/Passive/MVConsecutiveHitPassiveBehavior.h"
 
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVAbilityBase.h"
+#include "Combat/Common/MVAbilityBase.h"
 #include "Components/MVCombatComponent.h"
 #include "Components/MVStatComponent.h"
 #include "Components/MVStatusEffectComponent.h"
