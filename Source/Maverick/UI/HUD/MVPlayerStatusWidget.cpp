@@ -222,6 +222,9 @@ void UMVPlayerStatusWidget::HandleStaminaChanged(float CurrentValue, float MaxVa
 {
 	if (StaminaBar)
 	{
+		// 스태미나 무제한이면 제약이 없으므로 바를 숨긴다
+		const bool bUnlimited = BoundStatComponent && BoundStatComponent->bUnlimitedStamina;
+		StaminaBar->SetVisibility(bUnlimited ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		ApplyStatusBarSize(StaminaBar, MaxValue, StaminaBaseBarWidth, StaminaMaxBarWidth, StaminaWidthPerMaxPoint, StaminaBarHeight);
 		StaminaBar->SetProgress(CurrentValue, MaxValue);
 	}

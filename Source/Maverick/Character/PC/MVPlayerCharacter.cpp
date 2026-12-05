@@ -64,6 +64,11 @@ AMVPlayerCharacter::AMVPlayerCharacter()
 	SprintCamera = CreateDefaultSubobject<UMVPlayerSprintCamera>(TEXT("SprintCamera"));
 	GamepadSkillInput = CreateDefaultSubobject<UMVPlayerGamepadSkillInput>(TEXT("GamepadSkillInput"));
 	CharacterIndexCode = MVGameplayTags::Character_Player_P1;
+	// 임시: 플레이어 행동 제약은 마나만 사용. 스태미나 제약을 되살리려면 false
+	if (StatComponent)
+	{
+		StatComponent->bUnlimitedStamina = true;
+	}
 	if (CombatComponent)
 	{
 		CombatComponent->bUseRSkillGauge = true;
