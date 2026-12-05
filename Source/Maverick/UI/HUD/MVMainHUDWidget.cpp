@@ -26,7 +26,10 @@ void UMVMainHUDWidget::NativeOnInitialized()
 
 	BuildNativeWidgetTree();
 	EnsurePlayerSkillHUD();
-	EnsureBossDetails();
+	if (!IsDesignTime() && IsBossTestLevel())
+	{
+		EnsureBossDetails();
+	}
 	if (UCanvasPanel* RootCanvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr)
 	{
 		auto* LockOnPrompt = WidgetTree->ConstructWidget<UMVLockOnPromptWidget>(
@@ -45,7 +48,14 @@ void UMVMainHUDWidget::NativeConstruct()
 	if (!IsDesignTime())
 	{
 		if (!BoundBossStat.IsValid()) HideBossHPBar();
-		EnsureBossTestToggle();
+		if (IsBossTestLevel())
+		{
+			EnsureBossTestToggle();
+		}
+		else
+		{
+			HideBossTestWidgets();
+		}
 		BindWorldState();
 		RefreshHUD();
 	}
@@ -310,6 +320,44 @@ void UMVMainHUDWidget::MarkBossPlayStarted()
 	if (Txt_PlayInfo)
 	{
 		Txt_PlayInfo->SetText(FText::FromString(TEXT("O")));
+	}
+}
+
+bool UMVMainHUDWidget::IsBossTestLevel() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	// PIE 레벨 패키지 이름의 UEDPIE_N_ 접두사를 떼고 원본 레벨과 비교
+	const FString LevelPackage = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
+	return BossTestLevels.ContainsByPredicate([&LevelPackage](const TSoftObjectPtr<UWorld>& Level)
+	{
+		return Level.ToSoftObjectPath().GetLongPackageName() == LevelPackage;
+	});
+}
+
+void UMVMainHUDWidget::HideBossTestWidgets()
+{
+	if (!WidgetTree)
+	{
+		return;
+	}
+	TArray<UWidget*> Widgets;
+	WidgetTree->GetAllWidgets(Widgets);
+	for (UWidget* Widget : Widgets)
+	{
+		if (auto* Panel = Cast<UMVBossAttackTestWidget>(Widget))
+		{
+			Panel->SetTestBoss(nullptr);
+			Panel->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+	// WBP_MainHUD 디자이너에 배치된 시험 안내·패트롤·추적 정보 묶음
+	if (UWidget* TestInfo = GetWidgetFromName(TEXT("CanvasPanel_31")))
+	{
+		TestInfo->SetVisibility(ESlateVisibility::Collapsed);
 	}
 }
 

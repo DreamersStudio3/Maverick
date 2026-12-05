@@ -24,6 +24,8 @@ class UTextBlock;
 /**
  * 플레이어 상태·소모품·스킬·재화·보스 표시를 연결하는 메인 HUD
  *
+ * 보스 공격 시험 패널·보스 정보·시험 안내는 BossTestLevels에 지정한 레벨에서만 표시
+ *
  * 하위 표시 위젯에 각 도메인의 현재 상태 전달
  * 재화 원본과 저장은 WorldState 책임, Blueprint는 HUD 배치 담당
  * Construct에서 재화 변경 구독과 초기 표시 갱신
@@ -86,7 +88,14 @@ protected:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|HUD|Skill")
 	FVector2D PlayerSkillHUDCanvasOffset = FVector2D(-32.0f, -36.0f);
 
+	/** 보스 공격 시험 패널·보스 정보·시험 안내를 표시할 레벨. 그 밖의 레벨에서는 시험 UI를 숨긴다 */
+	UPROPERTY(EditDefaultsOnly, Category = "Maverick|UI|Boss")
+	TArray<TSoftObjectPtr<UWorld>> BossTestLevels = {
+		TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Characters/NPC/BaseBoss/Level/BaseBossTestLevel.BaseBossTestLevel")))};
+
 private:
+	bool IsBossTestLevel() const;
+	void HideBossTestWidgets();
 	void EnsureBossTestToggle();
 	UFUNCTION() void ToggleBossTestPanel();
 	UPROPERTY(Transient) TObjectPtr<UMVBossAttackTestWidget> BossTestPanel;
