@@ -1,7 +1,7 @@
 ---
 제목: "플레이어 스킬 구조"
 부제목: "Q 적중 연계, R 적중 충전형 게이지, W·E 조합 입력의 실행 계약"
-최근수정일: 2026-12-01
+최근수정일: 2026-12-05
 최근수정자: "Kwon-Nahoo-Man"
 관련문서:
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
@@ -25,23 +25,23 @@
 |---|---|---:|---|---|---|
 | Q (Tempo) | `Action.Input.Skill.Q` | `Skill0` | `EMVSkillSlot::QSkill` | 우클릭 | LB 탭 |
 | R (Ultimate) | `Action.Input.Skill.R` | `Skill1` | `EMVSkillSlot::RSkill` | R | LB+Y / LT+RT |
-| W (Spatial) | `Action.Input.Skill.W` | `Skill2` | `EMVSkillSlot::WSkill` | Shift+좌클릭 | LB+RB / RT |
-| E (Reactive) | `Action.Input.Skill.E` | `Skill3` | `EMVSkillSlot::ESkill` | Shift+우클릭 | Y / LT 탭 |
+| W (Spatial) | `Action.Input.Skill.W` | `Skill2` | `EMVSkillSlot::WSkill` | Shift+우클릭 | LB+RB / RT |
+| E (Reactive) | `Action.Input.Skill.E` | `Skill3` | `EMVSkillSlot::ESkill` | Shift+좌클릭 | Y / LT 탭 |
 
 - 매핑 원본: `IMC_DefaultLocomotion`. 락온 Q·R3, 아이템 사용 F·1·X, 무기 변경 Tab·십자키 좌우
 - 게임패드 LB·LT 탭: `UMVPlayerGamepadSkillInput`(`IA_GamepadSkillQTap`·`IA_GamepadSkillETap`)이 해제 시 0.4초 이내이고 누르는 동안 다른 공격·스킬 입력 시작이 없으면 Q·E 제출
-- RT 단독 `IA_SkillW`, Y 단독 `IA_SkillE`도 같은 객체가 제출. LB+Y·LT+RT는 `IA_SkillR`의 Chord 트리거, LB+RB는 BP Modifier 분기
+- RT 단독 `IA_SkillW`, Y 단독 `IA_SkillE`, 키보드 Shift+우클릭(`IA_SkillW`)·Shift+좌클릭(`IA_SkillE`)도 같은 객체가 제출. 키보드 두 매핑은 `IA_SkillModifier` Chord 트리거라 Shift를 누른 동안 같은 키의 `IA_LightAttack`·`IA_SkillQ`는 Chord Blocker로 막힘. LB+Y·LT+RT는 `IA_SkillR`의 Chord 트리거, LB+RB는 BP Modifier 분기
 - 미구현: 아이템 슬롯 선택(CapsLock·휠·십자키 상하), 아이템 핫키 2~4, Tab+휠 무기 선택
 
 - `Action.Combat.Skill.W`·`Action.Combat.Skill.E`: WeaponComponent의 현재 스타일 W·E 장착 Row 사용
 - `Skill0`~`Skill3`은 입력 전달용 인덱스이며, 런타임 엔트리는 `EMVSkillSlot`으로 식별
 - `IA_SkillModifier`: `Started`에서 활성화, `Completed`·`Canceled`에서 해제
-- 좌클릭: 누름 시 Light·Charge 경로나 W 1회 제출 결정
-- 우클릭: 누름 시 Modifier 상태에 따라 Q 또는 E 1회 제출. 키보드 Q 바인딩 해제
+- 좌클릭: 누름 시 Light·Charge 경로 결정. Shift+좌클릭은 위 Chord 매핑으로 E
+- 우클릭: 누름 시 Q 1회 제출. Shift+우클릭은 위 Chord 매핑으로 W. 키보드 Q 바인딩 해제
 - 게임패드: RB로 Light·Charge, LB 누른 채 RB는 W
 - 미등록·미지원 스킬 입력: 즉시 소비하여 무기 교체나 Action 종료 후 지연 실행 차단
 - 플레이어 사망 시작: Modifier 상태, 좌클릭 유지 경로, Action 입력 버퍼 초기화
-- QWER 전투 HUD는 선택 행의 그림과 실제 사용 키 표시, Ability·애니메이션·비용·쿨다운 데이터 조정은 별도 범위
+- QWER 전투 HUD는 선택 행의 그림과 실제 사용 키 표시(W·E는 `IA_SkillW`·`IA_SkillE` 매핑에서 Shift 조합까지 읽음), Ability·애니메이션·비용·쿨다운 데이터 조정은 별도 범위
 
 ## Q 스킬 적중 연계
 
