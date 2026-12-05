@@ -351,6 +351,8 @@ void UMVMainHUDWidget::HideBossTestWidgets()
 		if (auto* Panel = Cast<UMVBossAttackTestWidget>(Widget))
 		{
 			Panel->SetTestBoss(nullptr);
+			// 시험 레벨과 같은 게임 마우스 캡처 적용. 숨긴 패널도 게임 입력 복귀는 허용
+			Panel->SetUIMouseMode(false);
 			Panel->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
