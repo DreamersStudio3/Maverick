@@ -22,6 +22,6 @@
   - [x] `MaverickEditor Win64 Development` 빌드 성공
   - [x] 사운드 131개 임포트, BP 9개·상태효과 2개·표 7행·스킬맵 후보 5개 생성 값 재조회 확인, 미저장 패키지 0
   - [x] `PC_GreatSword`·`Player_GreatSword_Aatrox` 데이터 검증 통과
-  - [x] 입력: Editor 빌드, 플레이어 BP 라우터·HUD 바인딩 확인, PIE 키보드 HUD 표시 Q 우클릭·W Shift+좌클릭·E Shift+우클릭·R
+  - [x] 입력: Editor 빌드, 플레이어 BP 라우터·HUD 바인딩 확인, PIE 키보드 HUD 표시 Q 우클릭·W Shift+좌클릭·E Shift+우클릭·R (이후 W Shift+우클릭·E Shift+좌클릭으로 교체, Chord 매핑 `IA_SkillW`·`IA_SkillE`, PIE 미확인)
   - [ ] 게임패드 실기 탭·조합 동작
   - [ ] PIE: 스킬 선택 적용, Q 3연계·스윗스팟, W 2차 판정·끌기, E 돌진, R 버프·종료음, 패시브 강화 적중·회복
