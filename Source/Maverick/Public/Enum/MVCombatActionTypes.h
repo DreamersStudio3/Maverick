@@ -14,8 +14,18 @@ enum class EMVCombatActionTypes : uint8
 	Guard = 6 UMETA(DisplayName = "Guard"),
 	UseComsumable = 7 UMETA(DisplayName = "UseComsumable"),
 	SprintLightAttack = 8 UMETA(DisplayName = "SprintLightAttack"),
-	DodgeLightAttack = 10 UMETA(DisplayName = "DodgeLightAttack")
+	RollLightAttack = 10 UMETA(DisplayName = "RollLightAttack"),
+	DirectionalStepLightAttack = 11 UMETA(DisplayName = "DirectionalStepLightAttack"),
+	BackstepLightAttack = 12 UMETA(DisplayName = "BackstepLightAttack")
 };
+
+/** Dodge kind follow-up light attack action types */
+FORCEINLINE bool MVIsDodgeLightAttackActionType(const EMVCombatActionTypes ActionType)
+{
+	return ActionType == EMVCombatActionTypes::RollLightAttack
+		|| ActionType == EMVCombatActionTypes::DirectionalStepLightAttack
+		|| ActionType == EMVCombatActionTypes::BackstepLightAttack;
+}
 
 UENUM(BlueprintType)
 enum class EMVCombatAttackTypes : uint8

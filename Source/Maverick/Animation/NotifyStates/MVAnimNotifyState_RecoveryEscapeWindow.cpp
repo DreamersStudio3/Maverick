@@ -20,6 +20,9 @@ void UMVAnimNotifyState_RecoveryEscapeWindow::NotifyBegin(
 	const FAnimNotifyEventReference& EventReference)
 {
 	Super::NotifyBegin(MeshComp, Animation, TotalDuration, EventReference);
+	// TODO(EscapeTrace): 이동 중 연격 run 포즈 혼입 조사용 임시 로그
+	UE_LOG(LogTemp, Warning, TEXT("[EscapeTrace] F=%llu %s NotifyBegin Anim=%s Duration=%.3f"),
+		GFrameCounter, *GetNameSafe(MeshComp ? MeshComp->GetOwner() : nullptr), *GetNameSafe(Animation), TotalDuration);
 
 	if (UMVInputManagerComponent* InputManager = FindRecoveryEscapeInputManagerComponent(MeshComp))
 	{
@@ -33,6 +36,9 @@ void UMVAnimNotifyState_RecoveryEscapeWindow::NotifyEnd(
 	const FAnimNotifyEventReference& EventReference)
 {
 	Super::NotifyEnd(MeshComp, Animation, EventReference);
+	// TODO(EscapeTrace): 이동 중 연격 run 포즈 혼입 조사용 임시 로그
+	UE_LOG(LogTemp, Warning, TEXT("[EscapeTrace] F=%llu %s NotifyEnd Anim=%s"),
+		GFrameCounter, *GetNameSafe(MeshComp ? MeshComp->GetOwner() : nullptr), *GetNameSafe(Animation));
 
 	if (UMVInputManagerComponent* InputManager = FindRecoveryEscapeInputManagerComponent(MeshComp))
 	{

@@ -108,9 +108,10 @@ bool UMVActionComponent::TryStartActionFromRowHandleWithPlayRate(
 			*ActionRowHandle.RowName.ToString());
 		return false;
 	}
-	if (CanInterruptActiveAction())
+	if (IsActionRunning() && CanInterruptActiveAction())
 	{
-		CancelActiveAction(BlendoutTime);
+		return TryOverrideActiveAction(
+			ActionTableName, ActionRowName, *ActionRow, StartSection, ActionDomain, PlayRateMultiplier, BlendoutTime);
 	}
 
 	return TryStartResolvedAction(ActionTableName, ActionRowName, *ActionRow, StartSection, ActionDomain, PlayRateMultiplier);
@@ -271,12 +272,25 @@ bool UMVActionComponent::TryTransitionActionFromTable(
 		return false;
 	}
 
-	if (IsActionRunning())
+	if (!IsActionRunning())
 	{
-		CancelActiveAction(BlendOutTime);
+		return TryStartActionFromTable(ActionTableName, ActionRowName, StartSection, ActionDomain);
 	}
 
-	return TryStartActionFromTable(ActionTableName, ActionRowName, StartSection, ActionDomain);
+	const FMVActionRow* ActionRow = FindActionRow(ActionTableName, ActionRowName);
+	if (!ActionRow)
+	{
+		UE_LOG(
+			LogMVActionComponent,
+			Warning,
+			TEXT("Action row transition was not resolved. Table=%s, RowName=%s."),
+			*ActionTableName.ToString(),
+			*ActionRowName.ToString());
+		return false;
+	}
+
+	return TryOverrideActiveAction(
+		ActionTableName, ActionRowName, *ActionRow, StartSection, ActionDomain, 1.0f, BlendOutTime);
 }
 
 bool UMVActionComponent::TryTransitionActionFromRowHandle(
@@ -312,10 +326,45 @@ bool UMVActionComponent::TryTransitionActionFromRowHandleWithPlayRate(
 
 	if (IsActionRunning())
 	{
-		CancelActiveAction(BlendOutTime);
+		return TryOverrideActiveAction(
+			ActionTableName, ActionRowName, *ActionRow, StartSection, ActionDomain, PlayRateMultiplier, BlendOutTime);
 	}
 
 	return TryStartResolvedAction(ActionTableName, ActionRowName, *ActionRow, StartSection, ActionDomain, PlayRateMultiplier);
+}
+
+bool UMVActionComponent::TryOverrideActiveAction(
+	const FName ActionTableName,
+	const FName ActionRowName,
+	const FMVActionRow& ActionRow,
+	const FName StartSection,
+	const EMVActionDomain ActionDomain,
+	const float PlayRateMultiplier,
+	const float FallbackBlendOutTime)
+{
+	UAnimInstance* AnimInstance = GetOwnerAnimInstance();
+	UAnimMontage* PreviousMontage = ActiveActionMontage;
+	const UAnimMontage* NextMontage = ResolveActionRowMontage(ActionTableName, ActionRowName, ActionRow);
+
+	// 같은 슬롯 그룹이면 Montage_Play가 이전 몽타주를 새 몽타주의 블렌드 인에 맞춰 내보낸다.
+	// 여기서 먼저 멈추면 두 블렌드 사이에 슬롯 가중치가 비어 로코모션이 섞이므로 액션 상태만 종료한다.
+	const bool bCrossfade = AnimInstance && PreviousMontage && NextMontage
+		&& PreviousMontage->GetGroupName() == NextMontage->GetGroupName();
+	if (!bCrossfade)
+	{
+		CancelActiveAction(FallbackBlendOutTime);
+		return TryStartResolvedAction(ActionTableName, ActionRowName, ActionRow, StartSection, ActionDomain, PlayRateMultiplier);
+	}
+
+	FinishActiveAction(true);
+	const bool bStarted = TryStartResolvedAction(
+		ActionTableName, ActionRowName, ActionRow, StartSection, ActionDomain, PlayRateMultiplier);
+	if (!bStarted && AnimInstance->Montage_IsPlaying(PreviousMontage))
+	{
+		// 새 액션이 시작되지 않으면 추적이 끝난 이전 몽타주가 남지 않게 기존 취소와 같은 방식으로 내보낸다.
+		AnimInstance->Montage_Stop(FMath::Max(0.0f, FallbackBlendOutTime), PreviousMontage);
+	}
+	return bStarted;
 }
 
 bool UMVActionComponent::TryReplaceActiveActionFromRowHandle(const FDataTableRowHandle ReplacementRowHandle)

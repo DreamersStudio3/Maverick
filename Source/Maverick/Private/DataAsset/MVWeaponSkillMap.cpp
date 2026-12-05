@@ -124,8 +124,12 @@ const FDataTableRowHandle* FMVWeaponBasicAttackMap::Find(const EMVCombatActionTy
 	{
 	case EMVCombatActionTypes::LightAttack:
 		return &LightAttack;
-	case EMVCombatActionTypes::DodgeLightAttack:
-		return &DodgeLightAttack;
+	case EMVCombatActionTypes::RollLightAttack:
+		return &RollLightAttack;
+	case EMVCombatActionTypes::DirectionalStepLightAttack:
+		return &DirectionalStepLightAttack;
+	case EMVCombatActionTypes::BackstepLightAttack:
+		return &BackstepLightAttack;
 	case EMVCombatActionTypes::SprintLightAttack:
 		return &SprintLightAttack;
 	case EMVCombatActionTypes::ChargeAttack:

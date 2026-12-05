@@ -35,7 +35,7 @@ public class Maverick : ModuleRules
 			"NavigationSystem",
         });
 
-		PrivateDependencyModuleNames.AddRange(new string[] { "LevelSequence", "MovieScene" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "LevelSequence", "MovieScene", "GeometryCollectionEngine" });
 
 		if (Target.Type == TargetRules.TargetType.Editor)
 		{

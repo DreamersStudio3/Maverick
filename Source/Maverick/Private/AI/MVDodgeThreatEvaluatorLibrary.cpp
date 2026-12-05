@@ -78,7 +78,9 @@ FGameplayTag MVDodgeThreatResolveActionTag(const FMVCombatActionEvent& CombatAct
 	case EMVCombatActionTypes::Skill:
 	case EMVCombatActionTypes::SprintLightAttack:
 	// case EMVCombatActionTypes::SprintHeavyAttack:
-	case EMVCombatActionTypes::DodgeLightAttack:
+	case EMVCombatActionTypes::RollLightAttack:
+	case EMVCombatActionTypes::DirectionalStepLightAttack:
+	case EMVCombatActionTypes::BackstepLightAttack:
 	// case EMVCombatActionTypes::DodgeHeavyAttack:
 		return MVGameplayTags::Action_Combat;
 	default:

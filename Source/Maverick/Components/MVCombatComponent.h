@@ -7,6 +7,7 @@
 #include "Components/ActorComponent.h"
 #include "Public/Tables/MVSkillDataTableColumn.h"
 #include "Public/Enum/MVCombatActionTypes.h"
+#include "Public/Enum/MVDodgeKind.h"
 #include "Public/Enum/MVSkillSlot.h"
 #include "Components/MVInputManagerComponent.h"
 #include "Interface/MVActionInputHandlerInterface.h"
@@ -131,6 +132,20 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "Skill")
 	bool bCurrentStageHitConfirmed = false;
 
+	/**
+	 * Tempo 연계: 단계 사이 쿨다운 없이, 단계 어빌리티가 끝난 뒤 StageWindowAfterEnd초 동안 다음 단계를 받는다.
+	 * 쿨다운(MainCooldownDuration)은 연계 첫 단계 시작부터 세며, 연계가 끊기거나 끝나면 남은 시간만큼 돈다.
+	 */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	bool bStageWindowUntilAbilityEnd = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	float StageWindowAfterEnd = 3.0f;
+
+	/** 이번 연계의 첫 단계 시작 시각 */
+	UPROPERTY(BlueprintReadOnly, Category = "Skill")
+	float ChainStartTime = 0.0f;
+
 public:
 	// Get current ability (for simple skills or current chain stage)
 	UMVAbilityBase* GetCurrentAbility() const
@@ -201,6 +216,27 @@ public:
 			: CurrentTime + FMath::Max(0.0f, MainCooldownDuration);
 	}
 
+	/** Tempo 연계 쿨다운: 첫 단계 시작부터 MainCooldownDuration. 이미 흐른 시간만큼 남은 쿨다운이 줄어든다. */
+	void BeginChainCooldownFromStart()
+	{
+		LastUsedTime = ChainStartTime;
+		MainCooldownEndTime = bMainCooldownRefundedForCurrentUse
+			? ChainStartTime
+			: ChainStartTime + FMath::Max(0.0f, MainCooldownDuration);
+	}
+
+	/** Tempo 연계 창이 지났으면 연계를 끝내고 쿨다운을 건다. 끝냈으면 true */
+	bool ExpireStageWindowIfNeeded(float CurrentTime)
+	{
+		if (!bStageWindowUntilAbilityEnd || !bChainActive || CurrentTime < InputWindowCloseTime)
+		{
+			return false;
+		}
+		BeginChainCooldownFromStart();
+		ResetChain();
+		return true;
+	}
+
 	float GetMainCooldownRemaining(float CurrentTime) const
 	{
 		if (MainCooldownDuration <= 0.0f || MainCooldownEndTime < 0.0f)
@@ -253,7 +289,27 @@ public:
 		{
 			return false;
 		}
+		if (bStageWindowUntilAbilityEnd)
+		{
+			return true;
+		}
 		return (CurrentTime - LastStageActivationTime) >= CurrentData->InterStageCooldown;
+	}
+
+	/** 현재 단계 입력 창을 연다. Tempo 연계는 단계 어빌리티가 끝날 때까지 열어 두고, 끝나는 시점에 남은 시간을 정한다. */
+	void OpenStageInputWindow(float CurrentTime)
+	{
+		if (bStageWindowUntilAbilityEnd)
+		{
+			InputWindowCloseTime = MAX_flt;
+			return;
+		}
+		if (const FMVSkillDataTableColumn* CurrentData = GetCurrentSkillData())
+		{
+			InputWindowCloseTime = CurrentTime
+				+ FMath::Max(0.0f, CurrentData->InterStageCooldown)
+				+ FMath::Max(0.0f, CurrentData->InputWindowDuration);
+		}
 	}
 
 	// Reset chain to stage 0
@@ -275,15 +331,10 @@ public:
 			CurrentChainStageIndex = 0;
 			bChainActive = true;
 			LastStageActivationTime = CurrentTime;
+			ChainStartTime = CurrentTime;
 			bCurrentStageHitConfirmed = false;
 
-			const FMVSkillDataTableColumn* CurrentData = GetCurrentSkillData();
-			if (CurrentData)
-			{
-				InputWindowCloseTime = CurrentTime
-					+ FMath::Max(0.0f, CurrentData->InterStageCooldown)
-					+ FMath::Max(0.0f, CurrentData->InputWindowDuration);
-			}
+			OpenStageInputWindow(CurrentTime);
 		}
 		// if Simple Skill or invalid Skill
 		else
@@ -338,7 +389,14 @@ public:
 		{
 			bChainActive = false;
 			bCurrentStageHitConfirmed = false;
-			BeginMainCooldown(CurrentTime);
+			if (bStageWindowUntilAbilityEnd)
+			{
+				BeginChainCooldownFromStart();
+			}
+			else
+			{
+				BeginMainCooldown(CurrentTime);
+			}
 			CurrentChainStageIndex = 0;
 			return false; // Chain complete
 		}
@@ -347,13 +405,7 @@ public:
 		LastStageActivationTime = CurrentTime;
 		bCurrentStageHitConfirmed = false;
 
-		const FMVSkillDataTableColumn* CurrentData = GetCurrentSkillData();
-		if (CurrentData)
-		{
-			InputWindowCloseTime = CurrentTime
-				+ FMath::Max(0.0f, CurrentData->InterStageCooldown)
-				+ FMath::Max(0.0f, CurrentData->InputWindowDuration);
-		}
+		OpenStageInputWindow(CurrentTime);
 
 		return true;
 	}
@@ -423,15 +475,20 @@ struct FMVSkillSlotRuntimeState
 class UMVActionComponent;
 class UMVStatComponent;
 
-/** 확정 전 Charge LeadIn의 Action Instance와 확정 조건. 해제·취소·교체 시 초기화한다. */
+/** 확정 전 Charge LeadIn의 Action Instance와 확정 시 넘어갈 Attack 섹션. 확정·해제·취소·교체 시 초기화한다. */
 struct FMVCombatChargePreparation
 {
 	int32 ActionInstanceId = INDEX_NONE;
 	int32 ChargeStageIndex = INDEX_NONE;
-	double StartedWorldTime = 0.0;
-	float CommitTime = 0.0f;
-	float AttackPlayRate = 1.0f;
 	FName AttackSection;
+};
+
+/** 약공·차지 공유 입력에서 LeadIn 진입 전 탭 판정 단계. 누름에서 시작해 차지 진입·해제·취소 시 None으로 돌아간다. */
+enum class EMVCombatLightChargeInputState : uint8
+{
+	None,
+	AwaitingTap,
+	LightOnRelease
 };
 
 /**
@@ -442,6 +499,9 @@ struct FMVCombatChargePreparation
  * 먼저 해제하며 신규 적용 실패 시 공석을 정상 상태로 유지한다. EndPlay에서는 활성 Passive를
  * 반드시 종료하지만 사망만으로는 해제하지 않는다.
  * 무기별 Basic Attack과 장착 Skill Row는 WeaponComponent를 단일 진입점으로 조회한다.
+ * 약공·차지는 한 입력을 공유한다. 탭은 약공, 탭 임계를 넘긴 누름은 허용 단계에서만 LeadIn에
+ * 진입하고, LeadIn이 끝나거나 해제하는 즉시 차지로 확정한다. 두 체인은 섞여도 각자 단계를 유지하며,
+ * 유형이 바뀔 때는 직전 스윙이 끝난 쪽에서 시작하는 행을 진행 단계부터 찾아 고른다.
  * 스타일 변경은 전체 액션 맵을, 아이템·종류 변경은 패시브 슬롯을 갱신한다.
  * 공격 시작 때 패시브 적용 식별값을 보관해 교체 전 공격이 새 패시브를 발동하지 않게 한다.
  * 투사체의 공격 기록과 동작 종료 뒤 남은 탄 관리는 내부 추적 객체에 맡긴다.
@@ -476,6 +536,8 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Action")
 	bool TryStartCombatActionFromRowHandle(const FDataTableRowHandle& RowHandle, FName StartSection = NAME_None);
 	bool TryStartBossAttackTest(const FDataTableRowHandle& RowHandle);
+	/** 회피 도메인이 회피 액션 시작 성공 직후 호출. 해당 Action Instance 동안 회피 종류별 후속 약공 문맥으로 사용 */
+	void NotifyDodgeStarted(int32 DodgeActionInstanceId, EMVDodgeKind DodgeKind);
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|Combat|Skill UI")
 	bool GetSkillSlotRuntimeState(EMVSkillSlot SkillSlot, FMVSkillSlotRuntimeState& OutState) const;
@@ -523,6 +585,8 @@ public:
 	void HandleAbilityEnded(const UMVAbilityBase* EndedAbility);
 	bool BeginAbilityFollowUp(const UMVAbilityBase* Ability);
 	bool IsAbilityFollowUpActive(const UMVAbilityBase* Ability, int32 AttackInstanceId) const;
+	/** 연계 입력 창이 열려 있는지. */
+	bool IsChainInputWindowOpen(const FMVSkillEntry& Entry, float CurrentTime) const;
 	void FinishAbilityFollowUp(const UMVAbilityBase* Ability, int32 AttackInstanceId);
 
 	// 같은 동작의 다음 발사 Notify가 시작되면 종료 대기 상태를 다시 연다.
@@ -618,10 +682,10 @@ private:
 	bool IsBasicAttackActionType(EMVCombatActionTypes ActionType) const;
 	void ResetExpiredBasicAttackChain(double CurrentTime);
 	int32 SelectBasicAttackStage(EMVCombatActionTypes ActionType, const FMVSkillEntry& Entry) const;
-	int32 SelectBasicAttackChainStageForSwing(const FMVSkillEntry& ActionEntry) const;
+	int32 SelectBasicAttackStageMatchingSwing(const FMVSkillEntry& ActionEntry, int32 PreferredStageIndex, bool bWrapAround) const;
 	const FMVSkillDataTableColumn* GetBasicAttackSkillDataAtStage(const FMVSkillEntry& ActionEntry, int32 ChainStageIndex) const;
-	void UpdateLastBasicAttackSwingDirection(const FDataTableRowHandle& RowHandle);
-	void ClearLastBasicAttackSwingDirection();
+	void UpdateLastBasicAttackSwingEndSide(const FDataTableRowHandle& RowHandle);
+	void ClearLastBasicAttackSwingEndSide();
 	void ResetOtherBasicAttackChains(EMVCombatActionTypes ExceptActionType);
 	void MarkBasicAttackChainStarted(
 		FMVSkillEntry& ActionEntry,
@@ -629,9 +693,13 @@ private:
 		int32 StartedChainStageIndex,
 		float CurrentTime);
 	bool TryBeginLightOrChargeAttack();
+	bool CanEnterChargeAtCurrentStage() const;
+	bool TryUpdateLightOrChargeHold(float HeldSeconds);
 	bool TryBeginChargePreparation();
-	bool TryCommitChargeAttack(float HeldSeconds);
-	bool TryReleaseChargePreparation(float HeldSeconds, bool bCanceled);
+	bool TryCommitChargeAttack(bool bReleased);
+	bool TryReleaseLightOrCharge(bool bCanceled);
+	void ClearPendingDodgeTapAttack();
+	bool TryStartPendingDodgeTapAttack();
 	void TransitionChargePreparationToLight();
 	UMVActionComponent* FindPreparingChargeAction() const;
 	void CancelChargePreparation();
@@ -641,7 +709,7 @@ private:
 		EMVCombatActionTypes ActionType,
 		EMVSkillSlot SkillSlot);
 	void UpdateContextualBasicAttackResets();
-	int32 GetDodgeAttackContextInstanceId() const;
+	EMVCombatActionTypes ResolveDodgeAttackContext(int32& OutDodgeActionInstanceId) const;
 	bool IsSprintAttackContext() const;
 	bool HasReachedSprintAttackSpeed() const;
 	bool IsCurrentAttackHit(const FMVResolvedHitData& HitData) const;
@@ -674,11 +742,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Sprint", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float SprintAttackMinSpeedRatio = 0.9f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Charge", meta = (ClampMin = "0.0", Units = "s"))
-	float DefaultChargeCommitTime = 0.5f;
+	// 회피 RecoveryEscapeWindow가 열린 뒤 구르기·방향스텝 후속 약공을 허용하는 유예. 초과 시 일반 약공
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (ClampMin = "0.0", Units = "s"))
+	float DodgeAttackRecoveryGraceSeconds = 0.08f;
 
+	// 백스텝 후속 약공 유예. 짧은 모션에 맞춰 구르기·방향스텝보다 좁게 둠
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Dodge", meta = (ClampMin = "0.0", Units = "s"))
+	float BackstepAttackRecoveryGraceSeconds = 0.04f;
+
+	// 차지 준비 섹션. 원래 속도로 재생되며, 끝까지 누르면 다음 섹션(Attack)으로 이어지는 시점에 차지를 확정한다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Charge")
 	FName ChargePreparationSection = TEXT("LeadIn");
+
+	// LeadIn 도중 해제해 Attack으로 점프할 때 몽타주 슬롯 그룹에 요청하는 관성 블렌드 시간. 0이면 요청하지 않는다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Charge", meta = (ClampMin = "0.0", Units = "s"))
+	float ChargeEarlyReleaseInertializationTime = 0.2f;
+
+	// 짧게 누름(약공)과 꾹 누름(차지 진입)을 가르는 시간. 이 시간 전에 놓으면 LeadIn 없이 약공이 나간다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Charge", meta = (ClampMin = "0.0", Units = "s"))
+	float LightChargeTapThreshold = 0.2f;
+
+	// 꾹 눌러 차지로 진입할 수 있는 마지막 약공 체인 단계. 0=첫 타, 1=1타 뒤, 2=2타 뒤. 이후 단계는 약공만 나간다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Charge", meta = (ClampMin = "0"))
+	int32 MaxChargeEntryChainStageIndex = 2;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Combat|R Skill Gauge")
 	bool bUseRSkillGauge = false;
@@ -736,9 +822,18 @@ private:
 	bool bWasSprintAttackContextActive = false;
 	int32 ConsumedDodgeContextActionInstanceId = INDEX_NONE;
 	int32 PendingDodgeContextActionInstanceId = INDEX_NONE;
-	EMVAttackSwingDirection LastBasicAttackSwingDirection = EMVAttackSwingDirection::None;
+	int32 NotifiedDodgeActionInstanceId = INDEX_NONE;
+	EMVDodgeKind NotifiedDodgeKind = EMVDodgeKind::None;
+	// 회피 문맥에서 누른 약공 입력의 탭 판정 대기. 탭이면 이 타입으로 실행, 차지 진입·취소·새 누름 시 초기화
+	EMVCombatActionTypes PendingDodgeTapActionType = EMVCombatActionTypes::None;
+	int32 PendingDodgeTapActionInstanceId = INDEX_NONE;
+	EMVAttackSwingSide LastBasicAttackSwingEndSide = EMVAttackSwingSide::Any;
 	FMVCombatChargePreparation ChargePreparation;
-	int32 NextLightChargeStageIndex = 0;
+	EMVCombatLightChargeInputState LightChargeInputState = EMVCombatLightChargeInputState::None;
+	// 약공·차지 체인별 다음 단계. 서로 섞여도 유지하고, 다른 기본 공격·체인 만료·맵 초기화 시 0.
+	int32 NextLightStageIndex = 0;
+	int32 NextChargeStageIndex = 0;
+	EMVCombatActionTypes LastBasicAttackActionType = EMVCombatActionTypes::None;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMVProjectileExecutionTracker> ProjectileExecutionTracker;

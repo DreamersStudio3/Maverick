@@ -14,12 +14,13 @@
 class UMVAbilityBase;
 class UTexture2D;
 
+/** 스윙 연결 판정에 쓰는 몸 기준 검 위치. Any는 어느 쪽과도 이어질 수 있음을 뜻한다. */
 UENUM(BlueprintType)
-enum class EMVAttackSwingDirection : uint8
+enum class EMVAttackSwingSide : uint8
 {
-	None UMETA(DisplayName = "None"),
-	RightToLeft UMETA(DisplayName = "Right To Left"),
-	LeftToRight UMETA(DisplayName = "Left To Right")
+	Any UMETA(DisplayName = "Any"),
+	Left UMETA(DisplayName = "Left"),
+	Right UMETA(DisplayName = "Right")
 };
 
 USTRUCT(BlueprintType)
@@ -35,9 +36,6 @@ public:
 	FMVSkillDataTableColumn()
 		: DamageMultiplier(1.0f)
 		, GroggyDamageMultiplier(1.0f)
-		, ChargeCommitTime(0.0f)
-		, EarlyReleaseStartSection(TEXT("Attack"))
-		, EarlyReleaseBlendOutTime(0.25f)
 		, CooldownDuration(0.0f)
 		, bIsChained(false)
 		, NextChainName(NAME_None)
@@ -90,17 +88,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Status Effect")
 	TArray<FMVStatusEffectApplication> OnHitStatusEffects;
 
+	// 스윙이 시작될 때 검 위치. 직전 공격의 SwingEndSide와 같을 때 자연스럽게 이어진다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Basic")
-	EMVAttackSwingDirection SwingDirection = EMVAttackSwingDirection::None;
+	EMVAttackSwingSide SwingStartSide = EMVAttackSwingSide::Any;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Charge", meta = (ClampMin = "0.0", Units = "s"))
-	float ChargeCommitTime;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Charge")
-	FName EarlyReleaseStartSection;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Charge", meta = (ClampMin = "0.0", Units = "s"))
-	float EarlyReleaseBlendOutTime;
+	// 스윙이 끝났을 때 검 위치. 정면 내려찍기처럼 좌우가 없으면 Any.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Basic")
+	EMVAttackSwingSide SwingEndSide = EMVAttackSwingSide::Any;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Skill")
 	float CooldownDuration;

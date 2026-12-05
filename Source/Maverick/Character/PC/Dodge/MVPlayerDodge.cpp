@@ -1,9 +1,12 @@
 #include "Character/PC/Dodge/MVPlayerDodge.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/NotifyStates/MVAnimNotifyState_Invincible.h"
 
 #include "Character/MVCharacterBase.h"
 #include "Character/PC/MVPlayerCharacter.h"
 #include "Chooser.h"
 #include "Components/MVActionComponent.h"
+#include "Components/MVCombatComponent.h"
 #include "Components/MVInputManagerComponent.h"
 #include "Components/MVStatComponent.h"
 #include "DataAsset/MVLocomotionStanceData.h"
@@ -427,6 +430,16 @@ UMVPlayerDodge::FMVDodgeInputContext UMVPlayerDodge::MakeDodgeInputContext(
 	return DodgeInput;
 }
 
+EMVDodgeKind UMVPlayerDodge::ResolvePlayerDodgeKind(const FMVDodgeInputContext& DodgeInput)
+{
+	if (!DodgeInput.bHasMovementInput)
+	{
+		return EMVDodgeKind::Backstep;
+	}
+
+	return DodgeInput.bUsesStep ? EMVDodgeKind::DirectionalStep : EMVDodgeKind::Roll;
+}
+
 void UMVPlayerDodge::ApplyDodgeInputContext(
 	AMVCharacterBase& OwnerCharacter,
 	const FMVDodgeInputContext& DodgeInput)
@@ -637,6 +650,12 @@ bool UMVPlayerDodge::TryStartDodgeAction(const FMVDodgeInputContext& DodgeInput)
 
 	ActiveDodgeActionTableName = ActionTableName;
 	ActiveDodgeActionRowName = ActionRowName;
+	if (OwnerCharacter->CombatComponent)
+	{
+		OwnerCharacter->CombatComponent->NotifyDodgeStarted(
+			ActionComponent->GetActiveActionInstanceId(),
+			ResolvePlayerDodgeKind(DodgeInput));
+	}
 	return true;
 }
 
@@ -989,10 +1008,8 @@ bool UMVPlayerDodge::CanConsumeDodgeCost(
 			* StatComponent->GetDodgeStaminaCostMultiplier();
 	}
 
-	const float RequiredStamina = FMath::Max(
-		FMath::Max(0.0f, DodgeActionRow.MinRequiredStamina),
-		OutInstantCost);
-	return StatComponent->HasStamina(RequiredStamina);
+	// °ø°İ¡¤½ºÅ³°ú °°Àº ±âÁØ: ºñ¿ë Àü·®ÀÌ ¾ø¾îµµ ³²Àº ½ºÅÂ¹Ì³Ê°¡ ÀÖÀ¸¸é ½ÃÀÛÇÏ°í ³²Àº ¸¸Å­ ¼ÒÁø
+	return OutInstantCost <= 0.0f || StatComponent->HasAnyStamina();
 }
 
 bool UMVPlayerDodge::ConsumeDodgeCost(float InstantCost)
@@ -1006,13 +1023,7 @@ bool UMVPlayerDodge::ConsumeDodgeCost(float InstantCost)
 		return true;
 	}
 
-	// ì•¡ì…˜ì„ ì‹œì‘í•˜ëŠ” ì‚¬ì´ ìŠ¤íƒœë¯¸ë„ˆê°€ ë‹¬ë¼ì¡Œë‹¤ë©´ ì¼ë¶€ë§Œ ì°¨ê°í•˜ì§€ ì•ŠëŠ”ë‹¤.
-	if (!StatComponent->HasStamina(InstantCost))
-	{
-		return false;
-	}
-
-	return StatComponent->ConsumeStamina(InstantCost);
+	return StatComponent->ConsumeStaminaAllowPartial(InstantCost);
 }
 
 void UMVPlayerDodge::ApplyDodgeChooserSnapshot(
@@ -1056,6 +1067,94 @@ bool UMVPlayerDodge::TryHandleActionInput(
 	}
 
 	return TryStartDodgeAction(MakeDodgeInputContext(ControllerSpaceInput, bHasMovementInput));
+}
+
+bool UMVPlayerDodge::TryConsumeDodgeMotion(
+	const FVector2D ControllerSpaceInput,
+	const bool bHasMovementInput,
+	FMVDodgeMotion& OutMotion)
+{
+	OutMotion = FMVDodgeMotion();
+	AMVPlayerCharacter* OwnerCharacter = GetPlayerCharacter();
+	if (!OwnerCharacter || OwnerCharacter->GetCharacterIsLying())
+	{
+		return false;
+	}
+
+	if (bHasMovementInput)
+	{
+		CacheControllerSpaceMovementInput(ControllerSpaceInput);
+	}
+
+	const FMVDodgeInputContext DodgeInput = MakeDodgeInputContext(ControllerSpaceInput, bHasMovementInput);
+	// íšŒì „ì€ ê±´ë“œë¦¬ì§€ ì•Šê³  chooser ë¬¸ë§¥ë§Œ ì¼ë°˜ íšŒí”¼ì™€ ê°™ê²Œ ë§ì¶˜ë‹¤.
+	ApplyDodgeChooserSnapshot(
+		*OwnerCharacter,
+		DodgeInput.bHasMovementInput,
+		DodgeInput.RowDirection,
+		DodgeInput.MovementDirection);
+	CachedControllerSpaceMovementInput = FVector2D::ZeroVector;
+	CachedControllerSpaceMovementInputFrame = 0;
+
+	FMVDodgeActionRowHandle ActionRowHandle;
+	if (!ResolveDodgeActionRowHandle(DodgeInput, ActionRowHandle))
+	{
+		return false;
+	}
+
+	const FMVDodgeActionRow* DodgeActionRow = FindDodgeActionRow(ActionRowHandle.ActionRow);
+	const UAnimMontage* Montage = DodgeActionRow ? Cast<UAnimMontage>(DodgeActionRow->Montage.TryLoad()) : nullptr;
+	if (!Montage)
+	{
+		return false;
+	}
+
+	float InstantCost = 0.0f;
+	if (!CanConsumeDodgeCost(*DodgeActionRow, InstantCost))
+	{
+		return false;
+	}
+
+	// íšŒí”¼ ëª½íƒ€ì£¼ì˜ Invincible ë…¸í‹°íŒŒì´ êµ¬ê°„ì„ ì‹œì‘ ì„¹ì…˜ ê¸°ì¤€ ì‹œê°„ìœ¼ë¡œ ì˜®ê¸´ë‹¤.
+	float RangeStart = 0.0f;
+	float RangeEnd = Montage->GetPlayLength();
+	const FName StartSection = ActionRowHandle.StartSection.IsNone()
+		? DodgeActionRow->DefaultStartSection
+		: ActionRowHandle.StartSection;
+	const int32 SectionIndex = StartSection.IsNone() ? INDEX_NONE : Montage->GetSectionIndex(StartSection);
+	if (SectionIndex != INDEX_NONE)
+	{
+		Montage->GetSectionStartAndEndTime(SectionIndex, RangeStart, RangeEnd);
+	}
+
+	const float PlayRate = DodgeActionRow->PlayRate > 0.0f ? DodgeActionRow->PlayRate : 1.0f;
+	for (const FAnimNotifyEvent& Event : Montage->Notifies)
+	{
+		if (!Event.NotifyStateClass || !Event.NotifyStateClass->IsA<UMVAnimNotifyState_Invincible>())
+		{
+			continue;
+		}
+
+		const float Begin = FMath::Max(0.0f, (FMath::Max(Event.GetTriggerTime(), RangeStart) - RangeStart) / PlayRate);
+		const float End = (FMath::Min(Event.GetEndTriggerTime(), RangeEnd) - RangeStart) / PlayRate;
+		if (End <= Begin)
+		{
+			continue;
+		}
+		OutMotion.InvincibleStart = OutMotion.HasInvincibility() ? FMath::Min(OutMotion.InvincibleStart, Begin) : Begin;
+		OutMotion.InvincibleEnd = FMath::Max(OutMotion.InvincibleEnd, End);
+	}
+
+	OutMotion.Direction = DodgeInput.bHasMovementInput
+		? DodgeInput.MovementDirection.GetSafeNormal2D()
+		: -OwnerCharacter->GetActorForwardVector().GetSafeNormal2D();
+	if (OutMotion.Direction.IsNearlyZero() || !ConsumeDodgeCost(InstantCost))
+	{
+		OutMotion = FMVDodgeMotion();
+		return false;
+	}
+
+	return true;
 }
 
 void UMVPlayerDodge::HandleActionEnded(

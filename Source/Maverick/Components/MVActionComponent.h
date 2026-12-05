@@ -33,6 +33,8 @@ DECLARE_MULTICAST_DELEGATE_ThreeParams(FMVOnActiveActionReplacementFinished, int
  * 라이프사이클:
  *   1) TryStartActionFromTable -> 외부 선택자가 넘긴 상황별 액션 테이블 row name으로 몽타주를 재생한다.
  *   2) CompleteActiveAction/CancelActiveAction -> 자연 완료와 피동 취소를 명시적으로 처리한다.
+ *      새 액션이 현재 액션을 덮어쓸 때는 같은 슬롯 그룹이면 몽타주를 멈추지 않고 Montage_Play의
+ *      블렌드 인·아웃 교차에 맡겨, 전환 사이에 기본 애니메이션이 비치지 않게 한다.
  *   3) Montage end/interruption -> notify state와 runtime state를 정리하고 종료 이벤트를 알린다.
  */
 UCLASS(ClassGroup = (Maverick), meta = (BlueprintSpawnableComponent))
@@ -170,6 +172,14 @@ private:
 		FName StartSection,
 		EMVActionDomain ActionDomain,
 		float PlayRateMultiplier = 1.0f);
+	bool TryOverrideActiveAction(
+		FName ActionTableName,
+		FName ActionRowName,
+		const FMVActionRow& ActionRow,
+		FName StartSection,
+		EMVActionDomain ActionDomain,
+		float PlayRateMultiplier,
+		float FallbackBlendOutTime);
 	UAnimInstance* GetOwnerAnimInstance() const;
 	UAnimMontage* ResolveActionRowMontage(FName ActionTableName, FName ActionRowName, const FMVActionRow& ActionRow) const;
 	void HandleActionMontageEnded(UAnimMontage* Montage, bool bInterrupted, int32 ActionInstanceId);
