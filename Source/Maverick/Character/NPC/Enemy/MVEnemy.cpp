@@ -11,14 +11,12 @@
 #include "UI/World/MVMonsterHPBarWidget.h"
 #include "Engine/World.h"
 #include "Tags/MVGameplayTags.h"
-#include "TargetComponent.h"
 #include "TimerManager.h"
 #include "UI/HUD/MVMainHUDWidget.h"
 #include "UI/System/MVUISubsystem.h"
 
 AMVEnemy::AMVEnemy()
 {
-	CreateDefaultSubobject<UTargetComponent>(TEXT("TargetComponent"));
 	CharacterIndexCode = MVGameplayTags::Character_NPC_Enemy_E1;
 }
 
