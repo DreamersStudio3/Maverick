@@ -11,6 +11,7 @@
 #include "Misc/MessageDialog.h"
 #include "Tables/MVTableAssetGenerator.h"
 #include "ToolMenus.h"
+#include "Editor/MVMannequinTuningPanel.h"
 #endif
 
 class FMaverickModule : public FDefaultGameModuleImpl
@@ -21,6 +22,7 @@ public:
 		FDefaultGameModuleImpl::StartupModule();
 
 #if WITH_EDITOR
+		MVMannequinTuningPanel::Register();
 		FEditorDelegates::PreBeginPIE.AddRaw(this, &FMaverickModule::PrepareDuelistTreeForPIE);
 		if (UToolMenus::IsToolMenuUIEnabled())
 		{
@@ -33,6 +35,7 @@ public:
 	virtual void ShutdownModule() override
 	{
 #if WITH_EDITOR
+		MVMannequinTuningPanel::Unregister();
 		FEditorDelegates::PreBeginPIE.RemoveAll(this);
 		if (UToolMenus::IsToolMenuUIEnabled())
 		{

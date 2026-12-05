@@ -1,6 +1,7 @@
 #include "Editor/MVMannequinBossCommandlet.h"
 #include "AI/Controller/MVMannequinBossController.h"
 #include "AI/AITask/MVMannequinChaseTask.h"
+#include "AI/AITask/MVMannequinStrafeTask.h"
 #include "AI/AITask/MVDuelistApproachTask.h"
 #include "Combat/Boss/Duelist/MVDuelistApproachComponent.h"
 #include "Combat/Boss/Duelist/MVDuelistChainPullAbility.h"
@@ -151,6 +152,48 @@ static bool ConfigureMannequinCombatRange(UBlueprint* BP, const FString& Folder,
 	return true;
 }
 
+static bool ConfigureMannequinStrafe(UBlueprint* BP, const FString& Folder, TArray<UObject*>& Assets)
+{
+	if (!BP) return false;
+	FKismetEditorUtilities::CompileBlueprint(BP);
+	if (BP->Status == BS_Error) return false;
+	auto* Tree = LoadObject<UStateTree>(nullptr, *(Folder + TEXT("ST_MannequinBoss")));
+	auto* Data = Tree ? Cast<UStateTreeEditorData>(Tree->EditorData) : nullptr;
+	if (!Data || Data->SubTrees.IsEmpty()) return false;
+	UStateTreeState* Root = Data->SubTrees[0];
+	UStateTreeState* Chase = nullptr;
+	UStateTreeState* Evasion = nullptr;
+	UStateTreeState* Strafe = nullptr;
+	for (UStateTreeState* State : Root->Children)
+	{
+		if (State->Name == TEXT("Chase")) Chase = State;
+		if (State->Name == TEXT("Evasion")) Evasion = State;
+		if (State->Name == TEXT("Strafe")) Strafe = State;
+	}
+	if (!Chase || !Evasion) return false;
+	if (!Strafe)
+	{
+		Strafe = &Root->AddChildState(TEXT("Strafe"));
+		Strafe->AddEnterCondition<FMVMannequinCanStrafe>();
+		Strafe->AddTask<FMVMannequinStrafeTask>();
+		Strafe->AddTransition(EStateTreeTransitionTrigger::OnStateCompleted, EStateTreeTransitionType::GotoState, Chase);
+		Strafe->AddTransition(EStateTreeTransitionTrigger::OnEvent, MVGameplayTags::AI_Event_AttackNotice,
+			EStateTreeTransitionType::GotoState, Evasion).Priority = EStateTreeTransitionPriority::High;
+	}
+	const bool bAlreadyLinked = Chase->Transitions.ContainsByPredicate([Strafe](const FStateTreeTransition& Transition)
+	{
+		return Transition.Trigger == EStateTreeTransitionTrigger::OnTick && Transition.State.ID == Strafe->ID;
+	});
+	if (!bAlreadyLinked) Chase->AddTransition(EStateTreeTransitionTrigger::OnTick, EStateTreeTransitionType::GotoState, Strafe);
+	Data->RemoveInvalidBindings();
+	UStateTreeEditingSubsystem::ValidateStateTree(Tree);
+	FStateTreeCompilerLog Log;
+	if (!UStateTreeEditingSubsystem::CompileStateTree(Tree, Log)) return false;
+	Assets.AddUnique(BP);
+	Assets.AddUnique(Tree);
+	return true;
+}
+
 int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 {
 	const FString Folder = TEXT("/Game/Characters/NPC/Boss/MannequinBoss/");
@@ -158,6 +201,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 	const bool bDashDistanceOnly = FParse::Param(*Params, TEXT("DashDistanceOnly"));
 	const bool bEvasionOnly = FParse::Param(*Params, TEXT("EvasionOnly"));
 	const bool bCombatRangeOnly = FParse::Param(*Params, TEXT("CombatRangeOnly"));
+	const bool bStrafeOnly = FParse::Param(*Params, TEXT("StrafeOnly"));
 	TArray<UObject*> Assets;
 	auto Save = [](UObject* Asset)
 	{
@@ -179,6 +223,13 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		}
 		return true;
 	};
+	if (bStrafeOnly)
+	{
+		auto* BP = LoadObject<UBlueprint>(nullptr, *(Folder + TEXT("BP_MannequinBoss")));
+		if (!ConfigureMannequinStrafe(BP, Folder, Assets) || !SaveAssets()) return 1;
+		UE_LOG(LogTemp, Display, TEXT("[MannequinStrafe] BP and StateTree saved"));
+		return 0;
+	}
 	auto* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/ArtAssets/Mannequins/Meshes/SKM_Manny_Simple"));
 	if (bCombatRangeOnly)
 	{
@@ -368,6 +419,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 	FKismetEditorUtilities::CompileBlueprint(BP);
 	if (BP->Status == BS_Error) return 1;
 	if (!ConfigureMannequinEvasion(BP, Mesh, Folder, Assets)) return 1;
+	if (!ConfigureMannequinStrafe(BP, Folder, Assets)) return 1;
 	auto* Boss = CastChecked<AMVMannequinBoss>(BP->GeneratedClass->GetDefaultObject());
 	Boss->BossLocomotion->LocomotionLayer = PlayerLayer->GeneratedClass;
 	Boss->GetMesh()->SetSkeletalMeshAsset(Mesh);

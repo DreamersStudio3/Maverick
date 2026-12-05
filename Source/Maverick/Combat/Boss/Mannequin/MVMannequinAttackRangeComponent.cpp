@@ -8,6 +8,22 @@
 #include "Components/LineBatchComponent.h"
 #include "Engine/World.h"
 
+static const TArray<FVector>& MannequinRangeUnitCircle()
+{
+	static const TArray<FVector> Points = []
+	{
+		TArray<FVector> Result;
+		Result.Reserve(65);
+		for (int32 Index = 0; Index <= 64; ++Index)
+		{
+			const float Angle = 2.f * PI * float(Index) / 64.f;
+			Result.Emplace(FMath::Cos(Angle), FMath::Sin(Angle), 0.f);
+		}
+		return Result;
+	}();
+	return Points;
+}
+
 UMVMannequinAttackRangeComponent::UMVMannequinAttackRangeComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
@@ -47,34 +63,45 @@ FLinearColor UMVMannequinAttackRangeComponent::GetRangeColor() const
 void UMVMannequinAttackRangeComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-	ClearRangeLines();
 	const auto* Enemy = Cast<AMVEnemy>(GetOwner());
 	UWorld* World = GetWorld();
-	if (!Enemy || !World) return;
+	if (!Enemy || !World) { ClearRangeLines(); return; }
 	const float AttackRadius = bShowAttackRange ? GetAttackRange() : 0.f;
 	const float WalkRadius = bShowWalkRange ? GetWalkRange() : 0.f;
-	if (AttackRadius <= 0.f && WalkRadius <= 0.f) return;
-	if (World->IsGameWorld() && Enemy->StatComponent && Enemy->StatComponent->IsDead()) return;
+	if ((AttackRadius <= 0.f && WalkRadius <= 0.f)
+		|| (World->IsGameWorld() && Enemy->StatComponent && Enemy->StatComponent->IsDead())) { ClearRangeLines(); return; }
 	const FVector Center = Enemy->GetActorLocation() - FVector::UpVector
 		* (Enemy->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() - HeightOffset);
 	ULineBatchComponent* Batcher = World->GetLineBatcher(UWorld::ELineBatcherType::WorldPersistent);
 	if (!Batcher) return;
+	const FLinearColor AttackColor = AttackRadius > 0.f ? GetRangeColor() : FLinearColor::Transparent;
+	if (RangeLineBatcher.Get() == Batcher && Center.Equals(LastCenter, 0.001f)
+		&& AttackRadius == LastAttackRadius && WalkRadius == LastWalkRadius && LineThickness == LastThickness
+		&& AttackColor == LastAttackColor && WalkRangeColor == LastWalkColor) return;
+	ClearRangeLines();
 	RangeLineBatcher = Batcher;
+	LastCenter = Center;
+	LastAttackRadius = AttackRadius;
+	LastWalkRadius = WalkRadius;
+	LastThickness = LineThickness;
+	LastAttackColor = AttackColor;
+	LastWalkColor = WalkRangeColor;
+	++RangeRebuildCount;
 	const uint32 BatchId = GetUniqueID() + 1u;
 	TArray<FBatchedLine, TInlineAllocator<128>> Lines;
 	auto AppendCircle = [&](float Radius, const FLinearColor& Color)
 	{
 		if (Radius <= 0.f) return;
-		FVector Previous = Center + FVector(Radius, 0.f, 0.f);
+		const TArray<FVector>& Points = MannequinRangeUnitCircle();
+		FVector Previous = Center + Points[0] * Radius;
 		for (int32 Index = 1; Index <= 64; ++Index)
 		{
-			const float Angle = 2.f * PI * float(Index) / 64.f;
-			const FVector Next = Center + FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, 0.f);
+			const FVector Next = Center + Points[Index] * Radius;
 			Lines.Emplace(Previous, Next, Color, -1.f, LineThickness, 0, BatchId);
 			Previous = Next;
 		}
 	};
-	AppendCircle(AttackRadius, GetRangeColor());
+	AppendCircle(AttackRadius, AttackColor);
 	AppendCircle(WalkRadius, WalkRangeColor);
 	Batcher->DrawLines(MakeArrayView(Lines));
 }

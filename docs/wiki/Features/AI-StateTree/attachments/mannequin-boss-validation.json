@@ -551,5 +551,21 @@
     "preview": "boss-walk-range.png",
     "scope": "MannequinBossLevel 고정 30fps 화면 렌더링 PIE, 두 원·공격 원만·걷기 원만·600cm 변경·0 비활성화·전체 숨김 6개 통과, 상단 하늘 영역을 제외한 색상 화소로 독립 표시 검증; 걷기·달리기 행동은 이전 gait_distance 검증 범위이며 이번 변경에서 재실행하지 않음, 다른 보스·전체 맵·패키징 미실행",
     "visual_test_note": "초기 화소 분석은 하늘색 배경까지 원으로 집계해 실패, 하늘 영역을 제외한 최종 분석과 실제 화면 확인 통과"
+  },
+  "dash_attack_delay_analysis": {
+    "result": "마지막 대시 마무리 구간과 스킬 블렌드·효과 알림 분리 확인",
+    "samples": 12,
+    "artifact": "dash-attack-delay-analysis.json",
+    "behavior_changed": false
+  },
+  "strafe": {
+    "result": "9개 기본 사례와 4개 중단·장애물 항목 통과",
+    "artifact": "mannequin-strafe-validation.json",
+    "scope": "Windows UE 5.8 MannequinBossLevel 고정 30fps PIE, 다른 맵·패키징 미실행"
+  },
+  "tuning_panel": {
+    "result": "편집기 통합 창·저장/재로드·기본값 원복·PIE 잠금 검증 통과",
+    "artifact": "mannequin-tuning-validation.json",
+    "scope": "MannequinBossLevel, 실제 Slate 설정 창과 고정 30fps PIE"
   }
 }

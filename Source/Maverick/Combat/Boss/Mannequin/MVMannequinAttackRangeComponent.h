@@ -6,7 +6,7 @@
 
 class ULineBatchComponent;
 
-/** 공격 사거리·걷기 경계의 선 묶음 소유. 매 틱 전용 컴포넌트의 거리·대상·액션으로 갱신, 표시 해제·등록 해제 시 소유 선 정리 */
+/** 공격·걷기 원의 전용 선 묶음 소유. 위치·반경·색 변화 시에만 재작성, 표시 해제·등록 해제 시 소유 선 정리 */
 UCLASS(ClassGroup=(Maverick), meta=(BlueprintSpawnableComponent))
 class MAVERICK_API UMVMannequinAttackRangeComponent : public UActorComponent
 {
@@ -21,6 +21,7 @@ public:
 	UPROPERTY(EditAnywhere, Category="Boss|AttackRange") FLinearColor OutsideColor = FLinearColor::Yellow;
 	UPROPERTY(EditAnywhere, Category="Boss|AttackRange") FLinearColor InsideColor = FLinearColor::Green;
 	UPROPERTY(EditAnywhere, Category="Boss|AttackRange") FLinearColor AttackingColor = FLinearColor::Red;
+	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, AdvancedDisplay, Category="Boss|Diagnostics") int32 RangeRebuildCount = 0;
 	UFUNCTION(BlueprintPure, Category="Boss|AttackRange") float GetAttackRange() const;
 	UFUNCTION(BlueprintPure, Category="Boss|WalkRange") float GetWalkRange() const;
 	UFUNCTION(BlueprintPure, Category="Boss|AttackRange") bool IsTargetInRange() const;
@@ -31,4 +32,10 @@ protected:
 private:
 	void ClearRangeLines();
 	TWeakObjectPtr<ULineBatchComponent> RangeLineBatcher;
+	FVector LastCenter = FVector::ZeroVector;
+	float LastAttackRadius = -1.f;
+	float LastWalkRadius = -1.f;
+	float LastThickness = -1.f;
+	FLinearColor LastAttackColor;
+	FLinearColor LastWalkColor;
 };

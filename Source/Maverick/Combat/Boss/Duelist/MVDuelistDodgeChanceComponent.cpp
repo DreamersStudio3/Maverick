@@ -18,6 +18,7 @@ UMVDuelistDodgeChanceComponent::UMVDuelistDodgeChanceComponent()
 void UMVDuelistDodgeChanceComponent::BeginPlay()
 {
 	Super::BeginPlay();
+	CurrentDodgeChance = FMath::Clamp(BaseDodgeChance, 0, 100);
 	if (AMVEnemy* Enemy = Cast<AMVEnemy>(GetOwner()))
 	{
 		Enemy->OnEnemyDamaged.AddUniqueDynamic(this, &ThisClass::OnDamaged);
@@ -79,7 +80,7 @@ void UMVDuelistDodgeChanceComponent::OnDamaged(const FMVResolvedHitData& Hit)
 	if (Hit.Victim == GetOwner() && Hit.FinalDamage > 0.f && IsValid(Hit.Attacker) && Hit.Attacker->IsPlayerControlled())
 	{
 		const int32 Previous = CurrentDodgeChance;
-		CurrentDodgeChance = FMath::Min(100, CurrentDodgeChance + 10);
+		CurrentDodgeChance = FMath::Clamp(CurrentDodgeChance + FMath::Clamp(HitChanceIncrease, 0, 100), 0, 100);
 		UE_LOG(LogDuelistDodgeChance, Log, TEXT("%s 피격 | %d%% -> %d%%"), *GetNameSafe(GetOwner()), Previous, CurrentDodgeChance);
 	}
 }
@@ -118,7 +119,7 @@ void UMVDuelistDodgeChanceComponent::OnMontageStarted(UAnimMontage* Montage)
 		}
 		Threat.Reset();
 		const int32 Previous = CurrentDodgeChance;
-		CurrentDodgeChance = 20;
+		CurrentDodgeChance = FMath::Clamp(BaseDodgeChance, 0, 100);
 		UE_LOG(LogDuelistDodgeChance, Log, TEXT("%s 회피 시작 | %d%% -> %d%%"), *GetNameSafe(GetOwner()), Previous, CurrentDodgeChance);
 	}
 }

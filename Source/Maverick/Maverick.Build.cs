@@ -48,6 +48,7 @@ public class Maverick : ModuleRules
 				"AnimationCore",
 				"MovieSceneTracks",
 				"ToolMenus",
+				"PropertyEditor",
 				"StateTreeEditorModule",
 				"PropertyBindingUtils",
 				"PropertyBindingUtilsEditor",

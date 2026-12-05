@@ -33,8 +33,8 @@ void UMVMannequinLocomotionComponent::LinkPlayerLayer()
 bool UMVMannequinLocomotionComponent::ShouldWalk() const
 {
 	const auto* Enemy = Cast<AMVEnemy>(GetOwner());
-	return Enemy && IsValid(Enemy->AttackTarget) && WalkDistance > 0.f
-		&& FVector::DistSquared2D(Enemy->GetActorLocation(), Enemy->AttackTarget->GetActorLocation()) > FMath::Square(WalkDistance);
+	return Enemy && IsValid(Enemy->AttackTarget) && (bStrafeWalkRequested || (WalkDistance > 0.f
+		&& FVector::DistSquared2D(Enemy->GetActorLocation(), Enemy->AttackTarget->GetActorLocation()) > FMath::Square(WalkDistance)));
 }
 
 void UMVMannequinLocomotionComponent::EndPlay(const EEndPlayReason::Type Reason)
@@ -42,5 +42,6 @@ void UMVMannequinLocomotionComponent::EndPlay(const EEndPlayReason::Type Reason)
 	if (const auto* Enemy = Cast<AMVEnemy>(GetOwner()))
 		Enemy->GetMesh()->OnAnimInitialized.RemoveDynamic(this, &ThisClass::LinkPlayerLayer);
 	LinkedMainInstance.Reset();
+	bStrafeWalkRequested = false;
 	Super::EndPlay(Reason);
 }

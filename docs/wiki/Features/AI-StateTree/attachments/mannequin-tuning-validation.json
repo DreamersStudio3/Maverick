@@ -1,0 +1,179 @@
+{
+  "date": "2026-12-03",
+  "host": "Windows / UE 5.8 / Win64 Development Editor",
+  "scope": "MannequinBossLevel, 실제 Slate 설정 창과 고정 30fps PIE",
+  "entry": "Tools → 마네퀸 보스 설정 / MV.BossTuning",
+  "build": {
+    "result": "통과",
+    "executed": true,
+    "log": "Saved/MannequinBoss/tuning-build.log",
+    "limit": "Editor 빌드이며 게임 패키징 미실행"
+  },
+  "settings": {
+    "authoring": {
+      "WalkSpeed": 200.0,
+      "RunSpeed": 500.0,
+      "SprintSpeed": 750.0,
+      "AttackPower": 1.0,
+      "MaxHP": 100000.0
+    },
+    "sensing": {
+      "DetectionDistance": 1200.0,
+      "LoseDistance": 1800.0
+    },
+    "baseline_restored": true,
+    "all_attack_rows_equal_before_after": true,
+    "dirty_packages": [],
+    "separate_process_saved_values": {
+      "pid": 27344,
+      "disk_walk_speed": 230.0,
+      "disk_attack_multiplier": 1.125,
+      "sensing": 1200.0
+    },
+    "ui_checks": [
+      "기본 스탯 편집·Undo·Redo 원본 비교",
+      "공격 행 배율 1→1.125 편집·되돌리기 1·다시 실행 1.125 원본 비교",
+      "BP·공격 표 저장 후 별도 프로세스 재로드와 실제 걷기 속도 적용",
+      "인지 1200→1250 Config 저장 확인 후 1200 복구",
+      "모든 스탯 설정·모든 공격 행·인지 수치를 초기값으로 복구하고 새 프로세스 재확인",
+      "PIE 중 기본값·저장·Undo·Redo 버튼 비활성 확인"
+    ],
+    "keyboard_scope": "전용 버튼과 편집기 트랜잭션 검증, 모든 텍스트 입력 포커스의 단축키 조합은 미검증"
+  },
+  "range_optimization": {
+    "stationary_frames": 60,
+    "rebuilds": 0,
+    "radius_position_thickness_visibility_changes": true,
+    "visual_cases": 6,
+    "pixels": {
+      "both_ranges": {
+        "blue": 1732,
+        "green": 307
+      },
+      "attack_only": {
+        "blue": 0,
+        "green": 307
+      },
+      "walk_only": {
+        "blue": 1732,
+        "green": 0
+      },
+      "walk_range_600": {
+        "blue": 918,
+        "green": 306
+      },
+      "walk_disabled_zero": {
+        "blue": 0,
+        "green": 306
+      },
+      "all_hidden": {
+        "blue": 0,
+        "green": 0
+      }
+    },
+    "limit": "선 재작성 횟수·표시 회귀 검증, CPU 시간·전체 FPS 향상 미측정"
+  },
+  "strafe_regression": {
+    "cases": 9,
+    "result": "최종 DLL·스탯 설정 복구 후 재실행 통과",
+    "log": "Saved/MannequinBoss/tuning-final-strafe-regression.log"
+  },
+  "stats": {
+    "phase": "wait",
+    "initial": {
+      "WalkSpeed": 200.0,
+      "RunSpeed": 500.0,
+      "SprintSpeed": 750.0,
+      "AttackPower": 1.0,
+      "MaxHP": 100000.0
+    },
+    "applied": {
+      "WalkSpeed": 230.0,
+      "RunSpeed": 570.0,
+      "SprintSpeed": 800.0,
+      "AttackPower": 12.0,
+      "MaxHP": 120000.0,
+      "CurrentHP": 60000.0
+    },
+    "after_table_reload": {
+      "WalkSpeed": 230.0,
+      "RunSpeed": 570.0,
+      "SprintSpeed": 800.0,
+      "AttackPower": 12.0,
+      "MaxHP": 120000.0
+    },
+    "player_stats": {
+      "WalkSpeed": 200.0,
+      "RunSpeed": 500.0,
+      "AttackPower": 10.0
+    },
+    "error": null
+  },
+  "dodge": {
+    "changed_hit_increase": [
+      20,
+      45,
+      70,
+      95,
+      100
+    ],
+    "changed_reset_chance": 35
+  },
+  "pie_temporary_edit": {
+    "edited": {
+      "tuning": 240.0,
+      "actual": 240.0
+    },
+    "play_end_restores_authoring": true,
+    "editor_undo": {
+      "result": "미지원",
+      "executed": true,
+      "reason": "UE 편집기 트랜잭션 Undo가 PIE 객체를 복원하지 않음. 최종 화면은 PIE에서 저장·Undo·Redo 잠금, 플레이 종료로 원복",
+      "final_guard_verified": true
+    }
+  },
+  "qa_procedure_failure": {
+    "executed": true,
+    "result": "실패 후 검증 절차 대체",
+    "scope": "제품 외 검증 스크립트의 PIE 종료 직후 테이블 전체 JSON 재가져오기",
+    "reason": "FillDataTableFromJSONString 중 UObject 참조 수 검증 assertion",
+    "recovery": "통합 창에서 해당 필드만 원복·저장 후 별도 프로세스에서 전체 행과 기본값 일치 검증 통과",
+    "product_uses_whole_table_json_import": false,
+    "log": "Saved/MannequinBoss/tuning-reload-restore.log"
+  },
+  "untouched": [
+    {
+      "Path": "D:\\Project\\Maverick\\Source\\Maverick\\AI\\Task\\MVStrafeMoveTask.cpp",
+      "Unchanged": true
+    },
+    {
+      "Path": "D:\\Project\\Maverick\\Source\\Maverick\\AI\\Task\\MVStrafeMoveTask.h",
+      "Unchanged": true
+    },
+    {
+      "Path": "D:\\Project\\Maverick\\Source\\Maverick\\Character\\MVCharacterBase.cpp",
+      "Unchanged": true
+    },
+    {
+      "Path": "D:\\Project\\Maverick\\Source\\Maverick\\Character\\MVCharacterBase.h",
+      "Unchanged": true
+    },
+    {
+      "Path": "D:\\Project\\Maverick\\Source\\Maverick\\Character\\PC\\MVPlayerCharacter.cpp",
+      "Unchanged": true
+    },
+    {
+      "Path": "D:\\Project\\Maverick\\Source\\Maverick\\Character\\PC\\MVPlayerCharacter.h",
+      "Unchanged": true
+    },
+    {
+      "Path": "D:\\Project\\Maverick\\Content\\Characters\\NPC\\Boss\\Eelman\\ST_EelmanBossAIStateTree.uasset",
+      "Unchanged": true
+    }
+  ],
+  "not_executed": [
+    "다른 보스·다른 맵·네트워크·게임 패키징 검증",
+    "전체 프로젝트 성능 프로파일링"
+  ],
+  "preview": "mannequin-tuning-panel.png"
+}

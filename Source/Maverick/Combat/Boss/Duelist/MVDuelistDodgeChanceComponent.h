@@ -17,6 +17,10 @@ public:
 	UMVDuelistDodgeChanceComponent();
 	virtual bool ShouldEvade(AActor* Attacker);
 	bool IsEvasionPlaying() const;
+	UPROPERTY(EditAnywhere, Category="Dodge", meta=(ClampMin="0", ClampMax="100", Units="%", ToolTip="시작·회피 시작 후의 확률. 실행 중 변경은 다음 회피 시작부터 적용"))
+	int32 BaseDodgeChance = 20;
+	UPROPERTY(EditAnywhere, Category="Dodge", meta=(ClampMin="0", ClampMax="100", Units="%"))
+	int32 HitChanceIncrease = 10;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="Dodge")
 	TObjectPtr<UAnimMontage> EvasionMontage;
 	UPROPERTY(EditDefaultsOnly, Category="Dodge|Dash")

@@ -1,7 +1,7 @@
 ---
 제목: AI StateTree
 부제목: StateTree 감지·판단·Action 실행 경계
-최근수정일: 2026-12-02
+최근수정일: 2026-12-03
 최근수정자: Codex
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
@@ -32,6 +32,8 @@
 - 마네퀸 보스는 `Approach.DashMaterial=None`으로 원래 머티리얼 유지, 전용 발광 머티리얼 제거; 재생성 코드도 발광 머티리얼 생성·연결 제외, 기존 다른 보스 설정은 공용 컴포넌트에서 유지
 - 두 번째 구간은 전방 몽타주 재시작, 재생 중 `RootMotionFromMontagesOnly` 사용, 종료·중단 시 이전 모드와 잔여 속도 정리
 - 왼쪽 첫 구간은 추출한 루트 이동량 95%에서 전방 스텝으로 조기 연결, 남은 마무리 자세 대기 제외; 오른쪽·전방 첫 구간과 후방 회피의 종료 기준 유지
+- 마지막 전방 대시→공격은 몽타주 활성 종료 기준 유지, 별도 대기 타이머 없음; 1.5배속·30fps 표본에서 관측 이동 95% 완료→공격 약 0.13초, 마지막 대시 관측→공격 1프레임 이내
+- 스킬 몽타주 BlendIn 0.25초와 효과 알림 시점을 상태 전환과 구분, W 사슬은 시작 후 0.35초 알림·약 0.367초에 투사체 관측; 블렌드와 알림은 서로 겹치는 구간
 - 플레이어 전용 무적·입력 차단 알림 제거, 대시 종료·중단 시 대시 몽타주만 정리, `-DashAnimationOnly`로 BP 연결과 몽타주 3개만 갱신
 - 전용 공격 테이블은 기본 공격 2개·SkillQ·SkillW 순환, 몽타주는 플레이어 애니메이션·Q 박스 판정과 W 사슬은 기존 Ability 재사용
 - 보스 전용 `Attack1/2`·`SkillQ/W` 몽타주의 `TargetRotation` 트랙에 `ANS_RotateActor` 적용, `InterpSpeed=5`로 `AttackTarget` 방향 추적, 기존 피해·스킬 알림 유지
@@ -48,6 +50,48 @@
 - Windows UE 5.8 화면 렌더링 PIE에서 세 방향 대시·일반 접근·기본 공격과 Q/W 자동 선택·HUD 커서 열기/닫기 확인, 피해량 0 로그는 기본 공격력 1과 방어력 차감 구성으로 별도 조정 필요
 - 검증 범위·미관측 항목·기존 UI 초기화 오류: [마네퀸 보스 검증](attachments/mannequin-boss-validation.json), 입력 회귀 검사 `Maverick.Cinematics.BossIntro` 성공
 - `MVMannequinBoss` Commandlet은 전용 에셋 재생성 도구, 기존 플레이어·Duelist 원본 에셋은 변경하지 않음
+
+### 보스 설정 통합 창
+
+- 진입: 편집기 `Tools → 마네퀸 보스 설정`, 콘솔 `MV.BossTuning`; 현재 대상은 `BP_MannequinBoss`
+- 기본값 편집과 `기본값 저장`으로 BP·변경된 보스 공격/회피 표·인지 Config 저장, 검색은 속성 이름 기준; Unreal 단위 표시가 m/s이면 `200 cm/s`처럼 단위 포함 입력 가능
+
+| 묶음 | 주요 조절 항목 | 원본 |
+|---|---|---|
+| 기본 스탯 | 걷기·달리기·질주 속도, 공격력, 최대 체력 | `StatTuning` |
+| 이동·대시 | 걷기 경계, 공격 사거리, 접근 확률, 재생 속도, 재사용 대기, 방향 가중치 | `BossLocomotion`·`Approach` |
+| 선회·회피 | 거리·시간·확률, 회피 기본값·피격 증가량·인지 범위 | `StrafeMovement`·`DodgeChance` |
+| 표시·인지 | 범위 원 표시·색·두께, 인지·해제 거리 | `AttackRangeDisplay`·Controller Config |
+| 공격 행 | 공격별 배율·쿨다운·몽타주·재생 속도, 후방 회피 행 | 보스 전용 DataTable |
+
+- 기존 컴포넌트 속성 직접 편집, 공격 행은 편집 버퍼 확정 전에 원본 테이블을 트랜잭션에 기록; 창 상단 되돌리기·다시 실행 제공
+- `UMVMannequinStatTuningComponent`는 저작 수치 원본, 공용 `StatComponent`는 실제 수치·이벤트 소유; 스탯 표 로드 후 공개 Setter로 적용하고 재로드 구독은 EndPlay에서 해제, 최대 체력 변경 시 현재 체력 비율 유지
+- 전환 전 PIE 실측 기준 유지: 속도 200/500/750cm/s, 공격력 1, 최대 체력 100000; 플레이어 공용 스탯 표·공용 Stat 구현 변경 없음
+- 후방 회피 행의 몽타주 변경 저장 시 `DodgeChance.EvasionMontage`도 같은 자산으로 연결, 회피 확률 초기화와 루트 모션 감시의 참조 일치
+- 인지 거리는 `Config/DefaultGame.ini`의 `MVMannequinBossController` 설정, 마네퀸 인스턴스 공통; 다른 보스 Controller 설정과 분리
+- `실행 중 보스`는 PIE의 첫 마네퀸에 임시 적용, 저장·편집기 Undo 불가·플레이 종료 시 복구; PIE 중 기본값 편집·저장·되돌리기 잠금
+- 범위 표시 최적화: 단위원 65개 점 재사용, 위치·반경·색·두께 동일 시 선 재작성 생략; 표시 해제·등록 해제 시 해당 보스 선만 제거
+- Windows UE 5.8 고정 30fps PIE에서 정지 60프레임 선 재작성 0회·범위 표시 6개·선회 9개 사례와 스탯/회피 수치 적용 검증; 전체 프로젝트 FPS 향상·다른 맵·패키징 미측정/미실행
+- 실제 검색 화면: [통합 설정 창](attachments/mannequin-tuning-panel.png), 저장·재로드와 검증 범위: [조절·최적화 검증](attachments/mannequin-tuning-validation.json)
+
+### 마네퀸 전용 선회 이동
+
+- `UMVMannequinStrafeComponent`가 선회 방향·거리 보정·주시·재사용 대기 소유, `FMVMannequinStrafeTask`는 상태 수명만 연결; 기존 공용 `MVStrafeMoveTask`와 플레이어 코드 유지
+- 설정 위치: `BP_MannequinBoss → StrafeMovement`, `Chance=50%`, `MinDistance=300cm`, `MaxDistance=600cm`, `DesiredDistance=400cm`, `MinDuration=1초`, `MaxDuration=2초`, `Cooldown=3초`, `ClockwiseChance=50%`
+- 접선 방향 이동과 목표 반경 보정 조합, 현재 `AttackTarget`을 AI 주시 대상으로 지정; 선회 중 기존 걷기 속도·플레이어 방향별 이동 애니메이션 재사용, 종료 시 입력·회전·주시 복구
+- 기존 `MVDuelistDash::HasPath`의 캡슐·발밑 검사 재사용, 양쪽 경로가 막히면 진입 제외; 실행 중 진행 방향이 막히면 한 번 반전하고 이후 막힘에는 종료
+- 확률 미선택과 선회 종료 시 재사용 대기 적용, 공격 범위 안은 진입 제외; 완료·범위 이탈 후 Chase의 기존 대시·공격 판단 재개
+- `MVMannequinBoss -StrafeOnly`는 해당 BP와 StateTree만 저장, 기존 접근 확률·대시 재생 속도·공격 범위 보존
+
+```mermaid
+stateDiagram-v2
+    Chase --> Strafe: 거리·확률·경로·재사용 조건
+    Strafe --> Chase: 시간 종료·공격 범위 진입·원거리 이탈·경로 차단
+    Strafe --> Evasion: 기존 공격 인지·회피 선택 이벤트 / 높은 우선순위
+    Evasion --> Chase
+```
+
+- Windows UE 5.8 고정 30fps `MannequinBossLevel` PIE에서 9개 기본 사례와 장애물 반전·양쪽 차단·명시적 중단 복구·후방 회피 중단 통과, 선회 속도 200cm/s·주시 각도 오차 최대 약 1.1도; 다른 맵·패키징 미실행: [선회 검증](attachments/mannequin-strafe-validation.json)
 
 ## 실행 흐름
 
