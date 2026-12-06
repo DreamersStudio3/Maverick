@@ -17,6 +17,7 @@ python Scripts/BPRead/bpread.py <file.uasset> '*'             # 전체
 python Scripts/BPRead/bpread.py <file.uasset> --edges         # 핀 연결 원본, 출력 검증용
 ```
 
+- 프로젝트 루트의 PowerShell·터미널에서 실행. Editor Output Log `Cmd` 입력창은 콘솔 명령 전용이라 아무 출력 없이 무시됨
 - 목차부터 읽고 필요한 그래프만 연다. 전체 출력은 작은 에셋에만 사용
 - Editor가 켜져 있어도 읽기 가능. 쓰기 없음
 - `ext_*.py`는 `bpread.py`와 같은 폴더에 둔다. StateTree·Niagara·ControlRig·EQS·SoundCue·Dataflow 해석 담당
