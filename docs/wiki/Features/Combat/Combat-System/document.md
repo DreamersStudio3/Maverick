@@ -11,6 +11,7 @@
   - "[[Features/Combat/Ranged-Projectile/document|원거리 발사체와 자동 유도 대상 선택]]"
   - "[[Features/Combat/Weapon-Swap/document|플레이어 무기 교체]]"
   - "[[Features/Combat/Box-Damage-Ability/document|박스 범위 피해 Ability]]"
+  - "[[Features/Combat/Combat-Feedback/document|전투 피드백]]"
 ---
 
 # Maverick 전투 시스템
@@ -24,6 +25,7 @@
 | Projectile | 발사체 이동·충돌·표적 선택 |
 | Boss | Duelist·ElectricEelMan·TutorialBoss 전용 전투 |
 | Passive | 무기 패시브 Ability와 상태 효과 수명 연결 |
+| Feedback | 타격 확정 기반 카메라 셰이크·히트스탑 |
 
 - Combat/Tests의 자동화 시험 13개와 전용 friend 선언 제거
 - 클래스 이름과 /Script/Maverick 참조 경로 보존, include 경로만 새 소스 위치로 갱신
@@ -43,6 +45,7 @@ flowchart TD
     Notify --> Hit["Ability 구현·충돌 판정<br/>Hit Resolve 요청"]
     Hit --> Resolver["UMVHitResolverSubsystem<br/>피해·그로기·피격 결과 계산"]
     Resolver --> Damaged["AMVCharacterBase::OnHitResolved<br/>OnDamaged 브로드캐스트"]
+    Resolver --> Feedback["UMVCombatFeedbackSubsystem<br/>카메라 셰이크·히트스탑"]
     Damaged --> Stat["UMVStatComponent<br/>HP·Groggy·Death"]
     Damaged --> Reaction["UMVHitReaction<br/>피격 표현·행동 취소"]
     Action --> End["Montage 종료<br/>체인·쿨다운 갱신"]
