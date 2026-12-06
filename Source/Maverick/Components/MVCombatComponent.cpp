@@ -3,13 +3,20 @@
 
 #include "Components/MVCombatComponent.h"
 
-#include "Combat/MVAbilityBase.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Combat/Common/MVAbilityBase.h"
+#include "Combat/Weapon/MVTempoAbility.h"
+#include "Misc/ScopeExit.h"
+#include "Combat/Common/MVProjectileExecutionTracker.h"
+#include "Weapon/Skill/MVSkillExecutionData.h"
 #include "Combat/Projectile/MVProjectileAbility.h"
 #include "Combat/Projectile/MVProjectileBase.h"
 #include "Components/MVActionComponent.h"
 #include "Components/MVWeaponComponent.h"
 #include "Character/MVCharacterBase.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/MVStatComponent.h"
 #include "Engine/DataTable.h"
 #include "Public/Interface/MVAbilityInterface.h"
@@ -52,16 +59,9 @@ FString MVCombatSkillRowNamesToString(const TArray<FName>& RowNames)
 	return Result;
 }
 
-bool MVCombatIsSprintContextualBasicAttackActionType(const EMVCombatActionTypes ActionType)
+bool MVCombatUsesSharedLightChargeChain(const EMVCombatActionTypes ActionType)
 {
-	return ActionType == EMVCombatActionTypes::SprintLightAttack
-		|| ActionType == EMVCombatActionTypes::SprintHeavyAttack;
-}
-
-bool MVCombatIsDodgeContextualBasicAttackActionType(const EMVCombatActionTypes ActionType)
-{
-	return ActionType == EMVCombatActionTypes::DodgeLightAttack
-		|| ActionType == EMVCombatActionTypes::DodgeHeavyAttack;
+	return ActionType == EMVCombatActionTypes::LightAttack || ActionType == EMVCombatActionTypes::ChargeAttack;
 }
 
 bool MVCombatIsActiveSkillSlot(const EMVSkillSlot SkillSlot)
@@ -122,19 +122,6 @@ FName MVCombatActionTableNameFromDataTable(const UDataTable* DataTable)
 	return FName(*TableName);
 }
 
-// Todo: 추후 해당 Swing Direction 관련 삭제예정
-EMVAttackSwingDirection MVCombatGetOppositeSwingDirection(const EMVAttackSwingDirection Direction)
-{
-	switch (Direction)
-	{
-	case EMVAttackSwingDirection::RightToLeft:
-		return EMVAttackSwingDirection::LeftToRight;
-	case EMVAttackSwingDirection::LeftToRight:
-		return EMVAttackSwingDirection::RightToLeft;
-	default:
-		return EMVAttackSwingDirection::None;
-	}
-}
 
 }
 
@@ -193,6 +180,9 @@ void UMVCombatComponent::BeginPlay()
 		return;
 	}
 	
+	ProjectileExecutionTracker = NewObject<UMVProjectileExecutionTracker>(this);
+	ProjectileExecutionTracker->OnMissed.BindUObject(this, &UMVCombatComponent::HandleTrackedProjectileMiss);
+
 	StatComponent->OnDeathStarted.RemoveDynamic(this, &UMVCombatComponent::HandleOwnerDeathStarted);
 	StatComponent->OnDeathStarted.AddUniqueDynamic(this, &UMVCombatComponent::HandleOwnerDeathStarted);
 	ResetRSkillGauge();
@@ -226,20 +216,11 @@ void UMVCombatComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		StatComponent->OnDeathStarted.RemoveDynamic(this, &UMVCombatComponent::HandleOwnerDeathStarted);
 	}
 
-	for (TPair<int32, FMVProjectileExecutionRecord>& Pair : ProjectileExecutions)
+	if (ProjectileExecutionTracker)
 	{
-		for (AMVProjectileBase* Projectile : Pair.Value.ActiveProjectiles)
-		{
-			if (IsValid(Projectile))
-			{
-				Projectile->OnProjectileHit.RemoveDynamic(
-					this, &UMVCombatComponent::HandleRegisteredProjectileHit);
-				Projectile->OnProjectileFinished.RemoveDynamic(
-					this, &UMVCombatComponent::HandleRegisteredProjectileFinished);
-			}
-		}
+		ProjectileExecutionTracker->Reset();
+		ProjectileExecutionTracker = nullptr;
 	}
-	ProjectileExecutions.Reset();
 
 	Super::EndPlay(EndPlayReason);
 }
@@ -254,6 +235,7 @@ bool UMVCombatComponent::ApplyPassiveSkill(const FDataTableRowHandle& PassiveSki
 	}
 
 	// 교체는 요청된 장착 상태로의 동기화다. 신규 적용 실패 시 이전 Passive를 복구하지 않는다.
+	ON_SCOPE_EXIT { OnActivePassiveChanged.Broadcast(); };
 	ClearPassiveSkill();
 
 	if (!PassiveSkillRowHandle.DataTable || PassiveSkillRowHandle.RowName.IsNone())
@@ -368,6 +350,10 @@ void UMVCombatComponent::ClearPassiveSkill()
 	{
 		IMVAbilityInterface::Execute_EndAbility(PassiveAbilityToDeactivate);
 	}
+	if (PassiveAbilityToDeactivate)
+	{
+		OnActivePassiveChanged.Broadcast();
+	}
 }
 
 
@@ -377,7 +363,34 @@ void UMVCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	
 	UpdateContextualBasicAttackResets();
-	TryUpdateHeavyChargeAttack(0.0f);
+	if (const UWorld* World = GetWorld())
+	{
+		// Tempo 연계 창이 지나면 바로 연계를 끊고 남은 쿨다운을 돌린다(UI도 즉시 쿨다운 표시).
+		const float Now = World->GetTimeSeconds();
+		for (TPair<EMVSkillSlot, FMVSkillEntry>& Pair : SkillMap)
+		{
+			Pair.Value.ExpireStageWindowIfNeeded(Now);
+		}
+	}
+	const AMVCharacterBase* Owner = Cast<AMVCharacterBase>(GetOwner());
+	const bool bGameplayInputBlocked = Owner && Owner->InputManagerComponent
+		&& Owner->InputManagerComponent->IsGameplayInputBlocked();
+	if (bGameplayInputBlocked)
+	{
+		LightChargeInputState = EMVCombatLightChargeInputState::None;
+	}
+	if (ChargePreparation.ActionInstanceId != INDEX_NONE)
+	{
+		if (!FindPreparingChargeAction() || bGameplayInputBlocked)
+		{
+			CancelChargePreparation();
+		}
+		else
+		{
+			// 홀드 입력 이벤트와 무관하게 LeadIn 종료(Attack 진입)를 감지해 차지를 확정한다.
+			TryCommitChargeAttack(false);
+		}
+	}
 }
 
 bool UMVCombatComponent::GetSkillSlotRuntimeState(
@@ -407,9 +420,9 @@ bool UMVCombatComponent::GetSkillSlotRuntimeState(
 
 	const float CurrentTime = World->GetTimeSeconds();
 	const bool bChainRuntimeActive = SkillEntry->bChainActive;
-	const bool bInputWindowActive = bChainRuntimeActive	&& SkillEntry->IsInputWindowValid(CurrentTime);
+	const bool bInputWindowActive = bChainRuntimeActive	&& IsChainInputWindowOpen(*SkillEntry, CurrentTime);
 
-	OutState.bAvailable = SkillEntry->SkillRowNames.Num() > 0;
+	OutState.bAvailable = IsSkillSlotExecutable(SkillSlot);
 	OutState.bChainActive = bInputWindowActive;
 	OutState.bChainTimerVisible =
 		bInputWindowActive
@@ -440,7 +453,7 @@ bool UMVCombatComponent::GetSkillSlotRuntimeState(
 	if (bChainRuntimeActive)
 	{
 		const FMVSkillDataTableColumn* CurrentStageData = SkillEntry->GetCurrentSkillData();
-		OutState.CooldownDuration = CurrentStageData
+		OutState.CooldownDuration = CurrentStageData && !SkillEntry->bStageWindowUntilAbilityEnd
 			? FMath::Max(0.0f, CurrentStageData->InterStageCooldown)
 			: 0.0f;
 		if (OutState.CooldownDuration > 0.0f)
@@ -452,7 +465,14 @@ bool UMVCombatComponent::GetSkillSlotRuntimeState(
 				OutState.CooldownDuration);
 		}
 
-		if (CurrentStageData && bInputWindowActive)
+		if (CurrentStageData && bInputWindowActive && SkillEntry->bStageWindowUntilAbilityEnd)
+		{
+			// 단계 재생 중에는 가득 찬 상태, 끝난 뒤에는 StageWindowAfterEnd초 카운트다운
+			OutState.ChainWindowDuration = FMath::Max(KINDA_SMALL_NUMBER, SkillEntry->StageWindowAfterEnd);
+			OutState.ChainWindowRemaining = FMath::Clamp(
+				SkillEntry->GetRemainingInputWindowTime(CurrentTime), 0.0f, OutState.ChainWindowDuration);
+		}
+		else if (CurrentStageData && bInputWindowActive)
 		{
 			OutState.ChainWindowDuration = FMath::Max(0.0f, CurrentStageData->InterStageCooldown) +
 				FMath::Max(0.0f, CurrentStageData->InputWindowDuration);
@@ -588,8 +608,8 @@ bool UMVCombatComponent::RefundSkillMainCooldownForExecution(
 		return false;
 	}
 
-	FMVProjectileExecutionRecord* ProjectileRecord =
-		ProjectileExecutions.Find(AttackInstanceId);
+	const FMVProjectileExecutionRecord* ProjectileRecord =
+		FindProjectileExecution(AttackInstanceId);
 	if (ProjectileRecord)
 	{
 		if (ProjectileRecord->ExecutionAbility.Get() != SourceAbility
@@ -597,7 +617,6 @@ bool UMVCombatComponent::RefundSkillMainCooldownForExecution(
 			|| ProjectileRecord->SourceSlotRevision != SkillEntry->LoadoutRevision
 			|| ProjectileRecord->SourceSkillUseId != SkillEntry->CurrentUseId
 			|| ProjectileRecord->SourceLifeId != CurrentLifeId
-			|| ProjectileRecord->bRefundProcessed
 			|| !IsValid(ProjectileRecord->SourceAbility.Get())
 			|| !SkillEntry->ContainsAbility(ProjectileRecord->SourceAbility.Get())
 			|| Weapon->GetEquippedWeaponState().ItemTag != ProjectileRecord->SourceWeaponItemTag
@@ -623,7 +642,10 @@ bool UMVCombatComponent::RefundSkillMainCooldownForExecution(
 	// 환원 권한을 먼저 소비해 같은 공격의 관통·다발 적중과 재진입을 막는다.
 	if (ProjectileRecord)
 	{
-		ProjectileRecord->bRefundProcessed = true;
+		if (!ProjectileExecutionTracker->TryConsumeRefund(AttackInstanceId))
+		{
+			return false;
+		}
 	}
 	else
 	{
@@ -672,6 +694,9 @@ bool UMVCombatComponent::TryBasicCombatAction(
 	}
 
 	const bool bStarted = TryBasicAttack(ResolvedActionType, StartSection);
+	// TODO(EscapeTrace): 이동 중 연격 run 포즈 혼입 조사용 임시 로그
+	UE_LOG(LogTemp, Warning, TEXT("[EscapeTrace] F=%llu %s CombatBasicAttack Type=%d Section=%s Started=%d"),
+		GFrameCounter, *GetNameSafe(GetOwner()), static_cast<int32>(ResolvedActionType), *StartSection.ToString(), bStarted ? 1 : 0);
 	if (bStarted)
 	{
 		MarkContextualBasicAttackStarted(ResolvedActionType);
@@ -685,7 +710,7 @@ bool UMVCombatComponent::TrySkillCombatAction(
 	const EMVSkillSlot SkillSlot,
 	const FName StartSection)
 {
-	if (!MVCombatIsActiveSkillSlot(SkillSlot) || !CanStartCombatAction())
+	if (!IsSkillSlotExecutable(SkillSlot) || !CanStartCombatAction())
 	{
 		return false;
 	}
@@ -713,6 +738,17 @@ bool UMVCombatComponent::TryStartCombatActionFromRowHandle(
 	const FDataTableRowHandle& RowHandle,
 	FName StartSection)
 {
+	return TryStartDirectCombatAction(RowHandle, StartSection, false);
+}
+
+bool UMVCombatComponent::TryStartBossAttackTest(const FDataTableRowHandle& RowHandle)
+{
+	return TryStartDirectCombatAction(RowHandle, NAME_None, true);
+}
+
+bool UMVCombatComponent::TryStartDirectCombatAction(
+	const FDataTableRowHandle& RowHandle, FName StartSection, const bool bForBossAttackTest)
+{
 	const AMVCharacterBase* Character = Cast<AMVCharacterBase>(GetOwner());
 	if (!Character || !Character->ActionComponent || Character->ActionComponent->IsActionRunning()
 		|| !IsValidSkillActionRowHandle(RowHandle, TEXT("TryStartCombatActionFromRowHandle")))
@@ -722,7 +758,7 @@ bool UMVCombatComponent::TryStartCombatActionFromRowHandle(
 
 	const FMVSkillDataTableColumn* Row = RowHandle.DataTable->FindRow<FMVSkillDataTableColumn>(
 		RowHandle.RowName, TEXT("TryStartCombatActionFromRowHandle"));
-	if (!Row || !Row->bEnabled || !CanConsumeActionCost(Row))
+	if (!Row || Row->ImplementationState != EMVSkillImplementationState::Ready || !Row->bEnabled || !CanConsumeActionCost(Row))
 	{
 		return false;
 	}
@@ -733,6 +769,10 @@ bool UMVCombatComponent::TryStartCombatActionFromRowHandle(
 		return false;
 	}
 
+	if (UMVAbilityBase* Ability = Entry.GetCurrentAbility())
+	{
+		Ability->bBossAttackTest = bForBossAttackTest;
+	}
 	DirectActionEntry = MoveTemp(Entry);
 	return TryStartActionWithAbility(DirectActionEntry, RowHandle, StartSection);
 }
@@ -757,7 +797,7 @@ bool UMVCombatComponent::TryHandleHoldActionInput(
 	const FVector2D /*ControllerSpaceInput*/,
 	const bool /*bHasMovementInput*/)
 {
-	if (!IsHeavyChargeActionInputTag(ActionInputTag))
+	if (ActionInputTag != MVGameplayTags::Action_Input_LightAttack)
 	{
 		return false;
 	}
@@ -765,13 +805,13 @@ bool UMVCombatComponent::TryHandleHoldActionInput(
 	switch (Phase)
 	{
 	case EMVActionInputPhase::Started:
-		return TryBeginHeavyChargeAttack(HeldSeconds);
+		return TryBeginLightOrChargeAttack();
 	case EMVActionInputPhase::Triggered:
-		return TryUpdateHeavyChargeAttack(HeldSeconds);
+		return TryUpdateLightOrChargeHold(HeldSeconds);
 	case EMVActionInputPhase::Completed:
-		return TryReleaseHeavyChargeAttack(HeldSeconds, false);
+		return TryReleaseLightOrCharge(false);
 	case EMVActionInputPhase::Canceled:
-		return TryReleaseHeavyChargeAttack(HeldSeconds, true);
+		return TryReleaseLightOrCharge(true);
 	default:
 		return false;
 	}
@@ -784,7 +824,7 @@ bool UMVCombatComponent::ChooseTryCombatAction(const FGameplayTag ActionInputTag
 	if (ActionInputTag.MatchesTag(MVGameplayTags::Action_Input_Skill))
 	{
 		const EMVSkillSlot SkillSlot = MVCombatResolveSkillSlotFromInputTag(ActionInputTag);
-		if (SkillSlot == EMVSkillSlot::NONE || !SkillMap.Contains(SkillSlot))
+		if (!IsSkillSlotExecutable(SkillSlot))
 		{
 			// 알 수 없는 스킬 입력은 실행 대상이 아니거나 현재 장비에 등록되지 않은 스킬 입력은 즉시 소비
 			return true;
@@ -800,34 +840,9 @@ bool UMVCombatComponent::ChooseTryCombatAction(const FGameplayTag ActionInputTag
 
 		return TrySkillCombatAction(SkillSlot);
 	}
-	// Basic attack - Light attack, Heavy Attack, Charge Attack
-	else if(ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_LightAttack))
+	if (ActionInputTag == MVGameplayTags::Action_Input_LightAttack)
 	{
 		return TryBasicCombatAction(EMVCombatActionTypes::LightAttack);
-	}
-	else if (ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_HeavyAttack))
-	{
-		return TryBasicCombatAction(EMVCombatActionTypes::HeavyAttack);
-	}
-	else if (ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_HeavyChargeAttack))
-	{
-		return TryBasicCombatAction(EMVCombatActionTypes::HeavyAttack);
-	}
-	else if (ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_ChargeAttack))
-	{
-		if (ShouldSuppressChargeAttackInputForSprint())
-		{
-			const bool bCanStartSprintHeavyAttack = IsSprintAttackContext()
-				&& !bSprintContextualBasicAttackConsumed;
-			if (bCanStartSprintHeavyAttack)
-			{
-				return TryBasicCombatAction(EMVCombatActionTypes::HeavyAttack);
-			}
-
-			return true;
-		}
-
-		return TryBasicCombatAction(EMVCombatActionTypes::ChargeAttack);
 	}
 
 	return false;
@@ -835,117 +850,48 @@ bool UMVCombatComponent::ChooseTryCombatAction(const FGameplayTag ActionInputTag
 
 bool UMVCombatComponent::IsCombatActionInputTag(const FGameplayTag ActionInputTag) const
 {
-	return ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_LightAttack)
-		|| ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_HeavyAttack)
-		|| ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_HeavyChargeAttack)
-		|| ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_ChargeAttack)
+	return ActionInputTag == MVGameplayTags::Action_Input_LightAttack
 		|| ActionInputTag.MatchesTag(MVGameplayTags::Action_Input_Skill);
 }
 
-bool UMVCombatComponent::IsHeavyChargeActionInputTag(const FGameplayTag ActionInputTag) const
-{
-	return ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_HeavyChargeAttack)
-		|| ActionInputTag.MatchesTagExact(MVGameplayTags::Action_Input_HeavyAttack);
-}
-
-
-
-
 bool UMVCombatComponent::TryBasicAttack(
-	EMVCombatActionTypes InActionType,
-	FName StartSection)
+	const EMVCombatActionTypes ActionType, const FName StartSection,
+	const bool bForceTransition, const float BlendOutTime)
 {
-	FMVSkillEntry* ActionEntry = BasicAttackMap.Find(InActionType);
-
-	if (!ActionEntry)
+	FMVSkillEntry* Entry = BasicAttackMap.Find(ActionType);
+	if (!Entry)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("MVCombatComponent::TryBasicAttack - Action '%s' not found"), *MVCombatActionTypeToString(InActionType));
 		return false;
 	}
 
-	float CurrentTime = GetWorld()->GetTimeSeconds();
-
-	// Reset Basic Attack's Index and Start Attack
-	if (CurrentTime - LastBasicAttackedTime > ResetBasicAttackTime)
+	const double CurrentTime = GetWorld()->GetTimeSeconds();
+	if (!bForceTransition)
 	{
-		for (TPair<EMVCombatActionTypes, FMVSkillEntry>& Pair : BasicAttackMap)
-		{
-			FMVSkillEntry& CurrentEntry = Pair.Value;
-			CurrentEntry.ResetChain();
-		}
-		ActiveBasicAttackType = EMVCombatActionTypes::None;
-		ClearLastBasicAttackSwingDirection();
+		ResetExpiredBasicAttackChain(CurrentTime);
 	}
 
-	if (ActiveBasicAttackType != EMVCombatActionTypes::None && ActiveBasicAttackType != InActionType)
-	{
-		ResetOtherBasicAttackChains(InActionType);
-		ActionEntry->ResetChain();
-	}
+	const int32 OriginalStageIndex = Entry->CurrentChainStageIndex;
+	const int32 StageIndex = SelectBasicAttackStage(ActionType, *Entry);
+	Entry->CurrentChainStageIndex = StageIndex;
+	const FDataTableRowHandle RowHandle = Entry->GetCurrentActionRowHandle();
 
-	const int32 OriginalChainStageIndex = ActionEntry->CurrentChainStageIndex;
-	const int32 SelectedChainStageIndex = SelectBasicAttackChainStageForSwing(*ActionEntry);
-	ActionEntry->CurrentChainStageIndex = SelectedChainStageIndex;
-	const FDataTableRowHandle CurrentRowHandle = ActionEntry->GetCurrentActionRowHandle();
-
-	if (!CanConsumeActionCost(ActionEntry->GetCurrentSkillData()))
+	if (!CanConsumeActionCost(Entry->GetCurrentSkillData())
+		|| !TryStartActionWithAbility(*Entry, RowHandle, StartSection, bForceTransition, BlendOutTime))
 	{
-		ActionEntry->CurrentChainStageIndex = OriginalChainStageIndex;
+		Entry->CurrentChainStageIndex = OriginalStageIndex;
 		return false;
 	}
 
-	UE_LOG(
-		LogMVCombatComponent,
-		Log,
-		TEXT("TryBasicAttack: Action=%s Row=%s ChainStage=%d ChainActive=%s"),
-		*MVCombatActionTypeToString(InActionType),
-		*MVCombatRowHandleToString(CurrentRowHandle),
-		ActionEntry->CurrentChainStageIndex,
-		ActionEntry->bChainActive ? TEXT("true") : TEXT("false"));
-
-	if (ActionEntry->bChainActive)
-	{
-		if (TryStartActionWithAbility(*ActionEntry, CurrentRowHandle, StartSection))
-		{
-			UpdateLastBasicAttackSwingDirection(CurrentRowHandle);
-			ActionEntry->TryAdvanceChainStage(CurrentTime);
-			LastBasicAttackedTime = CurrentTime;
-			ActiveBasicAttackType = InActionType;
-			return true;
-		}
-		else
-		{
-			ActionEntry->CurrentChainStageIndex = OriginalChainStageIndex;
-			UE_LOG(LogTemp, Warning, TEXT("MVCombatComponent::TryBasicAttack - Failed to send data to ActionComponent for action '%s'"), *MVCombatActionTypeToString(InActionType));
-			return false;
-		}
-
-	}
-	else
-	{
-		if (TryStartActionWithAbility(*ActionEntry, CurrentRowHandle, StartSection))
-		{
-			UpdateLastBasicAttackSwingDirection(CurrentRowHandle);
-			ActionEntry->ActivateChain(CurrentTime);
-			ActionEntry->CurrentChainStageIndex = SelectedChainStageIndex;
-			ActionEntry->TryAdvanceChainStage(CurrentTime);
-			ResetOtherBasicAttackChains(InActionType);
-			ActiveBasicAttackType = InActionType;
-		}
-		else
-		{
-			ActionEntry->CurrentChainStageIndex = OriginalChainStageIndex;
-			UE_LOG(LogTemp, Warning, TEXT("MVCombatComponent::TryBasicAttack - Failed to send data to ActionComponent for action '%s'"), *MVCombatActionTypeToString(InActionType));
-			return false;
-		}
-	}
-		LastBasicAttackedTime = CurrentTime;
-		return true;
-
+	MarkBasicAttackChainStarted(*Entry, ActionType, StageIndex, CurrentTime);
+	UpdateLastBasicAttackSwingEndSide(RowHandle);
+	UE_LOG(LogMVCombatComponent, Log, TEXT("TryBasicAttack: Action=%s Row=%s ChainStage=%d"),
+		*MVCombatActionTypeToString(ActionType), *MVCombatRowHandleToString(RowHandle), StageIndex);
+	return true;
 }
 
 bool UMVCombatComponent::TrySkill(const EMVSkillSlot SkillSlot, FName StartSection)
 {
+	if (!IsSkillSlotExecutable(SkillSlot)) return false;
 	FMVSkillEntry* ActionEntry = SkillMap.Find(SkillSlot);
 	if (!ActionEntry)
 	{
@@ -978,6 +924,25 @@ bool UMVCombatComponent::TrySkill(const EMVSkillSlot SkillSlot, FName StartSecti
 		return bStarted;
 	};
 
+	// TODO(TempoChainTrace): Tempo 연계 확인용 임시 로그
+	if (ActionEntry->bIsChained)
+	{
+		const AMVCharacterBase* TraceOwner = Cast<AMVCharacterBase>(GetOwner());
+		const UMVActionComponent* TraceAction = TraceOwner ? TraceOwner->ActionComponent : nullptr;
+		UE_LOG(LogMVCombatComponent, Warning,
+			TEXT("[TempoChainTrace] TrySkill Slot=%d Stage=%d ChainActive=%d UntilEnd=%d WindowTimeValid=%d WindowOpen=%d ActionRunning=%d ActiveAction=%s.%s EntryTable=%s Rows=%s"),
+			static_cast<int32>(SkillSlot), ActionEntry->CurrentChainStageIndex, ActionEntry->bChainActive ? 1 : 0,
+			ActionEntry->bStageWindowUntilAbilityEnd ? 1 : 0, ActionEntry->IsInputWindowValid(CurrentTime) ? 1 : 0,
+			IsChainInputWindowOpen(*ActionEntry, CurrentTime) ? 1 : 0,
+			TraceAction && TraceAction->IsActionRunning() ? 1 : 0,
+			TraceAction ? *TraceAction->GetActiveActionTableName().ToString() : TEXT("None"),
+			TraceAction ? *TraceAction->GetActiveActionRowName().ToString() : TEXT("None"),
+			*MVCombatActionTableNameFromDataTable(ActionEntry->DataTable).ToString(),
+			*FString::JoinBy(ActionEntry->SkillRowNames, TEXT(","), [](const FName& Name) { return Name.ToString(); }));
+	}
+
+	ActionEntry->ExpireStageWindowIfNeeded(CurrentTime);
+
 	// Chain Is Active --> doing chaining actions
 	if (ActionEntry->bChainActive)
 	{
@@ -987,7 +952,7 @@ bool UMVCombatComponent::TrySkill(const EMVSkillSlot SkillSlot, FName StartSecti
 		}
 
 		// Input Window is expired
-		if (!ActionEntry->IsInputWindowValid(CurrentTime))
+		if (!IsChainInputWindowOpen(*ActionEntry, CurrentTime))
 		{
 			ActionEntry->ResetChain();
 			if (!ActionEntry->IsMainCooldownReady(CurrentTime))
@@ -997,7 +962,7 @@ bool UMVCombatComponent::TrySkill(const EMVSkillSlot SkillSlot, FName StartSecti
 
 			if (TryStartSkillStage(true))
 			{
-				ClearLastBasicAttackSwingDirection();
+				ClearLastBasicAttackSwingEndSide();
 				ActionEntry->ActivateChain(CurrentTime);
 
 				const FMVSkillDataTableColumn* RestartedSkillData = ActionEntry->GetCurrentSkillData();
@@ -1025,7 +990,7 @@ bool UMVCombatComponent::TrySkill(const EMVSkillSlot SkillSlot, FName StartSecti
 
 			if (TryStartSkillStage(false))
 			{
-				ClearLastBasicAttackSwingDirection();
+				ClearLastBasicAttackSwingEndSide();
 
 				const FMVSkillDataTableColumn* CurrentSkillData = ActionEntry->GetCurrentSkillData();
 
@@ -1051,7 +1016,7 @@ bool UMVCombatComponent::TrySkill(const EMVSkillSlot SkillSlot, FName StartSecti
 
 		if (TryStartSkillStage(true))
 		{
-			ClearLastBasicAttackSwingDirection();
+			ClearLastBasicAttackSwingEndSide();
 			ActionEntry->ActivateChain(CurrentTime);
 
 			const FMVSkillDataTableColumn* CurrentSkillData = ActionEntry->GetCurrentSkillData();
@@ -1075,7 +1040,7 @@ bool UMVCombatComponent::RegisterLaunchedProjectile(
 	AMVProjectileBase* Projectile,
 	UMVAbilityBase* SourceAbility)
 {
-	if (!IsValid(Projectile) ||
+	if (!ProjectileExecutionTracker || !IsValid(Projectile) ||
 		!IsValid(SourceAbility) ||
 		CurrentAbilityInstance.Get() != SourceAbility ||
 		!SourceAbility->bAbilityActive ||
@@ -1091,146 +1056,51 @@ bool UMVCombatComponent::RegisterLaunchedProjectile(
 		return false;
 	}
 
-	FMVProjectileExecutionRecord* Record = ProjectileExecutions.Find(CurrentAttackInstanceId);
-
-	if (Record)
-	{
-		if (Record->SourceAbility.Get() != SourceAbility ||
-			!IsValid(Record->ExecutionAbility.Get()) ||
-			Record->SourceLifeId != CurrentLifeId ||
-			Record->bActionEnded ||
-			Record->ActiveProjectiles.Contains(Projectile))
-		{
-			return false;
-		}
-	}
-	else
-	{
-		// 원본 Ability가 다음 공격에서 다시 준비되기 전에 실행 값을 복사한다.
-		UMVAbilityBase* ExecutionAbility = NewObject<UMVAbilityBase>(this);
-		if (!IsValid(ExecutionAbility))
-		{
-			return false;
-		}
-
-		ExecutionAbility->SetOwner(this);
-		ExecutionAbility->AbilityData = SourceAbility->AbilityData;
-		ExecutionAbility->SetAttackInstanceId(CurrentAttackInstanceId);
-		ExecutionAbility->SetExecutionSource(
-			SourceAbility->GetSourceSkillIndex(),
-			SourceAbility->GetSourceWeaponItemTag());
-		ExecutionAbility->ConsumedMPThisExecution =
-			SourceAbility->GetConsumedMPThisExecution();
-		ExecutionAbility->bAbilityCostConsumed =
-			SourceAbility->bAbilityCostConsumed;
-		ExecutionAbility->HitLaunchData =
-			SourceAbility->GetHitLaunchData();
-
-		Record = &ProjectileExecutions.FindOrAdd(CurrentAttackInstanceId);
-		Record->SourceAbility = SourceAbility;
-		Record->ExecutionAbility = ExecutionAbility;
-		Record->SourceRowHandle = CurrentAbilityRowHandle;
-		Record->SourceSkillSlot = CurrentPreparedSkillSlot;
-		Record->SourceChainStageIndex = CurrentPreparedChainStageIndex;
-		Record->SourceSlotRevision = CurrentPreparedSlotRevision;
-		Record->SourceSkillUseId = CurrentPreparedSkillUseId;
-		Record->SourceLifeId = CurrentLifeId;
-		Record->SourceWeaponItemTag = SourceAbility->GetSourceWeaponItemTag();
-		Record->PassiveActivationId = CurrentAttackPassiveActivationId;
-		Record->bWasBasicAttack = IsBasicAttackAbility(SourceAbility);
-		Record->bWasRSkill = IsCurrentAbilityRSkill();
-
-	}
-
-	Record->ActiveProjectiles.Add(Projectile);
-
-	Projectile->OnProjectileHit.AddUniqueDynamic(
-		this, &UMVCombatComponent::HandleRegisteredProjectileHit);
-	Projectile->OnProjectileFinished.AddUniqueDynamic(
-		this, &UMVCombatComponent::HandleRegisteredProjectileFinished);
-	return true;
+	FMVProjectileExecutionRecord Source;
+	Source.SourceAbility = SourceAbility;
+	Source.SourceSkillSlot = CurrentPreparedSkillSlot;
+	Source.SourceChainStageIndex = CurrentPreparedChainStageIndex;
+	Source.SourceSlotRevision = CurrentPreparedSlotRevision;
+	Source.SourceSkillUseId = CurrentPreparedSkillUseId;
+	Source.SourceLifeId = CurrentLifeId;
+	Source.SourceWeaponItemTag = SourceAbility->GetSourceWeaponItemTag();
+	Source.PassiveActivationId = CurrentAttackPassiveActivationId;
+	Source.bWasBasicAttack = IsBasicAttackAbility(SourceAbility);
+	Source.bWasRSkill = IsCurrentAbilityRSkill();
+	return ProjectileExecutionTracker->Register(Projectile, Source);
 }
 
-void UMVCombatComponent::HandleRegisteredProjectileHit(
-	AMVProjectileBase* Projectile,
-	const FMVResolvedHitData& HitData)
+const FMVProjectileExecutionRecord* UMVCombatComponent::FindProjectileExecution(int32 AttackInstanceId) const
 {
-	if (!IsValid(Projectile) ||
-		HitData.AttackInstanceId != Projectile->GetAttackInstanceId() ||
-		HitData.Attacker.Get() != GetOwner())
-	{
-		return;
-	}
-
-	FMVProjectileExecutionRecord* Record = ProjectileExecutions.Find(HitData.AttackInstanceId);
-	if (Record && Record->ActiveProjectiles.Contains(Projectile))
-	{
-		Record->bHadActivatedProjectile |= Projectile->WasEverActivated();
-		Record->bHadHit = true;
-	}
-}
-
-void UMVCombatComponent::HandleRegisteredProjectileFinished(
-	AMVProjectileBase* Projectile,
-	int32 AttackInstanceId)
-{
-	FMVProjectileExecutionRecord* Record = ProjectileExecutions.Find(AttackInstanceId);
-	if (!Record)
-	{
-		return;
-	}
-
-	if (Projectile)
-	{
-		Record->bHadActivatedProjectile |= Projectile->WasEverActivated();
-	}
-	Record->ActiveProjectiles.Remove(Projectile);
-	FinalizeProjectileExecution(AttackInstanceId);
+	return ProjectileExecutionTracker ? ProjectileExecutionTracker->Find(AttackInstanceId) : nullptr;
 }
 
 void UMVCombatComponent::CloseProjectileExecution(int32 AttackInstanceId)
 {
-	FMVProjectileExecutionRecord* Record = ProjectileExecutions.Find(AttackInstanceId);
-	if (!Record)
+	if (ProjectileExecutionTracker)
 	{
-		return;
+		ProjectileExecutionTracker->CloseAction(AttackInstanceId);
 	}
-
-	Record->bActionEnded = true;
-	FinalizeProjectileExecution(AttackInstanceId);
 }
 
-void UMVCombatComponent::FinalizeProjectileExecution(int32 AttackInstanceId)
+void UMVCombatComponent::HandleTrackedProjectileMiss(const FMVProjectileExecutionRecord& Record)
 {
-	FMVProjectileExecutionRecord* Record = ProjectileExecutions.Find(AttackInstanceId);
-	if (!Record || !Record->bActionEnded || !Record->ActiveProjectiles.IsEmpty())
+	UMVAbilityBase* MissedAbility = Record.ExecutionAbility.Get();
+	const AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
+	const UMVWeaponComponent* Weapon = IsValid(OwnerCharacter)
+		? OwnerCharacter->WeaponComponent.Get()
+		: nullptr;
+	const FGameplayTag EquippedWeaponItemTag = IsValid(Weapon)
+		? Weapon->GetEquippedWeaponState().ItemTag
+		: FGameplayTag();
+
+	if (IsValid(MissedAbility) &&
+		Record.SourceLifeId == CurrentLifeId &&
+		IsValid(StatComponent.Get()) && !StatComponent->IsDead() &&
+		EquippedWeaponItemTag == Record.SourceWeaponItemTag)
 	{
-		return;
+		OnAttackMissed.Broadcast(MissedAbility);
 	}
-
-	if (Record->bMissPending && Record->bHadActivatedProjectile && !Record->bHadHit && !Record->bMissNotified)
-	{
-		Record->bMissNotified = true;
-
-		UMVAbilityBase* MissedAbility = Record->ExecutionAbility.Get();
-		const AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
-		const UMVWeaponComponent* Weapon = IsValid(OwnerCharacter)
-			? OwnerCharacter->WeaponComponent.Get()
-			: nullptr;
-		const FGameplayTag EquippedWeaponItemTag = IsValid(Weapon)
-			? Weapon->GetEquippedWeaponState().ItemTag
-			: FGameplayTag();
-
-		if (IsValid(MissedAbility) &&
-			Record->SourceLifeId == CurrentLifeId &&
-			IsValid(StatComponent.Get()) && !StatComponent->IsDead() &&
-			EquippedWeaponItemTag == Record->SourceWeaponItemTag)
-		{
-			OnAttackMissed.Broadcast(MissedAbility);
-		}
-	}
-
-	ProjectileExecutions.Remove(AttackInstanceId);
 }
 
 void UMVCombatComponent::NotifyProjectileAbilityStarted(const UMVAbilityBase* StartedAbility)
@@ -1246,9 +1116,49 @@ void UMVCombatComponent::NotifyProjectileAbilityStarted(const UMVAbilityBase* St
 	}
 }
 
+bool UMVCombatComponent::BeginAbilityFollowUp(const UMVAbilityBase* Ability)
+{
+	if (!IsValid(Ability) || CurrentAbilityInstance.Get() != Ability || !Ability->bAbilityActive
+		|| Ability->GetAttackInstanceId() == INDEX_NONE
+		|| Ability->GetAttackInstanceId() != CurrentAttackInstanceId
+		|| !bCurrentAbilityAwaitingCompletion || CurrentAttackLifeId != CurrentLifeId)
+	{
+		return false;
+	}
+
+	FollowUpAttackInstanceId = CurrentAttackInstanceId;
+	return true;
+}
+
+bool UMVCombatComponent::IsAbilityFollowUpActive(const UMVAbilityBase* Ability, int32 AttackInstanceId) const
+{
+	return AttackInstanceId != INDEX_NONE
+		&& FollowUpAttackInstanceId == AttackInstanceId
+		&& CurrentAttackInstanceId == AttackInstanceId
+		&& CurrentAbilityInstance.Get() == Ability;
+}
+
+bool UMVCombatComponent::IsChainInputWindowOpen(const FMVSkillEntry& Entry, const float CurrentTime) const
+{
+	return Entry.IsInputWindowValid(CurrentTime);
+}
+
+void UMVCombatComponent::FinishAbilityFollowUp(const UMVAbilityBase* Ability, int32 AttackInstanceId)
+{
+	if (IsAbilityFollowUpActive(Ability, AttackInstanceId))
+	{
+		FollowUpAttackInstanceId = INDEX_NONE;
+		HandleAbilityEnded(Ability);
+	}
+}
+
 void UMVCombatComponent::HandleAbilityEnded(const UMVAbilityBase* EndedAbility)
 {
-	if (!EndedAbility || !GetWorld())
+	if (EndedAbility && EndedAbility == ActivePassiveAbilityInstance.Get())
+	{
+		OnActivePassiveChanged.Broadcast();
+	}
+	if (!EndedAbility || !GetWorld() || IsAbilityFollowUpActive(EndedAbility, EndedAbility->GetAttackInstanceId()))
 	{
 		return;
 	}
@@ -1273,7 +1183,21 @@ void UMVCombatComponent::HandleAbilityEnded(const UMVAbilityBase* EndedAbility)
 		{
 			if (Pair.Value.ContainsAbility(EndedAbility))
 			{
-				Pair.Value.StartPostAbilityResetWindow(CurrentTime);
+				FMVSkillEntry& Entry = Pair.Value;
+				// Tempo 연계: 직전 단계 어빌리티가 끝난 순간부터 StageWindowAfterEnd초 동안 다음 단계를 받는다.
+				// 다음 단계로 넘어가며 이전 단계가 끝나는 경우는 이미 새 단계 창(무기한)이 열려 있으므로 덮지 않는다.
+				// 마지막 단계 쿨다운은 TryAdvanceChainStage가 첫 단계 시작 기준으로 이미 걸었다.
+				if (!Entry.bStageWindowUntilAbilityEnd)
+				{
+					Entry.StartPostAbilityResetWindow(CurrentTime);
+				}
+				else if (Entry.bChainActive
+					&& Entry.AbilityInstances.IsValidIndex(Entry.CurrentChainStageIndex - 1)
+					&& Entry.AbilityInstances[Entry.CurrentChainStageIndex - 1].Get() == EndedAbility)
+				{
+					Entry.InputWindowCloseTime = CurrentTime + FMath::Max(0.0f, Entry.StageWindowAfterEnd);
+					Entry.LastStageActivationTime = CurrentTime;
+				}
 				bHandledAbility = true;
 				break;
 			}
@@ -1288,30 +1212,17 @@ void UMVCombatComponent::HandleAbilityEnded(const UMVAbilityBase* EndedAbility)
 
 	if (bHandledAbility && CurrentAbilityInstance.Get() == EndedAbility)
 	{
-		FMVProjectileExecutionRecord* ProjectileRecord =
-			ProjectileExecutions.Find(EndedAbility->GetAttackInstanceId());
-		const bool bOwnProjectileExecution =
-			ProjectileRecord &&
-			ProjectileRecord->SourceAbility.Get() == EndedAbility;
-
 		if (bCurrentAbilityAwaitingCompletion
 			&& EndedAbility->bAbilityCostConsumed
 			&& !bCurrentAbilityHitConfirmed
 			&& CurrentAttackLifeId == CurrentLifeId
 			&& IsValid(StatComponent.Get()) && !StatComponent->IsDead())
 		{
-			if (bOwnProjectileExecution)
+			const bool bProjectileMissQueued = ProjectileExecutionTracker &&
+				ProjectileExecutionTracker->QueueMiss(EndedAbility->GetAttackInstanceId(), EndedAbility);
+			if (!bProjectileMissQueued && !Cast<UMVProjectileAbility>(EndedAbility))
 			{
-				ProjectileRecord->bMissPending = true;
-			}
-			else
-			{
-				// 투사체가 하나도 활성화되지 못한 시도는 적을 빗맞힌 공격이 아니다.
-				if (!Cast<UMVProjectileAbility>(EndedAbility))
-				{
-					OnAttackMissed.Broadcast(
-						const_cast<UMVAbilityBase*>(EndedAbility));
-				}
+				OnAttackMissed.Broadcast(const_cast<UMVAbilityBase*>(EndedAbility));
 			}
 		}
 
@@ -1329,8 +1240,8 @@ void UMVCombatComponent::HandleHitResolved(const FMVResolvedHitData& HitData)
 	AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
 	const bool bCurrentAttackHit = IsCurrentAttackHit(HitData);
 
-	FMVProjectileExecutionRecord* ProjectileRecord =
-		ProjectileExecutions.Find(HitData.AttackInstanceId);
+	const FMVProjectileExecutionRecord* ProjectileRecord =
+		FindProjectileExecution(HitData.AttackInstanceId);
 
 	if (!bCurrentAttackHit && !ProjectileRecord)
 	{
@@ -1358,9 +1269,9 @@ void UMVCombatComponent::HandleHitResolved(const FMVResolvedHitData& HitData)
 		bProjectileExecution
 			? ProjectileRecord->SourceAbility
 			: TWeakObjectPtr<UMVAbilityBase>();
-	const int32 ProjectileSourceSkillIndex = bProjectileExecution
-		? EventAbility->GetSourceSkillIndex()
-		: INDEX_NONE;
+	const EMVSkillSlot ProjectileSourceSkillSlot = bProjectileExecution
+		? ProjectileRecord->SourceSkillSlot
+		: EMVSkillSlot::NONE;
 	const int32 ProjectileSourceChainStageIndex = bProjectileExecution
 		? ProjectileRecord->SourceChainStageIndex
 		: INDEX_NONE;
@@ -1382,7 +1293,7 @@ void UMVCombatComponent::HandleHitResolved(const FMVResolvedHitData& HitData)
 	// 이벤트가 다른 액션을 시작하더라도 이 공격의 적중 여부를 먼저 고정한다.
 	if (ProjectileRecord)
 	{
-		ProjectileRecord->bHadHit = true;
+		ProjectileExecutionTracker->MarkHit(HitData.AttackInstanceId);
 	}
 	if (bCurrentAttackHit)
 	{
@@ -1424,11 +1335,12 @@ void UMVCombatComponent::HandleHitResolved(const FMVResolvedHitData& HitData)
 		return;
 	}
 
+	const float CurrentTime = GetWorld()->GetTimeSeconds();
+	FMVSkillEntry* HitSkillEntry = nullptr;
 	if (bProjectileExecution)
 	{
 		if (HitData.AttackInstanceId != CurrentAttackInstanceId ||
-			ProjectileSourceSkillIndex < 0 ||
-			ProjectileSourceSkillIndex >= MVCombatSkillSlots::Count ||
+			!MVCombatIsActiveSkillSlot(ProjectileSourceSkillSlot) ||
 			ProjectileSourceChainStageIndex == INDEX_NONE ||
 			!IsValid(ProjectileSourceAbility.Get()) ||
 			!IsValid(OwnerCharacter))
@@ -1446,49 +1358,41 @@ void UMVCombatComponent::HandleHitResolved(const FMVResolvedHitData& HitData)
 		{
 			return;
 		}
-	}
-	else if (!IsCurrentAttackHit(HitData))
-	{
-		return;
-	}
 
-	const float CurrentTime = GetWorld()->GetTimeSeconds();
-
-	for (TPair<EMVSkillSlot, FMVSkillEntry>& Pair : SkillMap)
-	{
-		FMVSkillEntry& SkillEntry = Pair.Value;
-
-		if (bProjectileExecution)
-		{
-			if (Pair.Key != MVCombatLegacySkillIndexToSlot(ProjectileSourceSkillIndex) ||
-				SkillEntry.CurrentChainStageIndex !=
-					ProjectileSourceChainStageIndex ||
-				SkillEntry.GetCurrentAbility() != ProjectileSourceAbility.Get() ||
-				!SkillEntry.IsInputWindowValid(CurrentTime))
-			{
-				continue;
-			}
-		}
-		else if (SkillEntry.GetCurrentAbility() != CurrentAbilityInstance)
-		{
-			continue;
-		}
-
-		const FMVSkillDataTableColumn* CurrentSkillData = SkillEntry.GetCurrentSkillData();
-
-		if (!CurrentSkillData ||
-			CurrentSkillData->ChainAdvancePolicy !=
-				EMVChainAdvancePolicy::OnHitConfirmed ||
-			SkillEntry.bCurrentStageHitConfirmed)
+		HitSkillEntry = SkillMap.Find(ProjectileSourceSkillSlot);
+		if (!HitSkillEntry ||
+			HitSkillEntry->CurrentChainStageIndex != ProjectileSourceChainStageIndex ||
+			HitSkillEntry->GetCurrentAbility() != ProjectileSourceAbility.Get() ||
+			!HitSkillEntry->IsInputWindowValid(CurrentTime))
 		{
 			return;
 		}
+	}
+	else if (IsCurrentAttackHit(HitData))
+	{
+		for (TPair<EMVSkillSlot, FMVSkillEntry>& Pair : SkillMap)
+		{
+			if (Pair.Value.GetCurrentAbility() == CurrentAbilityInstance)
+			{
+				HitSkillEntry = &Pair.Value;
+				break;
+			}
+		}
+	}
 
-		SkillEntry.bCurrentStageHitConfirmed = true;
-		SkillEntry.TryAdvanceChainStage(CurrentTime);
+	if (!HitSkillEntry)
+	{
 		return;
 	}
 
+	const FMVSkillDataTableColumn* CurrentSkillData = HitSkillEntry->GetCurrentSkillData();
+	if (CurrentSkillData &&
+		CurrentSkillData->ChainAdvancePolicy == EMVChainAdvancePolicy::OnHitConfirmed &&
+		!HitSkillEntry->bCurrentStageHitConfirmed)
+	{
+		HitSkillEntry->bCurrentStageHitConfirmed = true;
+		HitSkillEntry->TryAdvanceChainStage(CurrentTime);
+	}
 }
 
 void UMVCombatComponent::HandleHitDeliveryFinished(
@@ -1500,7 +1404,7 @@ void UMVCombatComponent::HandleHitDeliveryFinished(
 		return;
 	}
 
-	const FMVProjectileExecutionRecord* ProjectileRecord = ProjectileExecutions.Find(HitData.AttackInstanceId);
+	const FMVProjectileExecutionRecord* ProjectileRecord = FindProjectileExecution(HitData.AttackInstanceId);
 
 	if (ProjectileRecord)
 	{
@@ -1534,7 +1438,8 @@ bool UMVCombatComponent::IsCurrentAttackHit(
 		&& bCurrentAbilityAwaitingCompletion
 		&& CurrentAttackLifeId == CurrentLifeId
 		&& IsValid(CurrentAbilityInstance.Get())
-		&& CurrentAbilityInstance->bAbilityActive
+		&& (CurrentAbilityInstance->bAbilityActive ||
+			IsAbilityFollowUpActive(CurrentAbilityInstance.Get(), HitData.AttackInstanceId))
 		&& HitData.AttackInstanceId != INDEX_NONE
 		&& HitData.AttackInstanceId == CurrentAttackInstanceId;
 }
@@ -1552,7 +1457,7 @@ bool UMVCombatComponent::IsAttackFromCurrentPassiveActivation(
 	}
 
 	const FMVProjectileExecutionRecord* ProjectileRecord =
-		ProjectileExecutions.Find(HitData.AttackInstanceId);
+		FindProjectileExecution(HitData.AttackInstanceId);
 	if (ProjectileRecord)
 	{
 		return ProjectileRecord->SourceLifeId == CurrentLifeId
@@ -1580,7 +1485,7 @@ bool UMVCombatComponent::IsAttackFromCurrentPassiveActivation(
 	}
 
 	const FMVProjectileExecutionRecord* ProjectileRecord =
-		ProjectileExecutions.Find(Ability->GetAttackInstanceId());
+		FindProjectileExecution(Ability->GetAttackInstanceId());
 	if (ProjectileRecord)
 	{
 		const AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
@@ -1609,7 +1514,7 @@ bool UMVCombatComponent::IsBasicAttackAbility(const UMVAbilityBase* Ability) con
 	}
 
 	const FMVProjectileExecutionRecord* ProjectileRecord =
-		ProjectileExecutions.Find(Ability->GetAttackInstanceId());
+		FindProjectileExecution(Ability->GetAttackInstanceId());
 	if (ProjectileRecord &&
 		ProjectileRecord->ExecutionAbility.Get() == Ability)
 	{
@@ -1655,7 +1560,7 @@ bool UMVCombatComponent::CanApplyOutgoingAttackModifiers(const FMVResolvedHitDat
 	}
 
 	const FMVProjectileExecutionRecord* ProjectileRecord =
-		ProjectileExecutions.Find(HitData.AttackInstanceId);
+		FindProjectileExecution(HitData.AttackInstanceId);
 
 	if (ProjectileRecord)
 	{
@@ -1712,24 +1617,19 @@ void UMVCombatComponent::HandleActionEnded(
 	const FName ActionRowName,
 	const bool /*bInterrupted*/)
 {
-	if (HeavyChargeAttackState.bActive
-		&& ActionTableName == HeavyChargeAttackState.ChargeActionTableName
-		&& ActionRowName == HeavyChargeAttackState.ChargeRowHandle.RowName)
-	{
-		ResetHeavyChargeAttackState();
-	}
-
 	if (!IsCurrentAbilityAction(ActionTableName, ActionRowName))
 	{
 		return;
 	}
 
 	UMVAbilityBase* EndedAbility = CurrentAbilityInstance.Get();
+	const int32 EndedAttackId = CurrentAttackInstanceId;
 	if (EndedAbility && EndedAbility->bAbilityActive)
 	{
 		IMVAbilityInterface::Execute_EndAbility(EndedAbility);
 	}
 
+	FinishAbilityFollowUp(EndedAbility, EndedAttackId);
 	if (bCurrentAbilityAwaitingCompletion && CurrentAbilityInstance.Get() == EndedAbility)
 	{
 		HandleAbilityEnded(EndedAbility);
@@ -1757,15 +1657,19 @@ void UMVCombatComponent::RefreshActionMaps()
 
 void UMVCombatComponent::ResetBasicAttackMap()
 {
+	CancelChargePreparation();
 	BasicAttackMap.Reset();
-	ActiveBasicAttackType = EMVCombatActionTypes::None;
+	LightChargeInputState = EMVCombatLightChargeInputState::None;
+	NextLightStageIndex = 0;
+	NextChargeStageIndex = 0;
+	LastBasicAttackActionType = EMVCombatActionTypes::None;
 	LastBasicAttackedTime = 0.0;
 	bSprintContextualBasicAttackConsumed = false;
 	bWasSprintAttackContextActive = false;
 	ConsumedDodgeContextActionInstanceId = INDEX_NONE;
 	PendingDodgeContextActionInstanceId = INDEX_NONE;
-	ClearLastBasicAttackSwingDirection();
-	ResetHeavyChargeAttackState();
+	ClearPendingDodgeTapAttack();
+	ClearLastBasicAttackSwingEndSide();
 
 	const AActor* Owner = GetOwner();
 	const UMVWeaponComponent* WeaponComponent = Owner
@@ -1780,11 +1684,10 @@ void UMVCombatComponent::ResetBasicAttackMap()
 	const EMVCombatActionTypes TypeArray[] =
 	{
 		EMVCombatActionTypes::LightAttack,
-		EMVCombatActionTypes::DodgeLightAttack,
+		EMVCombatActionTypes::RollLightAttack,
+		EMVCombatActionTypes::DirectionalStepLightAttack,
+		EMVCombatActionTypes::BackstepLightAttack,
 		EMVCombatActionTypes::SprintLightAttack,
-		EMVCombatActionTypes::HeavyAttack,
-		EMVCombatActionTypes::DodgeHeavyAttack,
-		EMVCombatActionTypes::SprintHeavyAttack,
 		EMVCombatActionTypes::ChargeAttack
 	};
 
@@ -1875,8 +1778,6 @@ void UMVCombatComponent::RefreshSkillSlot(const EMVSkillSlot SkillSlot)
 		return;
 	}
 
-	SkillMap.Remove(SkillSlot);
-
 	if (!WeaponComponent)
 	{
 		UE_LOG(LogMVCombatComponent, Warning, TEXT("RefreshSkillSlot: WeaponComponent not found."));
@@ -1885,6 +1786,7 @@ void UMVCombatComponent::RefreshSkillSlot(const EMVSkillSlot SkillSlot)
 
 	if (!WeaponComponent->GetEquippedSkillRow(CurrentWeaponStyle, SkillSlot, SkillRowHandle))
 	{
+		SkillMap.Remove(SkillSlot);
 		UE_LOG(
 			LogMVCombatComponent,
 			Verbose,
@@ -1895,7 +1797,7 @@ void UMVCombatComponent::RefreshSkillSlot(const EMVSkillSlot SkillSlot)
 	}
 
 	FMVSkillEntry SkillEntry;
-	if (!BuildSkillEntryFromRowHandle(SkillRowHandle, SkillEntry))
+	if (!PrepareSelectedSkillEntry(SkillRowHandle, SkillEntry))
 	{
 		UE_LOG(
 			LogMVCombatComponent,
@@ -1929,68 +1831,80 @@ void UMVCombatComponent::ChangeWeapon(EMVEquippedStyle NewStyle)
 
 bool UMVCombatComponent::BuildSkillEntryFromRowHandle(const FDataTableRowHandle& StartingRowHandle, FMVSkillEntry& OutEntry)
 {
-	if (!IsValidSkillActionRowHandle(StartingRowHandle, TEXT("BuildSkillEntryFromRowHandle")))
+	OutEntry = {};
+	TArray<FName> Rows;
+	if (!MVSkillExecutionData::ValidateDefinition(StartingRowHandle, Rows, false)) return false;
+	FMVSkillEntry Prepared;
+	Prepared.DataTable = const_cast<UDataTable*>(StartingRowHandle.DataTable.Get());
+	for (const FName Name : Rows)
 	{
-		return false;
+		const auto* Row = StartingRowHandle.DataTable->FindRow<FMVSkillDataTableColumn>(Name, TEXT("BuildSkillEntry"), false);
+		UMVAbilityBase* Ability = NewObject<UMVAbilityBase>(this, Row->AbilityReference);
+		if (!Ability) return false;
+		Ability->SetOwner(this);
+		Ability->InitAbility(*Row);
+		Prepared.AbilityInstances.Add(Ability);
+		Prepared.SkillRowNames.Add(Name);
+		if (Prepared.AbilityInstances.Num() == 1) Prepared.MainCooldownDuration = Row->CooldownDuration;
 	}
-
-	OutEntry = FMVSkillEntry();
-	OutEntry.DataTable = const_cast<UDataTable*>(StartingRowHandle.DataTable.Get());
-
-	const UDataTable* CurrentDT = StartingRowHandle.DataTable.Get();
-	FName CurrentName = StartingRowHandle.RowName;
-	int32 ChainLength = 0;
-	int32 MaxChainLength = 100;
-
-	while (!CurrentName.IsNone() && ChainLength < MaxChainLength)
+	Prepared.bIsChained = Prepared.AbilityInstances.Num() > 1;
+	if (Prepared.bIsChained)
 	{
-		FMVSkillDataTableColumn* RowData = CurrentDT->FindRow<FMVSkillDataTableColumn>(CurrentName, TEXT("BuildSkillEntryFromRowHandle"));
-		if (!RowData || !RowData->AbilityReference)
+		const TObjectPtr<UMVAbilityBase>* TempoEntry = Prepared.AbilityInstances.FindByPredicate(
+			[](const TObjectPtr<UMVAbilityBase>& Ability) { return Cast<UMVTempoAbility>(Ability.Get()) != nullptr; });
+		if (const UMVTempoAbility* Tempo = TempoEntry ? Cast<UMVTempoAbility>(TempoEntry->Get()) : nullptr)
 		{
-			UE_LOG(LogTemp, Warning, TEXT("MVCombatComponent::BuildSkillEntryFromRowHandle - Invalid row '%s'"), *CurrentName.ToString());
-			break;
+			Prepared.bStageWindowUntilAbilityEnd = true;
+			Prepared.StageWindowAfterEnd = Tempo->ChainStageWindow;
+			Prepared.MainCooldownDuration = Tempo->ChainCooldown;
 		}
-
-		if (ChainLength == 0)
-		{
-			OutEntry.MainCooldownDuration = RowData->CooldownDuration;
-		}
-
-		// Create ability instance
-		UMVAbilityBase* AbilityInstance = NewObject<UMVAbilityBase>(this, RowData->AbilityReference);
-		if (AbilityInstance)
-		{
-			AbilityInstance->SetOwner(this);
-			AbilityInstance->InitAbility(*RowData);
-			OutEntry.AbilityInstances.Add(AbilityInstance);
-			OutEntry.SkillRowNames.Add(CurrentName);
-		}
-		else
-		{
-			UE_LOG(LogTemp, Warning, TEXT("MVCombatComponent::BuildSkillEntryFromRowHandle - Failed to create ability for row '%s'"), *CurrentName.ToString());
-			break;
-		}
-
-		// Move to next row in chain
-		if (RowData->bIsChained && !RowData->NextChainName.IsNone())
-		{
-			CurrentName = RowData->NextChainName;
-		}
-		else
-		{
-			CurrentName = NAME_None;
-		}
-
-		ChainLength++;
 	}
+	OutEntry = MoveTemp(Prepared);
+	return true;
+}
 
-	if (!CurrentName.IsNone() && ChainLength >= MaxChainLength)
+bool UMVCombatComponent::PrepareSelectedSkillEntry(const FDataTableRowHandle& Row, FMVSkillEntry& OutEntry)
+{
+	OutEntry = {};
+	TArray<FName> Rows;
+	if (!MVSkillExecutionData::ValidateDefinition(Row, Rows)) return false;
+	const auto* Data = Row.DataTable->FindRow<FMVSkillDataTableColumn>(Row.RowName, TEXT("PrepareSelectedSkill"), false);
+	if (Data->ImplementationState == EMVSkillImplementationState::Prototype)
 	{
-		UE_LOG(LogTemp, Warning, TEXT("MVCombatComponent::BuildSkillEntryFromRowHandle - Chain exceeded max length. StartRow='%s'"), *StartingRowHandle.RowName.ToString());
+		OutEntry.ImplementationState = EMVSkillImplementationState::Prototype;
+		OutEntry.DataTable = const_cast<UDataTable*>(Row.DataTable.Get());
+		OutEntry.SkillRowNames.Add(Row.RowName);
+		return true;
 	}
+	return BuildSkillEntryFromRowHandle(Row, OutEntry);
+}
 
-	OutEntry.bIsChained = OutEntry.AbilityInstances.Num() > 1;
-	return OutEntry.AbilityInstances.Num() > 0;
+bool UMVCombatComponent::IsSkillSlotExecutable(const EMVSkillSlot Slot) const
+{
+	const auto* Entry = SkillMap.Find(Slot);
+	const auto* Data = Entry ? Entry->GetCurrentSkillData() : nullptr;
+	return MVCombatIsActiveSkillSlot(Slot) && Entry && Entry->ImplementationState == EMVSkillImplementationState::Ready
+		&& Data && Data->ImplementationState == EMVSkillImplementationState::Ready && Data->bEnabled && Entry->GetCurrentAbility();
+}
+
+EMVSkillSelectionStatus UMVCombatComponent::TryReplaceSkillSlot(const EMVSkillSlot Slot, const FDataTableRowHandle& Row)
+{
+	if (!MVCombatIsActiveSkillSlot(Slot)) return EMVSkillSelectionStatus::InvalidCandidate;
+	const auto* Existing = SkillMap.Find(Slot);
+	if (Existing && Existing->DataTable == Row.DataTable && !Existing->SkillRowNames.IsEmpty() && Existing->SkillRowNames[0] == Row.RowName)
+		return EMVSkillSelectionStatus::Unchanged;
+	const auto* Character = Cast<AMVCharacterBase>(GetOwner());
+	if ((Character && Character->ActionComponent && Character->ActionComponent->IsActionRunning())
+		|| (CurrentPreparedSkillSlot == Slot && bCurrentAbilityAwaitingCompletion)) return EMVSkillSelectionStatus::ActionRunning;
+	const float Time = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0f;
+	if (Existing && !Existing->IsMainCooldownReady(Time)) return EMVSkillSelectionStatus::CooldownActive;
+	if (Existing && Existing->bChainActive && IsChainInputWindowOpen(*Existing, Time)) return EMVSkillSelectionStatus::ChainActive;
+	if (ProjectileExecutionTracker && ProjectileExecutionTracker->HasPendingSkillSlot(Slot)) return EMVSkillSelectionStatus::ProjectilePending;
+	FMVSkillEntry Prepared;
+	if (!PrepareSelectedSkillEntry(Row, Prepared)) return EMVSkillSelectionStatus::InvalidExecutionData;
+	Prepared.LoadoutRevision = ++NextSkillSlotRevision;
+	SkillMap.Add(Slot, MoveTemp(Prepared));
+	return EMVSkillSelectionStatus::Changed;
 }
 
 bool UMVCombatComponent::IsValidSkillActionRowHandle(const FDataTableRowHandle& RowHandle, const TCHAR* Context) const
@@ -2057,6 +1971,10 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 	}
 
 	UMVInputManagerComponent* InputManager = Owner->InputManagerComponent;
+	if (UMVAbilityBase* Ability = ActionEntry.GetCurrentAbility(); Ability && !Ability->CanActivateAbility())
+	{
+		return false;
+	}
 	const bool bRecoveryOpen = InputManager ? InputManager->IsRecoveryEscapeWindowOpen() : true;
 	const bool bIsActionRunning = ActionComponent->IsActionRunning();
 	const bool bCanInterrupt = ActionComponent->CanInterruptActiveAction();
@@ -2064,7 +1982,11 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 	const FMVSkillDataTableColumn* SpeedRow =
 		RowHandle.DataTable->FindRow<FMVSkillDataTableColumn>(
 			RowHandle.RowName, TEXT("TryStartActionWithAbility"), false);
-	const bool bUseAttackSpeed = SpeedRow && SpeedRow->bUseAttackSpeed;
+	if (!SpeedRow || SpeedRow->ImplementationState != EMVSkillImplementationState::Ready || !SpeedRow->bEnabled)
+	{
+		return false;
+	}
+	const bool bUseAttackSpeed = SpeedRow->bUseAttackSpeed;
 
 	const auto GetPlayRateMultiplier = [this, bUseAttackSpeed]() -> float
 	{
@@ -2085,6 +2007,7 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 		if (PreviousAbilityInstance && PreviousAbilityInstance->Implements<UMVAbilityInterface>())
 		{
 			IMVAbilityInterface::Execute_EndAbility(PreviousAbilityInstance);
+			FinishAbilityFollowUp(PreviousAbilityInstance, PreviousAbilityInstance->GetAttackInstanceId());
 			CloseProjectileExecution(PreviousAbilityInstance->GetAttackInstanceId());
 		}
 
@@ -2131,6 +2054,15 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 		return NextAbility;
 	};
 
+	// Tempo는 몽타주 재생 직후(첫 루트 모션 추출 전)에 제자리 재생과 escape window 앞당김을 건다.
+	const auto NotifyActionStartedToTempoAbility = [this, ActionComponent](const bool bStarted)
+	{
+		if (UMVTempoAbility* TempoAbility = bStarted ? Cast<UMVTempoAbility>(CurrentAbilityInstance.Get()) : nullptr)
+		{
+			TempoAbility->HandleActionStarted(ActionComponent->GetActiveActionMontage());
+		}
+	};
+
 	const auto ClearPreparedAbilityOnFailure =
 		[this](const UMVAbilityBase* PreparedAbility)
 		{
@@ -2151,11 +2083,16 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 			}
 		};
 
-	// If an action is running, only allow transition when recovery is open or action is interruptible.
+	// A same-row replacement must finish the old ability before preparing the new one.
 	if (bIsActionRunning)
 	{
 		if (bForceTransition || (bRecoveryOpen && bCanInterrupt))
 		{
+			if (ActionComponent->GetActiveActionTableName() == MVCombatActionTableNameFromDataTable(RowHandle.DataTable)
+				&& ActionComponent->GetActiveActionRowName() == RowHandle.RowName)
+			{
+				ActionComponent->CancelActiveAction(TransitionBlendOutTime);
+			}
 			const UMVAbilityBase* PreparedAbility = PrepareCurrentAbility();
 			const float PlayRateMultiplier = GetPlayRateMultiplier();
 			const bool bStarted = ActionComponent->TryTransitionActionFromRowHandleWithPlayRate(
@@ -2168,6 +2105,7 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 			{
 				ClearPreparedAbilityOnFailure(PreparedAbility);
 			}
+			NotifyActionStartedToTempoAbility(bStarted);
 			return bStarted;
 		}
 		else
@@ -2191,6 +2129,7 @@ bool UMVCombatComponent::TryStartActionWithAbility(
 		{
 			ClearPreparedAbilityOnFailure(PreparedAbility);
 		}
+		NotifyActionStartedToTempoAbility(bStarted);
 		return bStarted;
 	}
 }
@@ -2233,6 +2172,7 @@ void UMVCombatComponent::ResetRSkillGauge()
 
 void UMVCombatComponent::HandleOwnerDeathStarted(const FMVDeathContext& /*DeathContext*/)
 {
+	CancelChargePreparation();
 	if (++CurrentLifeId == 0)
 	{
 		++CurrentLifeId;
@@ -2242,7 +2182,7 @@ void UMVCombatComponent::HandleOwnerDeathStarted(const FMVDeathContext& /*DeathC
 
 bool UMVCombatComponent::CanConsumeActionCost(const FMVSkillDataTableColumn* SkillData) const
 {
-	if (!SkillData)
+	if (!SkillData || SkillData->ImplementationState != EMVSkillImplementationState::Ready || !SkillData->bEnabled)
 	{
 		return false;
 	}
@@ -2272,37 +2212,71 @@ bool UMVCombatComponent::CanConsumeActionCost(const FMVSkillDataTableColumn* Ski
 
 bool UMVCombatComponent::IsBasicAttackActionType(const EMVCombatActionTypes ActionType) const
 {
-	return ActionType == EMVCombatActionTypes::LightAttack
-		|| ActionType == EMVCombatActionTypes::HeavyAttack
-		|| ActionType == EMVCombatActionTypes::ChargeAttack
+	return MVCombatUsesSharedLightChargeChain(ActionType)
 		|| ActionType == EMVCombatActionTypes::SprintLightAttack
-		|| ActionType == EMVCombatActionTypes::SprintHeavyAttack
-		|| ActionType == EMVCombatActionTypes::DodgeLightAttack
-		|| ActionType == EMVCombatActionTypes::DodgeHeavyAttack;
+		|| MVIsDodgeLightAttackActionType(ActionType);
 }
 
-int32 UMVCombatComponent::SelectBasicAttackChainStageForSwing(const FMVSkillEntry& ActionEntry) const
+void UMVCombatComponent::ResetExpiredBasicAttackChain(const double CurrentTime)
 {
-	const int32 CurrentStageIndex = ActionEntry.SkillRowNames.IsValidIndex(ActionEntry.CurrentChainStageIndex)
-		? ActionEntry.CurrentChainStageIndex
-		: 0;
-	const EMVAttackSwingDirection DesiredSwingDirection =
-		MVCombatGetOppositeSwingDirection(LastBasicAttackSwingDirection);
-	if (DesiredSwingDirection == EMVAttackSwingDirection::None || !ActionEntry.DataTable)
+	if (CurrentTime - LastBasicAttackedTime > ResetBasicAttackTime)
 	{
-		return CurrentStageIndex;
+		ResetOtherBasicAttackChains(EMVCombatActionTypes::None);
+		NextLightStageIndex = 0;
+		NextChargeStageIndex = 0;
+		LastBasicAttackActionType = EMVCombatActionTypes::None;
+		ClearLastBasicAttackSwingEndSide();
+	}
+}
+
+int32 UMVCombatComponent::SelectBasicAttackStage(
+	const EMVCombatActionTypes ActionType, const FMVSkillEntry& Entry) const
+{
+	if (MVCombatUsesSharedLightChargeChain(ActionType))
+	{
+		const int32 NextStageIndex = ActionType == EMVCombatActionTypes::LightAttack
+			? NextLightStageIndex
+			: NextChargeStageIndex;
+		const int32 PreferredStageIndex = Entry.SkillRowNames.IsValidIndex(NextStageIndex) ? NextStageIndex : 0;
+
+		// 같은 유형 연타는 체인 순서를 따르고, 유형이 바뀌면 진행 단계부터 직전 스윙에 이어지는 행을 찾는다.
+		if (LastBasicAttackActionType == ActionType)
+		{
+			return PreferredStageIndex;
+		}
+		return SelectBasicAttackStageMatchingSwing(Entry, PreferredStageIndex, true);
 	}
 
-	for (int32 StageIndex = CurrentStageIndex; StageIndex < ActionEntry.SkillRowNames.Num(); ++StageIndex)
+	return SelectBasicAttackStageMatchingSwing(Entry, Entry.CurrentChainStageIndex, false);
+}
+
+int32 UMVCombatComponent::SelectBasicAttackStageMatchingSwing(
+	const FMVSkillEntry& ActionEntry,
+	const int32 PreferredStageIndex,
+	const bool bWrapAround) const
+{
+	const int32 StageCount = ActionEntry.SkillRowNames.Num();
+	const int32 StartStageIndex = ActionEntry.SkillRowNames.IsValidIndex(PreferredStageIndex) ? PreferredStageIndex : 0;
+	const EMVAttackSwingSide RequiredStartSide = LastBasicAttackSwingEndSide;
+	if (RequiredStartSide == EMVAttackSwingSide::Any || !ActionEntry.DataTable)
 	{
+		return StartStageIndex;
+	}
+
+	// 직전 스윙이 끝난 쪽에서 시작하는 첫 행을 고른다. 시작 위치가 Any인 행도 이어질 수 있는 행으로 본다.
+	const int32 SearchCount = bWrapAround ? StageCount : StageCount - StartStageIndex;
+	for (int32 Offset = 0; Offset < SearchCount; ++Offset)
+	{
+		const int32 StageIndex = (StartStageIndex + Offset) % StageCount;
 		const FMVSkillDataTableColumn* SkillData = GetBasicAttackSkillDataAtStage(ActionEntry, StageIndex);
-		if (SkillData && SkillData->SwingDirection == DesiredSwingDirection)
+		if (SkillData && (SkillData->SwingStartSide == RequiredStartSide
+			|| SkillData->SwingStartSide == EMVAttackSwingSide::Any))
 		{
 			return StageIndex;
 		}
 	}
 
-	return CurrentStageIndex;
+	return StartStageIndex;
 }
 
 const FMVSkillDataTableColumn* UMVCombatComponent::GetBasicAttackSkillDataAtStage(
@@ -2320,9 +2294,9 @@ const FMVSkillDataTableColumn* UMVCombatComponent::GetBasicAttackSkillDataAtStag
 		false);
 }
 
-void UMVCombatComponent::UpdateLastBasicAttackSwingDirection(const FDataTableRowHandle& RowHandle)
+void UMVCombatComponent::UpdateLastBasicAttackSwingEndSide(const FDataTableRowHandle& RowHandle)
 {
-	LastBasicAttackSwingDirection = EMVAttackSwingDirection::None;
+	LastBasicAttackSwingEndSide = EMVAttackSwingSide::Any;
 	if (!RowHandle.DataTable || RowHandle.RowName.IsNone())
 	{
 		return;
@@ -2330,17 +2304,17 @@ void UMVCombatComponent::UpdateLastBasicAttackSwingDirection(const FDataTableRow
 
 	const FMVSkillDataTableColumn* SkillData = RowHandle.DataTable->FindRow<FMVSkillDataTableColumn>(
 		RowHandle.RowName,
-		TEXT("UpdateLastBasicAttackSwingDirection"),
+		TEXT("UpdateLastBasicAttackSwingEndSide"),
 		false);
 	if (SkillData)
 	{
-		LastBasicAttackSwingDirection = SkillData->SwingDirection;
+		LastBasicAttackSwingEndSide = SkillData->SwingEndSide;
 	}
 }
 
-void UMVCombatComponent::ClearLastBasicAttackSwingDirection()
+void UMVCombatComponent::ClearLastBasicAttackSwingEndSide()
 {
-	LastBasicAttackSwingDirection = EMVAttackSwingDirection::None;
+	LastBasicAttackSwingEndSide = EMVAttackSwingSide::Any;
 }
 
 void UMVCombatComponent::ResetOtherBasicAttackChains(const EMVCombatActionTypes ExceptActionType)
@@ -2374,374 +2348,320 @@ void UMVCombatComponent::MarkBasicAttackChainStarted(
 	ActionEntry.TryAdvanceChainStage(CurrentTime);
 	ResetOtherBasicAttackChains(ActionType);
 	LastBasicAttackedTime = CurrentTime;
-	ActiveBasicAttackType = ActionType;
+
+	// 약공·차지는 서로 섞여도 각자 진행 단계를 유지한다. 다른 기본 공격은 두 체인을 첫 단계로 되돌린다.
+	const int32 NextStartedStageIndex = (ValidStartedChainStageIndex + 1) % FMath::Max(1, ActionEntry.SkillRowNames.Num());
+	if (ActionType == EMVCombatActionTypes::LightAttack)
+	{
+		NextLightStageIndex = NextStartedStageIndex;
+	}
+	else if (ActionType == EMVCombatActionTypes::ChargeAttack)
+	{
+		NextChargeStageIndex = NextStartedStageIndex;
+	}
+	else
+	{
+		NextLightStageIndex = 0;
+		NextChargeStageIndex = 0;
+	}
+	LastBasicAttackActionType = ActionType;
 }
 
-bool UMVCombatComponent::IsHeavyChargeBasicAttackType(const EMVCombatActionTypes ActionType) const
+bool UMVCombatComponent::TryBeginLightOrChargeAttack()
 {
-	return ActionType == EMVCombatActionTypes::HeavyAttack
-		|| ActionType == EMVCombatActionTypes::ChargeAttack;
-}
-
-int32 UMVCombatComponent::ResolveHeavyChargeStartChainStageIndex(const FMVSkillEntry& ChargeEntry) const
-{
-	int32 ChainStageIndex = ChargeEntry.SkillRowNames.IsValidIndex(ChargeEntry.CurrentChainStageIndex)
-		? ChargeEntry.CurrentChainStageIndex
-		: 0;
-
-	if (!IsHeavyChargeBasicAttackType(ActiveBasicAttackType))
-	{
-		return ChainStageIndex;
-	}
-
-	const FMVSkillEntry* ActiveEntry = BasicAttackMap.Find(ActiveBasicAttackType);
-	if (ActiveEntry && ActiveEntry->SkillRowNames.IsValidIndex(ActiveEntry->CurrentChainStageIndex))
-	{
-		ChainStageIndex = ActiveEntry->CurrentChainStageIndex;
-	}
-
-	return ChainStageIndex;
-}
-
-int32 UMVCombatComponent::ResolveHeavyChargeEarlyReleaseChainStageIndex(const FMVSkillEntry& HeavyEntry) const
-{
-	const bool bContinueHeavyChain = ActiveBasicAttackType == EMVCombatActionTypes::HeavyAttack
-		&& HeavyEntry.bChainActive;
-	const bool bUseChargeChainStage = !bContinueHeavyChain
-		&& HeavyEntry.SkillRowNames.IsValidIndex(HeavyChargeAttackState.ChargeChainStageIndex);
-	int32 CurrentStageIndex = 0;
-	if (bContinueHeavyChain && HeavyEntry.SkillRowNames.IsValidIndex(HeavyEntry.CurrentChainStageIndex))
-	{
-		CurrentStageIndex = HeavyEntry.CurrentChainStageIndex;
-	}
-	else if (bUseChargeChainStage)
-	{
-		CurrentStageIndex = HeavyChargeAttackState.ChargeChainStageIndex;
-	}
-
-	const EMVAttackSwingDirection DesiredSwingDirection =
-		MVCombatGetOppositeSwingDirection(LastBasicAttackSwingDirection);
-	if (DesiredSwingDirection == EMVAttackSwingDirection::None || !HeavyEntry.DataTable)
-	{
-		return CurrentStageIndex;
-	}
-
-	for (int32 StageIndex = CurrentStageIndex; StageIndex < HeavyEntry.SkillRowNames.Num(); ++StageIndex)
-	{
-		const FMVSkillDataTableColumn* SkillData = GetBasicAttackSkillDataAtStage(HeavyEntry, StageIndex);
-		if (SkillData && SkillData->SwingDirection == DesiredSwingDirection)
-		{
-			return StageIndex;
-		}
-	}
-
-	if (!bContinueHeavyChain && !bUseChargeChainStage)
-	{
-		for (int32 StageIndex = 0; StageIndex < CurrentStageIndex; ++StageIndex)
-		{
-			const FMVSkillDataTableColumn* SkillData = GetBasicAttackSkillDataAtStage(HeavyEntry, StageIndex);
-			if (SkillData && SkillData->SwingDirection == DesiredSwingDirection)
-			{
-				return StageIndex;
-			}
-		}
-	}
-
-	return CurrentStageIndex;
-}
-
-bool UMVCombatComponent::TryBeginHeavyChargeAttack(const float /*HeldSeconds*/)
-{
-	if (HeavyChargeAttackState.bActive)
+	if (FindPreparingChargeAction())
 	{
 		return true;
 	}
 
+	// TODO(EscapeTrace): 이동 중 연격 run 포즈 혼입 조사용 임시 로그
+	UE_LOG(LogTemp, Warning, TEXT("[EscapeTrace] F=%llu %s CombatBeginLightOrCharge CanStart=%d"),
+		GFrameCounter, *GetNameSafe(GetOwner()), CanStartCombatAction() ? 1 : 0);
 	UpdateContextualBasicAttackResets();
-
-	if (IsDodgeAttackContext())
+	LightChargeInputState = EMVCombatLightChargeInputState::None;
+	ClearPendingDodgeTapAttack();
+	const EMVCombatActionTypes LightType = EMVCombatActionTypes::LightAttack;
+	const EMVCombatActionTypes ContextualType = ResolveContextualBasicAttackActionType(LightType);
+	const bool bDodgeContext = MVIsDodgeLightAttackActionType(ContextualType);
+	if (ContextualType != LightType && !bDodgeContext)
 	{
-		return TryBasicCombatAction(EMVCombatActionTypes::HeavyAttack);
+		return TryBasicCombatAction(LightType);
 	}
 
-	if (ShouldSuppressChargeAttackInputForSprint())
-	{
-		const bool bCanStartSprintHeavyAttack = IsSprintAttackContext()
-			&& !bSprintContextualBasicAttackConsumed;
-		return bCanStartSprintHeavyAttack
-			? TryBasicCombatAction(EMVCombatActionTypes::HeavyAttack)
-			: true;
-	}
-
-	UWorld* World = GetWorld();
-	if (!World)
+	// 시작할 수 없으면 InputManager가 누름을 버퍼링했다가 recovery window에서 다시 보낸다.
+	if (!CanStartCombatAction())
 	{
 		return false;
 	}
 
-	FMVSkillEntry* ChargeEntry = BasicAttackMap.Find(EMVCombatActionTypes::ChargeAttack);
-	if (!ChargeEntry)
+	if (bDodgeContext)
 	{
-		return false;
-	}
-	FMVSkillEntry* HeavyEntry = BasicAttackMap.Find(EMVCombatActionTypes::HeavyAttack);
-
-	const float CurrentTime = World->GetTimeSeconds();
-	if (CurrentTime - LastBasicAttackedTime > ResetBasicAttackTime)
-	{
-		for (TPair<EMVCombatActionTypes, FMVSkillEntry>& Pair : BasicAttackMap)
+		const FMVSkillEntry* Charge = BasicAttackMap.Find(EMVCombatActionTypes::ChargeAttack);
+		if (!Charge || Charge->SkillRowNames.IsEmpty())
 		{
-			Pair.Value.ResetChain();
+			return TryBasicCombatAction(LightType);
 		}
-		ActiveBasicAttackType = EMVCombatActionTypes::None;
-		ClearLastBasicAttackSwingDirection();
-	}
 
-	const bool bContinueHeavyChargeChain = IsHeavyChargeBasicAttackType(ActiveBasicAttackType);
-	if (ActiveBasicAttackType != EMVCombatActionTypes::None && !bContinueHeavyChargeChain)
-	{
-		ResetOtherBasicAttackChains(EMVCombatActionTypes::ChargeAttack);
-		ChargeEntry->ResetChain();
-		if (HeavyEntry)
-		{
-			HeavyEntry->ResetChain();
-		}
-	}
-
-	const int32 OriginalChainStageIndex = ChargeEntry->CurrentChainStageIndex;
-	ChargeEntry->CurrentChainStageIndex = ResolveHeavyChargeStartChainStageIndex(*ChargeEntry);
-	const int32 SelectedChainStageIndex = SelectBasicAttackChainStageForSwing(*ChargeEntry);
-	ChargeEntry->CurrentChainStageIndex = SelectedChainStageIndex;
-	const FDataTableRowHandle ChargeRowHandle = ChargeEntry->GetCurrentActionRowHandle();
-	const FMVSkillDataTableColumn* ChargeSkillData = ChargeEntry->GetCurrentSkillData();
-	if (!CanConsumeActionCost(ChargeSkillData))
-	{
-		ChargeEntry->CurrentChainStageIndex = OriginalChainStageIndex;
-		return false;
-	}
-
-	const bool bStarted = TryStartActionWithAbility(*ChargeEntry, ChargeRowHandle, HeavyChargeStartSection);
-	if (!bStarted)
-	{
-		ChargeEntry->CurrentChainStageIndex = OriginalChainStageIndex;
-		return false;
-	}
-
-	HeavyChargeAttackState = FMVCombatHeavyChargeAttackRuntimeState();
-	HeavyChargeAttackState.bActive = true;
-	HeavyChargeAttackState.StartedWorldTime = CurrentTime;
-	HeavyChargeAttackState.CommitTime = ResolveHeavyChargeCommitTime(ChargeSkillData);
-	HeavyChargeAttackState.ChargeActionTableName = MVCombatActionTableNameFromDataTable(ChargeRowHandle.DataTable);
-	HeavyChargeAttackState.ChargeActionType = EMVCombatActionTypes::ChargeAttack;
-	HeavyChargeAttackState.ChargeChainStageIndex = SelectedChainStageIndex;
-	HeavyChargeAttackState.ChargeRowHandle = ChargeRowHandle;
-	return true;
-}
-
-bool UMVCombatComponent::TryUpdateHeavyChargeAttack(const float HeldSeconds)
-{
-	if (!HeavyChargeAttackState.bActive)
-	{
-		return false;
-	}
-
-	if (!IsHeavyChargeActionRunning())
-	{
-		ResetHeavyChargeAttackState();
-		return false;
-	}
-
-	TryCommitHeavyChargeAttack(HeldSeconds);
-	return true;
-}
-
-bool UMVCombatComponent::TryReleaseHeavyChargeAttack(const float HeldSeconds, const bool bCanceled)
-{
-	if (!HeavyChargeAttackState.bActive)
-	{
-		return false;
-	}
-
-	const float EffectiveHeldSeconds = GetWorld()
-		? FMath::Max(0.0f, GetWorld()->GetTimeSeconds() - HeavyChargeAttackState.StartedWorldTime)
-		: FMath::Max(0.0f, HeldSeconds);
-	const bool bShouldCommitCharge = HeavyChargeAttackState.bCommitted
-		|| (!bCanceled && EffectiveHeldSeconds >= HeavyChargeAttackState.CommitTime);
-
-	if (bShouldCommitCharge)
-	{
-		TryCommitHeavyChargeAttack(EffectiveHeldSeconds);
-		ResetHeavyChargeAttackState();
+		// 회피 문맥은 누름 시점에 확정하고, 탭이면 회피 후속 약공·홀드면 차지. 회피가 연격을 끊으므로 단계 제한 없음
+		PendingDodgeTapActionType = ContextualType;
+		PendingDodgeTapActionInstanceId = PendingDodgeContextActionInstanceId;
+		LightChargeInputState = EMVCombatLightChargeInputState::AwaitingTap;
 		return true;
 	}
 
-	return TryEarlyReleaseHeavyChargeAttack(EffectiveHeldSeconds);
-}
-
-bool UMVCombatComponent::TryCommitHeavyChargeAttack(const float /*HeldSeconds*/)
-{
-	if (!HeavyChargeAttackState.bActive)
+	ResetExpiredBasicAttackChain(GetWorld()->GetTimeSeconds());
+	if (!CanEnterChargeAtCurrentStage())
 	{
-		return false;
+		return TryBasicCombatAction(LightType);
 	}
 
-	if (HeavyChargeAttackState.bCommitted)
+	// 탭 판정 전에는 현재 몽타주를 유지해 짧은 탭이 LeadIn 포즈를 거치지 않게 한다.
+	LightChargeInputState = EMVCombatLightChargeInputState::AwaitingTap;
+	return true;
+}
+
+bool UMVCombatComponent::CanEnterChargeAtCurrentStage() const
+{
+	const FMVSkillEntry* Charge = BasicAttackMap.Find(EMVCombatActionTypes::ChargeAttack);
+	return Charge && Charge->SkillRowNames.Num() > 0
+		&& NextLightStageIndex <= MaxChargeEntryChainStageIndex;
+}
+
+bool UMVCombatComponent::TryUpdateLightOrChargeHold(const float HeldSeconds)
+{
+	if (FindPreparingChargeAction())
+	{
+		return TryCommitChargeAttack(false);
+	}
+
+	if (LightChargeInputState != EMVCombatLightChargeInputState::AwaitingTap)
+	{
+		return LightChargeInputState == EMVCombatLightChargeInputState::LightOnRelease;
+	}
+
+	if (HeldSeconds < LightChargeTapThreshold)
 	{
 		return true;
 	}
 
-	UWorld* World = GetWorld();
-	if (!World)
+	// 차지 진입은 한 번만 시도하고, 실패하면 해제 때 약공으로 처리한다.
+	if (TryBeginChargePreparation())
 	{
-		return false;
+		LightChargeInputState = EMVCombatLightChargeInputState::None;
+		if (PendingDodgeTapActionInstanceId != INDEX_NONE)
+		{
+			ConsumedDodgeContextActionInstanceId = PendingDodgeTapActionInstanceId;
+		}
+		ClearPendingDodgeTapAttack();
 	}
-
-	const float EffectiveHeldSeconds =
-		FMath::Max(0.0f, World->GetTimeSeconds() - HeavyChargeAttackState.StartedWorldTime);
-	if (EffectiveHeldSeconds < HeavyChargeAttackState.CommitTime)
+	else
 	{
-		return false;
+		LightChargeInputState = EMVCombatLightChargeInputState::LightOnRelease;
 	}
-
-	FMVSkillEntry* ChargeEntry = BasicAttackMap.Find(HeavyChargeAttackState.ChargeActionType);
-	if (!ChargeEntry || !IsHeavyChargeActionRunning())
-	{
-		ResetHeavyChargeAttackState();
-		return false;
-	}
-
-	MarkBasicAttackChainStarted(
-		*ChargeEntry,
-		HeavyChargeAttackState.ChargeActionType,
-		HeavyChargeAttackState.ChargeChainStageIndex,
-		World->GetTimeSeconds());
-	UpdateLastBasicAttackSwingDirection(HeavyChargeAttackState.ChargeRowHandle);
-	HeavyChargeAttackState.bCommitted = true;
 	return true;
 }
 
-bool UMVCombatComponent::TryEarlyReleaseHeavyChargeAttack(const float /*HeldSeconds*/)
+void UMVCombatComponent::ClearPendingDodgeTapAttack()
 {
-	if (!HeavyChargeAttackState.bActive || !IsHeavyChargeActionRunning())
+	PendingDodgeTapActionType = EMVCombatActionTypes::None;
+	PendingDodgeTapActionInstanceId = INDEX_NONE;
+}
+
+bool UMVCombatComponent::TryStartPendingDodgeTapAttack()
+{
+	const EMVCombatActionTypes DodgeAttackType = PendingDodgeTapActionType;
+	const int32 DodgeActionInstanceId = PendingDodgeTapActionInstanceId;
+	ClearPendingDodgeTapAttack();
+
+	// 탭 판정 동안 유예가 지나도 누름 시점의 회피 문맥을 유지
+	if (DodgeActionInstanceId == ConsumedDodgeContextActionInstanceId
+		|| !CanStartCombatAction()
+		|| !TryBasicAttack(DodgeAttackType, NAME_None))
 	{
-		ResetHeavyChargeAttackState();
+		return TryBasicCombatAction(EMVCombatActionTypes::LightAttack);
+	}
+
+	ConsumedDodgeContextActionInstanceId = DodgeActionInstanceId;
+	BroadcastCombatActionStarted(DodgeAttackType, EMVSkillSlot::NONE);
+	return true;
+}
+
+bool UMVCombatComponent::TryBeginChargePreparation()
+{
+	if (!CanStartCombatAction())
+	{
 		return false;
 	}
 
-	FMVSkillEntry* HeavyEntry = nullptr;
-	FDataTableRowHandle HeavyRowHandle;
-	int32 HeavyChainStageIndex = INDEX_NONE;
-	if (!ResolveHeavyChargeEarlyReleaseRow(HeavyEntry, HeavyRowHandle, HeavyChainStageIndex)
-		|| !HeavyEntry)
+	const EMVCombatActionTypes ChargeType = EMVCombatActionTypes::ChargeAttack;
+	FMVSkillEntry* Charge = BasicAttackMap.Find(ChargeType);
+	const AMVCharacterBase* Owner = Cast<AMVCharacterBase>(GetOwner());
+	UAnimInstance* AnimInstance = Owner && Owner->GetMesh() ? Owner->GetMesh()->GetAnimInstance() : nullptr;
+	if (!Charge || !AnimInstance)
 	{
-		ResetHeavyChargeAttackState();
 		return false;
 	}
 
-	const FMVSkillDataTableColumn* ChargeSkillData = HeavyChargeAttackState.ChargeRowHandle.DataTable
-		? HeavyChargeAttackState.ChargeRowHandle.DataTable->FindRow<FMVSkillDataTableColumn>(
-			HeavyChargeAttackState.ChargeRowHandle.RowName,
-			TEXT("TryEarlyReleaseHeavyChargeAttack"),
-			false)
-		: nullptr;
-	const FName EarlyReleaseStartSection = ChargeSkillData && !ChargeSkillData->EarlyReleaseStartSection.IsNone()
-		? ChargeSkillData->EarlyReleaseStartSection
-		: FName(TEXT("Attack"));
-	const float EarlyReleaseBlendOutTime = ChargeSkillData
-		? FMath::Max(0.0f, ChargeSkillData->EarlyReleaseBlendOutTime)
-		: 0.1f;
-
-	const int32 OriginalChainStageIndex = HeavyEntry->CurrentChainStageIndex;
-	HeavyEntry->CurrentChainStageIndex = HeavyChainStageIndex;
-	if (!CanConsumeActionCost(HeavyEntry->GetCurrentSkillData()))
+	const double CurrentTime = GetWorld()->GetTimeSeconds();
+	ResetExpiredBasicAttackChain(CurrentTime);
+	const int32 StageIndex = SelectBasicAttackStage(ChargeType, *Charge);
+	const FMVSkillDataTableColumn* Row = GetBasicAttackSkillDataAtStage(*Charge, StageIndex);
+	// 스태미너는 약공과 같은 기준: 남은 양이 있으면 시작하고 Ability 시작 시 부족분을 허용해 소진
+	if (!CanConsumeActionCost(Row) || !Row->bEnabled)
 	{
-		HeavyEntry->CurrentChainStageIndex = OriginalChainStageIndex;
-		ResetHeavyChargeAttackState();
 		return false;
 	}
 
-	const bool bStarted = TryStartActionWithAbility(
-		*HeavyEntry,
-		HeavyRowHandle,
-		EarlyReleaseStartSection,
-		true,
-		EarlyReleaseBlendOutTime);
+	UAnimMontage* Montage = Cast<UAnimMontage>(Row->Montage.TryLoad());
+	const int32 LeadInIndex = Montage ? Montage->GetSectionIndex(ChargePreparationSection) : INDEX_NONE;
+	if (LeadInIndex == INDEX_NONE)
+	{
+		return false;
+	}
+
+	const FName AttackSection = Montage->GetAnimCompositeSection(LeadInIndex).NextSectionName;
+	if (AttackSection == ChargePreparationSection || !Montage->IsValidSectionName(AttackSection))
+	{
+		return false;
+	}
+
+	const int32 OriginalStageIndex = Charge->CurrentChainStageIndex;
+	Charge->CurrentChainStageIndex = StageIndex;
+	const bool bStarted = TryStartActionWithAbility(*Charge, Charge->GetCurrentActionRowHandle(), ChargePreparationSection);
+	Charge->CurrentChainStageIndex = OriginalStageIndex;
 	if (!bStarted)
 	{
-		HeavyEntry->CurrentChainStageIndex = OriginalChainStageIndex;
-		ResetHeavyChargeAttackState();
 		return false;
 	}
 
-	if (UWorld* World = GetWorld())
-	{
-		MarkBasicAttackChainStarted(
-			*HeavyEntry,
-			EMVCombatActionTypes::HeavyAttack,
-			HeavyChainStageIndex,
-			World->GetTimeSeconds());
-	}
-	UpdateLastBasicAttackSwingDirection(HeavyRowHandle);
-	ResetHeavyChargeAttackState();
+	bCurrentAbilityAwaitingCompletion = false;
+	ChargePreparation.ActionInstanceId = Owner->ActionComponent->GetActiveActionInstanceId();
+	ChargePreparation.ChargeStageIndex = StageIndex;
+	ChargePreparation.AttackSection = AttackSection;
+
+	// LeadIn은 원래 속도로 재생하고, 끝까지 누르면 몽타주가 Attack으로 자연스럽게 이어지며 그 시점에 확정한다.
+	AnimInstance->Montage_SetNextSection(ChargePreparationSection, AttackSection, Montage);
 	return true;
 }
 
-bool UMVCombatComponent::IsHeavyChargeActionRunning() const
+bool UMVCombatComponent::TryCommitChargeAttack(const bool bReleased)
 {
-	const AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
-	const UMVActionComponent* ActionComponent = OwnerCharacter ? OwnerCharacter->ActionComponent : nullptr;
-	return HeavyChargeAttackState.bActive
-		&& ActionComponent
-		&& ActionComponent->IsActionRunning()
-		&& ActionComponent->GetActiveActionTableName() == HeavyChargeAttackState.ChargeActionTableName
-		&& ActionComponent->GetActiveActionRowName() == HeavyChargeAttackState.ChargeRowHandle.RowName;
-}
-
-float UMVCombatComponent::ResolveHeavyChargeCommitTime(const FMVSkillDataTableColumn* ChargeSkillData) const
-{
-	if (ChargeSkillData && ChargeSkillData->ChargeCommitTime > 0.0f)
-	{
-		return ChargeSkillData->ChargeCommitTime;
-	}
-
-	return FMath::Max(0.0f, DefaultHeavyChargeCommitTime);
-}
-
-bool UMVCombatComponent::ResolveHeavyChargeEarlyReleaseRow(
-	FMVSkillEntry*& OutHeavyEntry,
-	FDataTableRowHandle& OutHeavyRowHandle,
-	int32& OutHeavyChainStageIndex)
-{
-	OutHeavyEntry = nullptr;
-	OutHeavyRowHandle = FDataTableRowHandle();
-	OutHeavyChainStageIndex = INDEX_NONE;
-
-	OutHeavyEntry = BasicAttackMap.Find(EMVCombatActionTypes::HeavyAttack);
-	if (!OutHeavyEntry || !OutHeavyEntry->DataTable)
+	UMVActionComponent* Action = FindPreparingChargeAction();
+	if (!Action)
 	{
 		return false;
 	}
 
-	int32 ChainStageIndex = ResolveHeavyChargeEarlyReleaseChainStageIndex(*OutHeavyEntry);
-	if (!OutHeavyEntry->SkillRowNames.IsValidIndex(ChainStageIndex))
+	// 누르고 있는 동안은 LeadIn이 끝나 Attack으로 넘어간 시점에 확정하고, 해제하면 즉시 확정한다.
+	const AMVCharacterBase* Owner = CastChecked<AMVCharacterBase>(GetOwner());
+	UAnimInstance* AnimInstance = Owner->GetMesh()->GetAnimInstance();
+	UAnimMontage* Montage = Action->GetActiveActionMontage();
+	const bool bLeadInFinished = AnimInstance && Montage
+		&& AnimInstance->Montage_GetCurrentSection(Montage) != ChargePreparationSection;
+	if (!bReleased && !bLeadInFinished)
 	{
-		ChainStageIndex = OutHeavyEntry->SkillRowNames.IsValidIndex(0) ? 0 : INDEX_NONE;
+		return true;
 	}
 
-	if (ChainStageIndex == INDEX_NONE)
+	const EMVCombatActionTypes ChargeType = EMVCombatActionTypes::ChargeAttack;
+	FMVSkillEntry* Charge = BasicAttackMap.Find(ChargeType);
+	const int32 StageIndex = ChargePreparation.ChargeStageIndex;
+	const FMVSkillDataTableColumn* Row = Charge ? GetBasicAttackSkillDataAtStage(*Charge, StageIndex) : nullptr;
+	if (!CanConsumeActionCost(Row) || !Row->bEnabled)
 	{
-		return false;
+		TransitionChargePreparationToLight();
+		return true;
 	}
 
-	OutHeavyChainStageIndex = ChainStageIndex;
-	OutHeavyRowHandle.DataTable = OutHeavyEntry->DataTable.Get();
-	OutHeavyRowHandle.RowName = OutHeavyEntry->SkillRowNames[ChainStageIndex];
-	return !OutHeavyRowHandle.RowName.IsNone();
+	if (!bLeadInFinished)
+	{
+		// 일찍 놓으면 남은 LeadIn을 건너뛰고, 섹션 점프로 생기는 포즈 단절은 관성 블렌드로 흡수한다.
+		if (!AnimInstance || !Montage || !Action->TryJumpActiveActionSection(ChargePreparation.AttackSection))
+		{
+			CancelChargePreparation();
+			return true;
+		}
+		if (ChargeEarlyReleaseInertializationTime > 0.0f)
+		{
+			AnimInstance->RequestSlotGroupInertialization(Montage->GetGroupName(), ChargeEarlyReleaseInertializationTime);
+		}
+	}
+
+	const double CurrentTime = GetWorld()->GetTimeSeconds();
+	ChargePreparation = {};
+	bCurrentAbilityAwaitingCompletion = CurrentAbilityInstance != nullptr;
+	Charge->CurrentChainStageIndex = StageIndex;
+	UpdateLastBasicAttackSwingEndSide(Charge->GetCurrentActionRowHandle());
+	MarkBasicAttackChainStarted(*Charge, ChargeType, StageIndex, CurrentTime);
+	UE_LOG(LogMVCombatComponent, Log, TEXT("Charge committed: Row=%s ChainStage=%d"),
+		*Charge->SkillRowNames[StageIndex].ToString(), StageIndex);
+	BroadcastCombatActionStarted(ChargeType, EMVSkillSlot::NONE);
+	return true;
 }
 
-void UMVCombatComponent::ResetHeavyChargeAttackState()
+bool UMVCombatComponent::TryReleaseLightOrCharge(const bool bCanceled)
 {
-	HeavyChargeAttackState = FMVCombatHeavyChargeAttackRuntimeState();
+	if (FindPreparingChargeAction())
+	{
+		LightChargeInputState = EMVCombatLightChargeInputState::None;
+		if (bCanceled)
+		{
+			CancelChargePreparation();
+		}
+		else
+		{
+			TryCommitChargeAttack(true);
+		}
+		return true;
+	}
+
+	const bool bLightPending = LightChargeInputState != EMVCombatLightChargeInputState::None;
+	LightChargeInputState = EMVCombatLightChargeInputState::None;
+	if (!bLightPending || bCanceled)
+	{
+		ClearPendingDodgeTapAttack();
+		return bLightPending;
+	}
+
+	if (PendingDodgeTapActionType != EMVCombatActionTypes::None)
+	{
+		return TryStartPendingDodgeTapAttack();
+	}
+
+	return TryBasicCombatAction(EMVCombatActionTypes::LightAttack);
+}
+
+void UMVCombatComponent::TransitionChargePreparationToLight()
+{
+	// 차지 확정 비용을 못 낼 때의 대체 약공. 전환 블렌드는 약공 몽타주 에셋의 Blend In을 따른다.
+	const EMVCombatActionTypes LightType = EMVCombatActionTypes::LightAttack;
+	if (TryBasicAttack(LightType, NAME_None, true))
+	{
+		ChargePreparation = {};
+		BroadcastCombatActionStarted(LightType, EMVSkillSlot::NONE);
+	}
+	else
+	{
+		CancelChargePreparation();
+	}
+}
+
+UMVActionComponent* UMVCombatComponent::FindPreparingChargeAction() const
+{
+	const AMVCharacterBase* Owner = Cast<AMVCharacterBase>(GetOwner());
+	UMVActionComponent* Action = Owner ? Owner->ActionComponent.Get() : nullptr;
+	return Action && Action->IsActionRunning()
+		&& Action->GetActiveActionInstanceId() == ChargePreparation.ActionInstanceId ? Action : nullptr;
+}
+
+void UMVCombatComponent::CancelChargePreparation()
+{
+	UMVActionComponent* Action = FindPreparingChargeAction();
+	ChargePreparation = {};
+	if (Action)
+	{
+		Action->CancelActiveAction();
+	}
 }
 
 EMVCombatActionTypes UMVCombatComponent::ResolveContextualBasicAttackActionType(
@@ -2749,29 +2669,25 @@ EMVCombatActionTypes UMVCombatComponent::ResolveContextualBasicAttackActionType(
 {
 	PendingDodgeContextActionInstanceId = INDEX_NONE;
 
-	const bool bRequestedLightAttack = RequestedActionType == EMVCombatActionTypes::LightAttack;
-	const bool bRequestedHeavyAttack = RequestedActionType == EMVCombatActionTypes::HeavyAttack;
-	if (!bRequestedLightAttack && !bRequestedHeavyAttack)
+	if (RequestedActionType != EMVCombatActionTypes::LightAttack)
 	{
 		return RequestedActionType;
 	}
 
-	const int32 DodgeContextActionInstanceId = GetDodgeAttackContextInstanceId();
+	int32 DodgeContextActionInstanceId = INDEX_NONE;
+	const EMVCombatActionTypes DodgeAttackActionType = ResolveDodgeAttackContext(DodgeContextActionInstanceId);
 	const bool bSprintAttackContext = IsSprintAttackContext();
-	if (DodgeContextActionInstanceId != INDEX_NONE
-		&& DodgeContextActionInstanceId != ConsumedDodgeContextActionInstanceId)
+	if (DodgeAttackActionType != EMVCombatActionTypes::None
+		&& DodgeContextActionInstanceId != ConsumedDodgeContextActionInstanceId
+		&& BasicAttackMap.Contains(DodgeAttackActionType))
 	{
 		PendingDodgeContextActionInstanceId = DodgeContextActionInstanceId;
-		return bRequestedLightAttack
-			? EMVCombatActionTypes::DodgeLightAttack
-			: EMVCombatActionTypes::DodgeHeavyAttack;
+		return DodgeAttackActionType;
 	}
 
 	if (bSprintAttackContext && !bSprintContextualBasicAttackConsumed)
 	{
-		return bRequestedLightAttack
-			? EMVCombatActionTypes::SprintLightAttack
-			: EMVCombatActionTypes::SprintHeavyAttack;
+		return EMVCombatActionTypes::SprintLightAttack;
 	}
 
 	return RequestedActionType;
@@ -2779,13 +2695,13 @@ EMVCombatActionTypes UMVCombatComponent::ResolveContextualBasicAttackActionType(
 
 void UMVCombatComponent::MarkContextualBasicAttackStarted(const EMVCombatActionTypes StartedActionType)
 {
-	if (MVCombatIsSprintContextualBasicAttackActionType(StartedActionType))
+	if (StartedActionType == EMVCombatActionTypes::SprintLightAttack)
 	{
 		bSprintContextualBasicAttackConsumed = true;
 		return;
 	}
 
-	if (MVCombatIsDodgeContextualBasicAttackActionType(StartedActionType)
+	if (MVIsDodgeLightAttackActionType(StartedActionType)
 		&& PendingDodgeContextActionInstanceId != INDEX_NONE)
 	{
 		ConsumedDodgeContextActionInstanceId = PendingDodgeContextActionInstanceId;
@@ -2832,26 +2748,54 @@ void UMVCombatComponent::UpdateContextualBasicAttackResets()
 	bWasSprintAttackContextActive = bSprintAttackContextActive;
 }
 
-int32 UMVCombatComponent::GetDodgeAttackContextInstanceId() const
+void UMVCombatComponent::NotifyDodgeStarted(const int32 DodgeActionInstanceId, const EMVDodgeKind DodgeKind)
 {
-	const AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
-	const UMVActionComponent* ActionComponent = OwnerCharacter ? OwnerCharacter->ActionComponent : nullptr;
-	if (!ActionComponent || !ActionComponent->IsActionRunning())
-	{
-		return INDEX_NONE;
-	}
-
-	if (ActionComponent->GetActiveActionDomain() != EMVActionDomain::Dodge)
-	{
-		return INDEX_NONE;
-	}
-
-	return ActionComponent->GetActiveActionInstanceId();
+	NotifiedDodgeActionInstanceId = DodgeActionInstanceId;
+	NotifiedDodgeKind = DodgeKind;
 }
 
-bool UMVCombatComponent::IsDodgeAttackContext() const
+EMVCombatActionTypes UMVCombatComponent::ResolveDodgeAttackContext(int32& OutDodgeActionInstanceId) const
 {
-	return GetDodgeAttackContextInstanceId() != INDEX_NONE;
+	OutDodgeActionInstanceId = INDEX_NONE;
+
+	const AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
+	const UMVActionComponent* ActionComponent = OwnerCharacter ? OwnerCharacter->ActionComponent : nullptr;
+	if (!ActionComponent || !ActionComponent->IsActionRunning()
+		|| ActionComponent->GetActiveActionDomain() != EMVActionDomain::Dodge
+		|| ActionComponent->GetActiveActionInstanceId() != NotifiedDodgeActionInstanceId)
+	{
+		return EMVCombatActionTypes::None;
+	}
+
+	// 회피 동작 종료 시점(RecoveryEscapeWindow 개방) 이후 유예를 넘기면 몽타주 꼬리 재생 중이어도 일반 약공
+	const UMVInputManagerComponent* InputManager = OwnerCharacter->InputManagerComponent;
+	const float RecoveryElapsedSeconds = InputManager ? InputManager->GetRecoveryEscapeWindowElapsedSeconds() : -1.0f;
+	const float GraceSeconds = FMath::Max(0.0f, NotifiedDodgeKind == EMVDodgeKind::Backstep
+		? BackstepAttackRecoveryGraceSeconds
+		: DodgeAttackRecoveryGraceSeconds);
+	const bool bWithinGrace = RecoveryElapsedSeconds < 0.0f || RecoveryElapsedSeconds <= GraceSeconds;
+	// TODO(DodgeAttackTrace): 회피 후속타 윈도우 검증용 임시 로그
+	UE_LOG(LogMVCombatComponent, Log, TEXT("[DodgeAttackTrace] F=%llu %s Instance=%d Kind=%d RecoveryElapsed=%.3f Grace=%.3f WithinGrace=%d"),
+		GFrameCounter, *GetNameSafe(GetOwner()), NotifiedDodgeActionInstanceId, static_cast<int32>(NotifiedDodgeKind),
+		RecoveryElapsedSeconds, GraceSeconds, bWithinGrace ? 1 : 0);
+	if (!bWithinGrace)
+	{
+		return EMVCombatActionTypes::None;
+	}
+
+	OutDodgeActionInstanceId = NotifiedDodgeActionInstanceId;
+	switch (NotifiedDodgeKind)
+	{
+	case EMVDodgeKind::Roll:
+		return EMVCombatActionTypes::RollLightAttack;
+	case EMVDodgeKind::DirectionalStep:
+		return EMVCombatActionTypes::DirectionalStepLightAttack;
+	case EMVDodgeKind::Backstep:
+		return EMVCombatActionTypes::BackstepLightAttack;
+	default:
+		OutDodgeActionInstanceId = INDEX_NONE;
+		return EMVCombatActionTypes::None;
+	}
 }
 
 bool UMVCombatComponent::IsSprintAttackContext() const
@@ -2865,18 +2809,6 @@ bool UMVCombatComponent::IsSprintAttackContext() const
 
 	return OwnerCharacter->Gait == EGait::Sprinting
 		&& HasReachedSprintAttackSpeed();
-}
-
-bool UMVCombatComponent::ShouldSuppressChargeAttackInputForSprint() const
-{
-	const AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner());
-	if (!OwnerCharacter || !OwnerCharacter->CharacterInputState.WantsToSprint)
-	{
-		return false;
-	}
-
-	return OwnerCharacter->Gait == EGait::Sprinting
-		|| bSprintContextualBasicAttackConsumed;
 }
 
 bool UMVCombatComponent::HasReachedSprintAttackSpeed() const

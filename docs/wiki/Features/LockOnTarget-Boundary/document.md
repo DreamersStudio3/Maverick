@@ -28,6 +28,7 @@
 
 - 플레이어 Dodge Suppression
 - Sprint·Action 실행 중 Rotation Extension 억제
+- 락온 중 질주 카메라 랙 미적용, SpringArm 기본 랙 유지
 - 적 사망 시 Target Release와 Capture Disable
 - 필드 Reset 시 Capture Restore
 - 플러그인 공개 API만 사용

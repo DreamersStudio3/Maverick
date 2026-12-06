@@ -3,7 +3,15 @@
 #include "AI/AITask/FMVBossExecuteAttackTask.h"
 #include "AI/AITask/MVBossSelectAttackTask.h"
 #include "AI/AITask/MVDuelistResonanceTask.h"
+#include "AI/AITask/MVDuelistApproachTask.h"
+#include "Combat/Boss/Duelist/MVDuelistApproachComponent.h"
+#include "Combat/Boss/Duelist/MVDuelistDodgeChanceComponent.h"
+#include "Engine/SimpleConstructionScript.h"
+#include "Engine/SCS_Node.h"
+#include "Kismet2/BlueprintEditorUtils.h"
+#include "Kismet2/KismetEditorUtilities.h"
 #include "AI/Controller/MVAIController.h"
+#include "Character/NPC/Enemy/MVEnemy.h"
 #include "AssetToolsModule.h"
 #include "Engine/AssetManager.h"
 #include "Engine/DataTable.h"
@@ -15,7 +23,7 @@
 #include "UObject/SavePackage.h"
 #include "UObject/UnrealType.h"
 #include "Components/StateTreeAIComponent.h"
-#include "Combat/MVTutorialBossBasicAttackAbility.h"
+#include "Combat/Boss/TutorialBoss/MVTutorialBossBasicAttackAbility.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/NotifyStates/MVAnimNotifyState_Ability.h"
 #include "AssetRegistry/AssetRegistryModule.h"
@@ -24,7 +32,7 @@ namespace
 {
 bool MVDuelistResonanceConfigureStateTree()
 {
-	UStateTree* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/DuelistComplete/ST_DuelistBoss_Attack.ST_DuelistBoss_Attack"));
+	UStateTree* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/ST_DuelistBoss_Attack.ST_DuelistBoss_Attack"));
 	FObjectProperty* EditorDataProperty = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
 	UStateTreeEditorData* Data = Tree && EditorDataProperty
 		? Cast<UStateTreeEditorData>(EditorDataProperty->GetObjectPropertyValue_InContainer(Tree)) : nullptr;
@@ -52,6 +60,8 @@ bool MVDuelistResonanceConfigureStateTree()
 		for (FStateTreeTransition& Transition : Child->Transitions)
 			if (RetiredStates.Contains(Transition.State.ID))
 				Transition.State = FStateTreeStateLink(EStateTreeTransitionType::Succeeded);
+		else if (Transition.State.Name == TEXT("Search"))
+			Transition.State = FStateTreeStateLink(EStateTreeTransitionType::Failed);
 	Data->RemoveInvalidBindings();
 	UStateTreeState* Resonance = nullptr;
 	for (UStateTreeState* Child : BossAttack->Children)
@@ -91,6 +101,149 @@ bool BossBasicAttackSaveAsset(UObject* Asset)
 	return UPackage::SavePackage(Package, Asset, *Filename, Args);
 }
 
+bool MVDuelistConfigureApproach()
+{
+	const FString Root = TEXT("/Game/Characters/NPC/Boss/DuelistComplete/");
+	UStateTree* Tree = LoadObject<UStateTree>(nullptr, *(Root + TEXT("ST_DuelistBossAIStateTree.ST_DuelistBossAIStateTree")));
+	UBlueprint* BP = LoadObject<UBlueprint>(nullptr, *(Root + TEXT("BP_Duelist.BP_Duelist")));
+	const FObjectProperty* Prop = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
+	auto* Data = Tree && Prop ? Cast<UStateTreeEditorData>(Prop->GetObjectPropertyValue_InContainer(Tree)) : nullptr;
+	if (!BP || !BP->SimpleConstructionScript || !Data || Data->SubTrees.IsEmpty()) return false;
+	auto FindChild = [](UStateTreeState* Parent, FName Name) -> UStateTreeState*
+	{
+		if (Parent)
+			for (UStateTreeState* Child : Parent->Children)
+				if (Child && Child->Name == Name) return Child;
+		return nullptr;
+	};
+	UStateTreeState* Alive = FindChild(Data->SubTrees[0], TEXT("Alive"));
+	UStateTreeState* Chase = FindChild(Alive, TEXT("Chase"));
+	UStateTreeState* Attack = FindChild(Alive, TEXT("Attack"));
+	UStateTreeState* Search = FindChild(Alive, TEXT("Search"));
+	if (!Chase || !Attack || !Search) return false;
+	// 명령줄 편집기에서는 연결 트리의 스키마를 상위 트리보다 먼저 준비한다.
+	for (UStateTreeState* Linked : {Search, Attack})
+	{
+		UStateTree* SubTree = Linked->LinkedAsset;
+		if (!SubTree) return false;
+		if (SubTree->IsReadyToRun()) continue;
+		UStateTreeEditingSubsystem::ValidateStateTree(SubTree);
+		FStateTreeCompilerLog SubLog;
+		if (!UStateTreeEditingSubsystem::CompileStateTree(SubTree, SubLog)) return false;
+	}
+	UStateTreeState* Evasion = FindChild(Data->SubTrees[0], TEXT("Evasion"));
+	if (!Evasion) return false;
+	Evasion->TasksCompletion = EStateTreeTaskCompletionType::All;
+	if (!Evasion->Tasks.ContainsByPredicate([](const FStateTreeEditorNode& Node)
+		{ return Node.Node.GetScriptStruct() == FMVDuelistWaitForEvasion::StaticStruct(); }))
+		Evasion->AddTask<FMVDuelistWaitForEvasion>();
+	if (!FindChild(Alive, TEXT("ApproachDash")))
+	{
+		UStateTreeState& Dash = Alive->AddChildState(TEXT("ApproachDash"));
+		Dash.AddEnterCondition<FMVDuelistCanApproach>();
+		Dash.AddTask<FMVDuelistApproachTask>();
+		Chase->AddTransition(EStateTreeTransitionTrigger::OnTick, EStateTreeTransitionType::GotoState, &Dash);
+		Dash.AddTransition(EStateTreeTransitionTrigger::OnStateSucceeded, EStateTreeTransitionType::GotoState, Attack);
+		Dash.AddTransition(EStateTreeTransitionTrigger::OnStateFailed, EStateTreeTransitionType::GotoState, Chase);
+	}
+	UStateTreeState* Dash = FindChild(Alive, TEXT("ApproachDash"));
+	UStateTreeState* FollowUp = FindChild(Alive, TEXT("DashFollowUp"));
+	if (!FollowUp)
+	{
+		UDataTable* Table = LoadObject<UDataTable>(nullptr, *(Root + TEXT("DT_DuelistBossCombatAttack.DT_DuelistBossCombatAttack")));
+		if (!Table || !Table->FindRow<FMVSkillDataTableColumn>(TEXT("BasicAttack1"), TEXT("DashFollowUp"))) return false;
+		FollowUp = &Alive->AddChildState(TEXT("DashFollowUp"));
+		auto& Task = FollowUp->AddTask<FMVBossExecuteAttackTask>().GetInstanceData();
+		Task.AttackRow.DataTable = Table;
+		Task.AttackRow.RowName = TEXT("BasicAttack1");
+		Task.AttackRange = 0.f;
+		Task.bDashFollowUp = true;
+		FollowUp->AddTransition(EStateTreeTransitionTrigger::OnStateCompleted, EStateTreeTransitionType::GotoState, Chase);
+	}
+	for (auto& Link : Dash->Transitions)
+		if (Link.Trigger == EStateTreeTransitionTrigger::OnStateSucceeded) Link.State = FollowUp->GetLinkToState();
+	UStateTreeEditingSubsystem::ValidateStateTree(Tree);
+	FStateTreeCompilerLog Log;
+	if (!UStateTreeEditingSubsystem::CompileStateTree(Tree, Log) || !Tree->IsReadyToRun()) return false;
+	USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
+	if (!SCS->GetAllNodes().ContainsByPredicate([](const USCS_Node* Node)
+		{ return Node && Node->ComponentClass == UMVDuelistApproachComponent::StaticClass(); }))
+	{
+		SCS->AddNode(SCS->CreateNode(UMVDuelistApproachComponent::StaticClass(), TEXT("ApproachDash")));
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP);
+		if (BP->Status == BS_Error || !BossBasicAttackSaveAsset(BP)) return false;
+	}
+	return BossBasicAttackSaveAsset(Tree);
+}
+
+bool MVDuelistExtractApproach()
+{
+	const FString Folder = TEXT("/Game/Characters/NPC/Boss/DuelistComplete/");
+	UStateTree* Main = LoadObject<UStateTree>(nullptr, *(Folder + TEXT("ST_DuelistBossAIStateTree.ST_DuelistBossAIStateTree")));
+	const FObjectProperty* Prop = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
+	auto GetData = [Prop](UStateTree* Tree) { return Tree && Prop ? Cast<UStateTreeEditorData>(Prop->GetObjectPropertyValue_InContainer(Tree)) : nullptr; };
+	auto Find = [](UStateTreeState* Parent, FName Name) -> UStateTreeState*
+	{
+		if (Parent) for (UStateTreeState* Child : Parent->Children) if (Child && Child->Name == Name) return Child;
+		return nullptr;
+	};
+	auto* Data = GetData(Main);
+	if (!Data || Data->SubTrees.IsEmpty()) return false;
+	auto* Alive = Find(Data->SubTrees[0], TEXT("Alive"));
+	if (!Alive) return false;
+	if (Find(Alive, TEXT("Approach"))) return true;
+	auto* Chase = Find(Alive, TEXT("Chase"));
+	auto* Dash = Find(Alive, TEXT("ApproachDash"));
+	auto* Follow = Find(Alive, TEXT("DashFollowUp"));
+	if (!Chase || !Dash || !Follow) return false;
+	for (UStateTreeState* State : Alive->Children)
+	{
+		if (!State || !State->LinkedAsset) continue;
+		UStateTreeEditingSubsystem::ValidateStateTree(State->LinkedAsset);
+		FStateTreeCompilerLog Log;
+		if (!UStateTreeEditingSubsystem::CompileStateTree(State->LinkedAsset, Log)) return false;
+	}
+	UPackage* Package = CreatePackage(*(Folder + TEXT("ST_Duelist_Approach")));
+	auto* Linked = DuplicateObject<UStateTree>(Main, Package, TEXT("ST_Duelist_Approach"));
+	Linked->SetFlags(RF_Public | RF_Standalone);
+	auto* LinkedData = GetData(Linked);
+	UStateTreeState* LinkedRoot = LinkedData->SubTrees[0];
+	auto* LinkedAlive = Find(LinkedRoot, TEXT("Alive"));
+	auto* LinkedChase = Find(LinkedAlive, TEXT("Chase"));
+	auto* LinkedDash = Find(LinkedAlive, TEXT("ApproachDash"));
+	auto* LinkedFollow = Find(LinkedAlive, TEXT("DashFollowUp"));
+	LinkedRoot->Children = {LinkedAlive};
+	LinkedRoot->Transitions.Reset();
+	LinkedAlive->Children = {LinkedChase, LinkedDash, LinkedFollow};
+	LinkedAlive->Transitions.Reset();
+	LinkedRoot->EnterConditions.Reset();
+	LinkedAlive->EnterConditions.Reset();
+	for (auto& Transition : LinkedChase->Transitions)
+		if (Transition.State.Name == TEXT("Attack"))
+			Transition.State = FStateTreeStateLink(EStateTreeTransitionType::Succeeded);
+		else if (Transition.State.Name == TEXT("Search"))
+			Transition.State = FStateTreeStateLink(EStateTreeTransitionType::Failed);
+	LinkedFollow->Transitions.Reset();
+	LinkedFollow->AddTransition(EStateTreeTransitionTrigger::OnStateCompleted, EStateTreeTransitionType::Succeeded);
+	// 기존 컨텍스트 생성 작업과 바인딩을 보존한다.
+	UStateTreeEditingSubsystem::ValidateStateTree(Linked);
+	FStateTreeCompilerLog LinkedLog;
+	if (!UStateTreeEditingSubsystem::CompileStateTree(Linked, LinkedLog)) return false;
+	Alive->Children.Remove(Dash);
+	Alive->Children.Remove(Follow);
+	Chase->Name = TEXT("Approach");
+	Chase->Tasks.Reset();
+	Chase->Type = EStateTreeStateType::LinkedAsset;
+	Chase->LinkedAsset = Linked;
+	Chase->Transitions.RemoveAll([](const FStateTreeTransition& Transition)
+		{ return Transition.State.Name == TEXT("ApproachDash"); });
+	UStateTreeEditingSubsystem::ValidateStateTree(Main);
+	FStateTreeCompilerLog MainLog;
+	if (!UStateTreeEditingSubsystem::CompileStateTree(Main, MainLog)) return false;
+	FAssetRegistryModule::AssetCreated(Linked);
+	return BossBasicAttackSaveAsset(Linked) && BossBasicAttackSaveAsset(Main);
+}
 bool BossBasicAttackConfigure(bool bVerifyOnly)
 {
 	UDataTable* Selection = LoadObject<UDataTable>(nullptr,
@@ -458,6 +611,42 @@ UMaverickBossStateTreeCommandlet::UMaverickBossStateTreeCommandlet()
 
 int32 UMaverickBossStateTreeCommandlet::Main(const FString& Params)
 {
+	if (FParse::Param(*Params, TEXT("BossTestTables")))
+	{
+		const TCHAR* Bosses[] = {
+			TEXT("/Game/Characters/NPC/Boss/DuelistComplete/BP_Duelist"),
+			TEXT("/Game/Characters/NPC/Boss/Eelman/BP_Eelman")
+		};
+		const TCHAR* Tables[] = {
+			TEXT("/Game/Characters/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack"),
+			TEXT("/Game/Characters/NPC/Boss/Eelman/DT_EelmanCombatAttack")
+		};
+		for (int32 Index = 0; Index < 2; ++Index)
+		{
+			UBlueprint* BP = LoadObject<UBlueprint>(nullptr, Bosses[Index]);
+			auto* Table = LoadObject<UDataTable>(nullptr, Tables[Index]);
+			auto* Boss = BP && BP->GeneratedClass ? Cast<AMVEnemy>(BP->GeneratedClass->GetDefaultObject()) : nullptr;
+			if (!Boss || !Table) return 1;
+			Boss->Modify();
+			Boss->BossTestAttackTable = Table;
+			FBlueprintEditorUtils::MarkBlueprintAsModified(BP);
+			if (!BossBasicAttackSaveAsset(BP)) return 1;
+		}
+		return 0;
+	}	if (FParse::Param(*Params, TEXT("DuelistExtractApproach"))) return MVDuelistExtractApproach() ? 0 : 1;
+	if (FParse::Param(*Params, TEXT("DuelistDodgeChanceOnly")))
+	{
+		UBlueprint* BP = LoadObject<UBlueprint>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/BP_Duelist.BP_Duelist"));
+		if (!BP || !BP->SimpleConstructionScript) return 1;
+		USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
+		if (SCS->GetAllNodes().ContainsByPredicate([](const USCS_Node* Node)
+			{ return Node && Node->ComponentClass == UMVDuelistDodgeChanceComponent::StaticClass(); })) return 0;
+		SCS->AddNode(SCS->CreateNode(UMVDuelistDodgeChanceComponent::StaticClass(), TEXT("DodgeChance")));
+		FBlueprintEditorUtils::MarkBlueprintAsStructurallyModified(BP);
+		FKismetEditorUtilities::CompileBlueprint(BP);
+		return BP->Status != BS_Error && BossBasicAttackSaveAsset(BP) ? 0 : 1;
+	}
+	if (FParse::Param(*Params, TEXT("DuelistApproachOnly"))) return MVDuelistConfigureApproach() ? 0 : 1;
 	if (FParse::Param(*Params, TEXT("ResonanceOnly"))) return MVDuelistResonanceConfigureStateTree() ? 0 : 1;
 	if (FParse::Param(*Params, TEXT("FixBasicAttackState")))
 	{

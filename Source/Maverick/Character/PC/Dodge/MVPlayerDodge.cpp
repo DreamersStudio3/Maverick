@@ -1,11 +1,15 @@
 #include "Character/PC/Dodge/MVPlayerDodge.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/NotifyStates/MVAnimNotifyState_Invincible.h"
 
 #include "Character/MVCharacterBase.h"
 #include "Character/PC/MVPlayerCharacter.h"
 #include "Chooser.h"
 #include "Components/MVActionComponent.h"
+#include "Components/MVCombatComponent.h"
 #include "Components/MVInputManagerComponent.h"
 #include "Components/MVStatComponent.h"
+#include "DataAsset/MVLocomotionStanceData.h"
 #include "Engine/DataTable.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Tables/MVTableManager.h"
@@ -426,6 +430,16 @@ UMVPlayerDodge::FMVDodgeInputContext UMVPlayerDodge::MakeDodgeInputContext(
 	return DodgeInput;
 }
 
+EMVDodgeKind UMVPlayerDodge::ResolvePlayerDodgeKind(const FMVDodgeInputContext& DodgeInput)
+{
+	if (!DodgeInput.bHasMovementInput)
+	{
+		return EMVDodgeKind::Backstep;
+	}
+
+	return DodgeInput.bUsesStep ? EMVDodgeKind::DirectionalStep : EMVDodgeKind::Roll;
+}
+
 void UMVPlayerDodge::ApplyDodgeInputContext(
 	AMVCharacterBase& OwnerCharacter,
 	const FMVDodgeInputContext& DodgeInput)
@@ -636,6 +650,12 @@ bool UMVPlayerDodge::TryStartDodgeAction(const FMVDodgeInputContext& DodgeInput)
 
 	ActiveDodgeActionTableName = ActionTableName;
 	ActiveDodgeActionRowName = ActionRowName;
+	if (OwnerCharacter->CombatComponent)
+	{
+		OwnerCharacter->CombatComponent->NotifyDodgeStarted(
+			ActionComponent->GetActiveActionInstanceId(),
+			ResolvePlayerDodgeKind(DodgeInput));
+	}
 	return true;
 }
 
@@ -644,9 +664,18 @@ bool UMVPlayerDodge::ResolveDodgeActionRowHandle(
 	FMVDodgeActionRowHandle& OutActionRowHandle)
 {
 	OutActionRowHandle.Reset();
-	if (EvaluateDodgeChooserActionRowHandle(DodgeInput, OutActionRowHandle))
+
+	// 1) 현재 스탠스 회피 슬롯. 누운 상태의 탈출 회피는 Chooser가 소유하므로 제외
+	if (TryResolveStanceDodgeActionRowHandle(DodgeInput, OutActionRowHandle))
 	{
 		return true;
+	}
+
+	// 2) Chooser. 행이 실제로 없으면 맨손 행으로 대체
+	if (EvaluateDodgeChooserActionRowHandle(DodgeInput, OutActionRowHandle))
+	{
+		return IsDodgeActionRowAvailable(OutActionRowHandle)
+			|| TryResolveBareHandDodgeActionRowHandle(DodgeInput, OutActionRowHandle);
 	}
 
 	if (!bUseNamingConventionWhenChooserUnavailable)
@@ -686,7 +715,58 @@ bool UMVPlayerDodge::ResolveDodgeActionRowHandle(
 
 	OutActionRowHandle.ActionRow.DataTable = const_cast<UDataTable*>(ActionDataTable);
 	OutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(*OwnerCharacter, DodgeInput, DefaultDodgeRowIndex);
-	return OutActionRowHandle.IsValid();
+	return IsDodgeActionRowAvailable(OutActionRowHandle)
+		|| TryResolveBareHandDodgeActionRowHandle(DodgeInput, OutActionRowHandle);
+}
+
+bool UMVPlayerDodge::TryResolveStanceDodgeActionRowHandle(
+	const FMVDodgeInputContext& DodgeInput,
+	FMVDodgeActionRowHandle& OutActionRowHandle) const
+{
+	const AMVPlayerCharacter* OwnerCharacter = GetPlayerCharacter();
+	const UMVLocomotionStanceData* Stance = OwnerCharacter ? OwnerCharacter->GetLocomotionStance() : nullptr;
+	if (!Stance || OwnerCharacter->GetCharacterIsLying())
+	{
+		return false;
+	}
+
+	const FMVDodgeActionRowHandle* Slot = Stance->Dodge.FindSlot(
+		DodgeInput.bHasMovementInput,
+		DodgeInput.bUsesStep,
+		DodgeInput.RowDirection);
+	if (!Slot || !IsDodgeActionRowAvailable(*Slot))
+	{
+		return false;
+	}
+
+	OutActionRowHandle = *Slot;
+	return true;
+}
+
+bool UMVPlayerDodge::TryResolveBareHandDodgeActionRowHandle(
+	const FMVDodgeInputContext& DodgeInput,
+	FMVDodgeActionRowHandle& InOutActionRowHandle) const
+{
+	// 스탠스 슬롯·스타일 행이 모두 없는 장비(Mage·Hammer·GreatSword 등)는 같은 테이블의 맨손 행 사용
+	const AMVCharacterBase* OwnerCharacter = GetPlayerCharacter();
+	if (!OwnerCharacter || !InOutActionRowHandle.ActionRow.DataTable)
+	{
+		return false;
+	}
+
+	InOutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(
+		*OwnerCharacter,
+		DodgeInput,
+		DefaultDodgeRowIndex,
+		EMVEquippedStyle::BareHand);
+	InOutActionRowHandle.StartSection = NAME_None;
+	return IsDodgeActionRowAvailable(InOutActionRowHandle);
+}
+
+bool UMVPlayerDodge::IsDodgeActionRowAvailable(const FMVDodgeActionRowHandle& ActionRowHandle)
+{
+	return ActionRowHandle.IsValid()
+		&& ActionRowHandle.ActionRow.DataTable->FindRowUnchecked(ActionRowHandle.ActionRow.RowName) != nullptr;
 }
 
 bool UMVPlayerDodge::EvaluateDodgeChooserActionRowHandle(
@@ -795,7 +875,8 @@ FName UMVPlayerDodge::MakeDodgeActionTableName(const UDataTable* ActionDataTable
 FName UMVPlayerDodge::MakeDodgeActionRowName(
 	const AMVCharacterBase& OwnerCharacter,
 	const FMVDodgeInputContext& DodgeInput,
-	const int32 Index) const
+	const int32 Index,
+	const EMVEquippedStyle StyleOverride) const
 {
 	const FString CharacterIndexCodeToken = DodgeCharacterIndexCodeToTableToken(OwnerCharacter.GetCharacterIndexCode());
 	if (CharacterIndexCodeToken.IsEmpty())
@@ -803,7 +884,8 @@ FName UMVPlayerDodge::MakeDodgeActionRowName(
 		return NAME_None;
 	}
 
-	const FString EquippedStyleToken = DodgeEquippedStyleToRowToken(OwnerCharacter.GetEquippedStyle());
+	const FString EquippedStyleToken = DodgeEquippedStyleToRowToken(
+		StyleOverride != EMVEquippedStyle::None ? StyleOverride : OwnerCharacter.GetEquippedStyle());
 	
 	if (EquippedStyleToken.IsEmpty())
 	{
@@ -926,10 +1008,8 @@ bool UMVPlayerDodge::CanConsumeDodgeCost(
 			* StatComponent->GetDodgeStaminaCostMultiplier();
 	}
 
-	const float RequiredStamina = FMath::Max(
-		FMath::Max(0.0f, DodgeActionRow.MinRequiredStamina),
-		OutInstantCost);
-	return StatComponent->HasStamina(RequiredStamina);
+	// ���ݡ���ų�� ���� ����: ��� ������ ��� ���� ���¹̳ʰ� ������ �����ϰ� ���� ��ŭ ����
+	return OutInstantCost <= 0.0f || StatComponent->HasAnyStamina();
 }
 
 bool UMVPlayerDodge::ConsumeDodgeCost(float InstantCost)
@@ -943,13 +1023,7 @@ bool UMVPlayerDodge::ConsumeDodgeCost(float InstantCost)
 		return true;
 	}
 
-	// 액션을 시작하는 사이 스태미너가 달라졌다면 일부만 차감하지 않는다.
-	if (!StatComponent->HasStamina(InstantCost))
-	{
-		return false;
-	}
-
-	return StatComponent->ConsumeStamina(InstantCost);
+	return StatComponent->ConsumeStaminaAllowPartial(InstantCost);
 }
 
 void UMVPlayerDodge::ApplyDodgeChooserSnapshot(
@@ -993,6 +1067,94 @@ bool UMVPlayerDodge::TryHandleActionInput(
 	}
 
 	return TryStartDodgeAction(MakeDodgeInputContext(ControllerSpaceInput, bHasMovementInput));
+}
+
+bool UMVPlayerDodge::TryConsumeDodgeMotion(
+	const FVector2D ControllerSpaceInput,
+	const bool bHasMovementInput,
+	FMVDodgeMotion& OutMotion)
+{
+	OutMotion = FMVDodgeMotion();
+	AMVPlayerCharacter* OwnerCharacter = GetPlayerCharacter();
+	if (!OwnerCharacter || OwnerCharacter->GetCharacterIsLying())
+	{
+		return false;
+	}
+
+	if (bHasMovementInput)
+	{
+		CacheControllerSpaceMovementInput(ControllerSpaceInput);
+	}
+
+	const FMVDodgeInputContext DodgeInput = MakeDodgeInputContext(ControllerSpaceInput, bHasMovementInput);
+	// 회전은 건드리지 않고 chooser 문맥만 일반 회피와 같게 맞춘다.
+	ApplyDodgeChooserSnapshot(
+		*OwnerCharacter,
+		DodgeInput.bHasMovementInput,
+		DodgeInput.RowDirection,
+		DodgeInput.MovementDirection);
+	CachedControllerSpaceMovementInput = FVector2D::ZeroVector;
+	CachedControllerSpaceMovementInputFrame = 0;
+
+	FMVDodgeActionRowHandle ActionRowHandle;
+	if (!ResolveDodgeActionRowHandle(DodgeInput, ActionRowHandle))
+	{
+		return false;
+	}
+
+	const FMVDodgeActionRow* DodgeActionRow = FindDodgeActionRow(ActionRowHandle.ActionRow);
+	const UAnimMontage* Montage = DodgeActionRow ? Cast<UAnimMontage>(DodgeActionRow->Montage.TryLoad()) : nullptr;
+	if (!Montage)
+	{
+		return false;
+	}
+
+	float InstantCost = 0.0f;
+	if (!CanConsumeDodgeCost(*DodgeActionRow, InstantCost))
+	{
+		return false;
+	}
+
+	// 회피 몽타주의 Invincible 노티파이 구간을 시작 섹션 기준 시간으로 옮긴다.
+	float RangeStart = 0.0f;
+	float RangeEnd = Montage->GetPlayLength();
+	const FName StartSection = ActionRowHandle.StartSection.IsNone()
+		? DodgeActionRow->DefaultStartSection
+		: ActionRowHandle.StartSection;
+	const int32 SectionIndex = StartSection.IsNone() ? INDEX_NONE : Montage->GetSectionIndex(StartSection);
+	if (SectionIndex != INDEX_NONE)
+	{
+		Montage->GetSectionStartAndEndTime(SectionIndex, RangeStart, RangeEnd);
+	}
+
+	const float PlayRate = DodgeActionRow->PlayRate > 0.0f ? DodgeActionRow->PlayRate : 1.0f;
+	for (const FAnimNotifyEvent& Event : Montage->Notifies)
+	{
+		if (!Event.NotifyStateClass || !Event.NotifyStateClass->IsA<UMVAnimNotifyState_Invincible>())
+		{
+			continue;
+		}
+
+		const float Begin = FMath::Max(0.0f, (FMath::Max(Event.GetTriggerTime(), RangeStart) - RangeStart) / PlayRate);
+		const float End = (FMath::Min(Event.GetEndTriggerTime(), RangeEnd) - RangeStart) / PlayRate;
+		if (End <= Begin)
+		{
+			continue;
+		}
+		OutMotion.InvincibleStart = OutMotion.HasInvincibility() ? FMath::Min(OutMotion.InvincibleStart, Begin) : Begin;
+		OutMotion.InvincibleEnd = FMath::Max(OutMotion.InvincibleEnd, End);
+	}
+
+	OutMotion.Direction = DodgeInput.bHasMovementInput
+		? DodgeInput.MovementDirection.GetSafeNormal2D()
+		: -OwnerCharacter->GetActorForwardVector().GetSafeNormal2D();
+	if (OutMotion.Direction.IsNearlyZero() || !ConsumeDodgeCost(InstantCost))
+	{
+		OutMotion = FMVDodgeMotion();
+		return false;
+	}
+
+	return true;
 }
 
 void UMVPlayerDodge::HandleActionEnded(

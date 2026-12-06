@@ -6,21 +6,21 @@
 #include "Engine/DataTable.h"
 #include "Public/Struct/MVStatusEffectTypes.h"
 #include "Public/Enum/MVChainAdvancePolicy.h"
+#include "Public/Enum/MVSkillImplementationState.h"
 #include "Public/Tables/MVActionRowTableTypes.h"
 
 #include "MVSkillDataTableColumn.generated.h"
 
-/**
- * 
- */
 class UMVAbilityBase;
+class UTexture2D;
 
+/** 스윙 연결 판정에 쓰는 몸 기준 검 위치. Any는 어느 쪽과도 이어질 수 있음을 뜻한다. */
 UENUM(BlueprintType)
-enum class EMVAttackSwingDirection : uint8
+enum class EMVAttackSwingSide : uint8
 {
-	None UMETA(DisplayName = "None"),
-	RightToLeft UMETA(DisplayName = "Right To Left"),
-	LeftToRight UMETA(DisplayName = "Left To Right")
+	Any UMETA(DisplayName = "Any"),
+	Left UMETA(DisplayName = "Left"),
+	Right UMETA(DisplayName = "Right")
 };
 
 USTRUCT(BlueprintType)
@@ -29,12 +29,13 @@ struct FMVSkillDataTableColumn : public FMVActionRow
 	GENERATED_BODY()
 
 public:
+	/** 그림 완성 여부와 분리된 실행 준비 상태. 기존 행은 Ready 유지. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill")
+	EMVSkillImplementationState ImplementationState = EMVSkillImplementationState::Ready;
+
 	FMVSkillDataTableColumn()
 		: DamageMultiplier(1.0f)
 		, GroggyDamageMultiplier(1.0f)
-		, ChargeCommitTime(0.0f)
-		, EarlyReleaseStartSection(TEXT("Attack"))
-		, EarlyReleaseBlendOutTime(0.25f)
 		, CooldownDuration(0.0f)
 		, bIsChained(false)
 		, NextChainName(NAME_None)
@@ -43,6 +44,19 @@ public:
 	{
 
 	}
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI", meta = (MultiLine = "true"))
+	FText Description;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+	TSoftObjectPtr<UTexture2D> Icon;
+
+	/** 상세 영역에만 사용하는 그림. 비어 있으면 목록 아이콘을 사용한다. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "UI")
+	TSoftObjectPtr<UTexture2D> PreviewImage;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Common")
 	TSubclassOf<UMVAbilityBase> AbilityReference;
@@ -74,17 +88,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Status Effect")
 	TArray<FMVStatusEffectApplication> OnHitStatusEffects;
 
+	// 카메라 셰이크·히트스탑 프로파일 태그. 비우면 Ability 기본값, 그것도 비면 피격 반응 기반 폴백.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Feedback", meta = (Categories = "Feedback"))
+	FGameplayTag FeedbackTag;
+
+	// 스윙이 시작될 때 검 위치. 직전 공격의 SwingEndSide와 같을 때 자연스럽게 이어진다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Basic")
-	EMVAttackSwingDirection SwingDirection = EMVAttackSwingDirection::None;
+	EMVAttackSwingSide SwingStartSide = EMVAttackSwingSide::Any;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Charge", meta = (ClampMin = "0.0", Units = "s"))
-	float ChargeCommitTime;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Charge")
-	FName EarlyReleaseStartSection;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Charge", meta = (ClampMin = "0.0", Units = "s"))
-	float EarlyReleaseBlendOutTime;
+	// 스윙이 끝났을 때 검 위치. 정면 내려찍기처럼 좌우가 없으면 Any.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Basic")
+	EMVAttackSwingSide SwingEndSide = EMVAttackSwingSide::Any;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Skill")
 	float CooldownDuration;

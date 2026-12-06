@@ -1,0 +1,161 @@
+{
+  "date": "2026-12-03",
+  "host": "Windows / Unreal Engine 5.8 / Development Editor",
+  "map": "/Game/Characters/NPC/Enemy/Level/MannequinBossLevel",
+  "execution": "화면 렌더링 PIE, 고정 30fps, 실제 StateTree 실행",
+  "build": "DLL 포함 성공",
+  "asset_application": {
+    "saved": [
+      "BP_MannequinBoss",
+      "ST_MannequinBoss"
+    ],
+    "note": "저장 완료 로그와 별도 프로세스 PIE 재로드 확인. Commandlet 종료 코드 1은 기존 WBP_ItemAcquisitionFeedEntry의 ItemAmountText GUID ensure 때문이며 전체 Commandlet 성공을 뜻하지 않음"
+  },
+  "saved_approach_settings": {
+    "AttackRange": 220.0,
+    "ApproachChance": 88.80000305175781,
+    "DashPlayRate": 1.5
+  },
+  "strafe_defaults": {
+    "Chance": 50.0,
+    "MinDistance": 300.0,
+    "MaxDistance": 600.0,
+    "DesiredDistance": 400.0,
+    "MinDuration": 1.0,
+    "MaxDuration": 2.0,
+    "Cooldown": 3.0
+  },
+  "cases": [
+    {
+      "name": "counterclockwise",
+      "passed": true,
+      "entered": true,
+      "exited": true,
+      "max_yaw_error_degrees": 0.9532999552547494,
+      "max_speed_cm_s": 200.00000000000034,
+      "foot_z_variation_cm": 2.8609113653687785
+    },
+    {
+      "name": "clockwise",
+      "passed": true,
+      "entered": true,
+      "exited": true,
+      "max_yaw_error_degrees": 0.9550940130492052,
+      "max_speed_cm_s": 200.00000000000037,
+      "foot_z_variation_cm": 7.525252373552689
+    },
+    {
+      "name": "correct_outward",
+      "passed": true,
+      "entered": true,
+      "exited": true,
+      "max_yaw_error_degrees": 1.0702287268615578,
+      "max_speed_cm_s": 200.00000000000048,
+      "foot_z_variation_cm": 2.8292273582196685
+    },
+    {
+      "name": "correct_inward",
+      "passed": true,
+      "entered": true,
+      "exited": true,
+      "max_yaw_error_degrees": 0.7991407783786144,
+      "max_speed_cm_s": 200.0000000000002,
+      "foot_z_variation_cm": 14.627112922580821
+    },
+    {
+      "name": "attack_interrupt",
+      "passed": true,
+      "entered": true,
+      "exited": true,
+      "max_yaw_error_degrees": 0.9552282109916348,
+      "max_speed_cm_s": 199.99999999999994,
+      "foot_z_variation_cm": 0.2719575751057306
+    },
+    {
+      "name": "far_interrupt",
+      "passed": true,
+      "entered": true,
+      "exited": true,
+      "max_yaw_error_degrees": 0.953299955254721,
+      "max_speed_cm_s": 200.00000000000006,
+      "foot_z_variation_cm": 0.15762033750860382
+    },
+    {
+      "name": "chance_zero",
+      "passed": true,
+      "entered": false,
+      "exited": false,
+      "max_yaw_error_degrees": null,
+      "max_speed_cm_s": null,
+      "foot_z_variation_cm": 0
+    },
+    {
+      "name": "disabled",
+      "passed": true,
+      "entered": false,
+      "exited": false,
+      "max_yaw_error_degrees": null,
+      "max_speed_cm_s": null,
+      "foot_z_variation_cm": 0
+    },
+    {
+      "name": "cooldown",
+      "passed": true,
+      "entered": true,
+      "exited": true,
+      "max_yaw_error_degrees": 0.955398142889635,
+      "max_speed_cm_s": 200.0000000000003,
+      "foot_z_variation_cm": 2.8672328460281307
+    }
+  ],
+  "interrupts": {
+    "obstacle_reverse": true,
+    "explicit_stop_restored": true,
+    "evasion_interrupt": true,
+    "blocked_entry": true
+  },
+  "untouched": [
+    {
+      "path": "Source\\Maverick\\AI\\Task\\MVStrafeMoveTask.cpp",
+      "sha256_unchanged": true
+    },
+    {
+      "path": "Source\\Maverick\\AI\\Task\\MVStrafeMoveTask.h",
+      "sha256_unchanged": true
+    },
+    {
+      "path": "Source\\Maverick\\Character\\MVCharacterBase.cpp",
+      "sha256_unchanged": true
+    },
+    {
+      "path": "Source\\Maverick\\Character\\MVCharacterBase.h",
+      "sha256_unchanged": true
+    },
+    {
+      "path": "Source\\Maverick\\Character\\PC\\MVPlayerCharacter.cpp",
+      "sha256_unchanged": true
+    },
+    {
+      "path": "Source\\Maverick\\Character\\PC\\MVPlayerCharacter.h",
+      "sha256_unchanged": true
+    },
+    {
+      "path": "Content\\Characters\\NPC\\Boss\\Eelman\\ST_EelmanBossAIStateTree.uasset",
+      "sha256_unchanged": true
+    }
+  ],
+  "limits": [
+    "다른 보스·다른 맵·패키징 미실행",
+    "프레임 표본의 이동·주시·발 본 자세 검증이며 모든 애니메이션 전이의 시각 품질 보증은 아님"
+  ],
+  "fixture_corrections": [
+    "초기 자동 전투가 만든 재사용 대기 종료 후 시험 시작, 메시 설정 후 재생성된 BP 접근 컴포넌트 재조회",
+    "Python Vector 정규화 API 차이는 직접 정규화로 수정, 장애물은 Movable로 생성해 실제 위치 이동 확인"
+  ],
+  "source_logs": [
+    "Saved/MannequinBoss/strafe-build.log",
+    "Saved/MannequinBoss/strafe-configure.log",
+    "Saved/MannequinBoss/strafe-runtime.log",
+    "Saved/MannequinBoss/strafe-interrupt-runtime.log"
+  ]
+}

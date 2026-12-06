@@ -1,0 +1,4 @@
+interface:
+  display_name: "애님 시퀀스 직접 편집"
+  short_description: "Editor Python으로 발 높이·점프·끝 포즈·뼈 각도·팔 꼬임 수정"
+  default_prompt: "Use $ue-anim-sequence-editing to edit this animation sequence's bone keys with Unreal Editor Python."

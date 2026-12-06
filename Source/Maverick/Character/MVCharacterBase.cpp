@@ -8,6 +8,7 @@
 #include "Components/MVInputManagerComponent.h"
 #include "Components/MVStatComponent.h"
 #include "Components/MVWeaponComponent.h"
+#include "Components/MVInventoryComponent.h"
 #include "Components/MVHitReaction.h"
 #include "GameFramework/Controller.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -78,6 +79,7 @@ AMVCharacterBase::AMVCharacterBase()
 	DeathComponent = CreateDefaultSubobject<UMVDeathComponent>(TEXT("DeathComponent"));
 	HitReactionComponent = CreateDefaultSubobject<UMVHitReaction>(TEXT("HitReactionComponent"));
 	InputManagerComponent = CreateDefaultSubobject<UMVInputManagerComponent>(TEXT("InputManagerComponent"));
+	InventoryComponent = CreateDefaultSubobject<UMVInventoryComponent>(TEXT("Inventory"));
 	WeaponComponent = CreateDefaultSubobject<UMVWeaponComponent>(TEXT("WeaponComponent"));
 	MotionWarpingComponent = CreateDefaultSubobject<UMotionWarpingComponent>(TEXT("MotionWarpingComponent"));
 	StatusEffectComponent = CreateDefaultSubobject<UMVStatusEffectComponent>(TEXT("StatusEffectComponent"));
@@ -126,8 +128,12 @@ void AMVCharacterBase::Tick(float DeltaTime)
 	Gait = DesiredGait();
 	UpdateRecoverableStats(DeltaTime);
 
-	UpdateMovement(bIsMovementActive);
-	UpdateRotation(bIsRotationActive);
+	const bool bActionRestrictsLocomotion = ActionComponent && ActionComponent->IsActiveActionLocomotionRestricted();
+	const bool bMovementActive = bIsMovementActive && !bActionRestrictsLocomotion;
+	const bool bRotationActive = bIsRotationActive && !bActionRestrictsLocomotion;
+	UpdateMovement(bMovementActive);
+	UpdateRotation(bRotationActive);
+	OnLocomotionSettingsUpdated.Broadcast(bMovementActive, bRotationActive);
 }
 
 // Called to bind functionality to input
@@ -298,6 +304,42 @@ bool AMVCharacterBase::IsInvincible() const
 	return InvincibilityCount > 0;
 }
 
+int32 AMVCharacterBase::RegisterNextHitBlock(const FMVOnNextHitBlocked& OnBlocked)
+{
+	if (OnNextHitBlocked.IsBound() || !OnBlocked.IsBound())
+	{
+		return INDEX_NONE;
+	}
+
+	NextHitBlockGeneration = NextHitBlockGeneration == MAX_int32 ? 1 : NextHitBlockGeneration + 1;
+	ActiveHitBlockId = NextHitBlockGeneration;
+	OnNextHitBlocked = OnBlocked;
+	return ActiveHitBlockId;
+}
+
+void AMVCharacterBase::UnregisterNextHitBlock(int32 RegistrationId)
+{
+	if (RegistrationId != INDEX_NONE && RegistrationId == ActiveHitBlockId)
+	{
+		ActiveHitBlockId = INDEX_NONE;
+		OnNextHitBlocked.Unbind();
+	}
+}
+
+bool AMVCharacterBase::TryConsumeNextHitBlock(FMVResolvedHitData& HitData)
+{
+	if (!OnNextHitBlocked.IsBound())
+	{
+		return false;
+	}
+
+	const FMVOnNextHitBlocked Callback = OnNextHitBlocked;
+	UnregisterNextHitBlock(ActiveHitBlockId);
+	HitData.bBlocked = true;
+	Callback.ExecuteIfBound(HitData);
+	return true;
+}
+
 bool AMVCharacterBase::OnHitResolved(const FMVResolvedHitData& HitData)
 {
 	if (HitData.VictimCharacterIndexCode.IsValid() && HitData.VictimCharacterIndexCode != CharacterIndexCode)
@@ -307,6 +349,11 @@ bool AMVCharacterBase::OnHitResolved(const FMVResolvedHitData& HitData)
 
 	OnDamaged.Broadcast(HitData);
 	return true;
+}
+
+bool AMVCharacterBase::IsCharacterMovementActive() const
+{
+	return bIsMovementActive && (!ActionComponent || !ActionComponent->IsActiveActionLocomotionRestricted());
 }
 
 void AMVCharacterBase::SetCharacterMovementRotationActive(bool bMovementActive, bool bRotationActive)
@@ -513,11 +560,14 @@ void AMVCharacterBase::UpdateRecoverableStats(float DeltaTime)
 		return;
 	}
 
+	StatComponent->TickRecoverableStats(DeltaTime, CanRecoverStamina());
+}
+
+bool AMVCharacterBase::CanRecoverStamina() const
+{
 	const bool bActionRunning = ActionComponent && ActionComponent->IsActionRunning();
 	const bool bIsActivelySprinting = Gait == EGait::Sprinting && bHasMovementInput;
-	const bool bAllowStaminaRecovery = !bActionRunning && !bIsActivelySprinting;
-
-	StatComponent->TickRecoverableStats(DeltaTime, bAllowStaminaRecovery);
+	return !bActionRunning && !bIsActivelySprinting;
 }
 
 void AMVCharacterBase::SetStrafeMode(bool StrafeModeOn)
@@ -602,30 +652,3 @@ float AMVCharacterBase::CalculateCharacterMovementSpeed(float WalkSpeed, float R
 
 	return UKismetMathLibrary::MapRangeClamped(StrafeMapValue, 0, 1, 0, OutSpeed);
 }
-
-void AMVCharacterBase::ActiveHitstop(float Duration, float DilationAmount)
-{
-	if (Duration <= 0.f)
-	{
-		ResetHitStop();
-		return;
-	}
-
-	CustomTimeDilation = DilationAmount;
-
-	GetWorldTimerManager().SetTimer(
-		HitStopTimerHandle,
-		this,
-		&AMVCharacterBase::ResetHitStop,
-		Duration,
-		false
-	);
-
-}
-
-void AMVCharacterBase::ResetHitStop()
-{
-	CustomTimeDilation = 1.0f;
-	GetWorldTimerManager().ClearTimer(HitStopTimerHandle);
-}
-

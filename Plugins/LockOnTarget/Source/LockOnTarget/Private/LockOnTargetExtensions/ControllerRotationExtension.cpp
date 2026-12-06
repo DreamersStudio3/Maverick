@@ -217,13 +217,23 @@ FRotator UControllerRotationExtension::GetTargetRotation(const FVector& ViewLoca
 		const float TargetYaw = FMath::RadiansToDegrees(FMath::Atan2(ToTarget.Y, ToTarget.X));
 		TargetRotation.Yaw = FMath::ClampAngle(TargetRotation.Yaw, TargetYaw - YawClampRange, TargetYaw + YawClampRange);
 
-		float PitchMinClamped = PitchClamp.X;
+		float PitchMin = (float)PitchClamp.X;
+		if (bUseCloseRangePitchFloor)
+		{
+			//(Maverick) Look less downward the closer the Target is.
+			const float CloseRangeFloor = FMath::GetMappedRangeValueClamped(
+				FVector2D(CloseRangeDistance, FMath::Max(CloseRangeBlendOutDistance, CloseRangeDistance + 1.f)),
+				FVector2D(CloseRangeMinPitch, PitchClamp.X), ToTarget.Size2D());
+			PitchMin = FMath::Min(FMath::Max(PitchMin, (float)CloseRangeFloor), (float)PitchClamp.Y);
+		}
+
+		float PitchMinClamped = PitchMin;
 		float PitchMaxClamped = PitchClamp.Y;
 		if (CurrentRotation.Pitch > PitchClamp.Y)
 		{
 			PitchMaxClamped -= AngularSleepTolerance;
 		}
-		else if (CurrentRotation.Pitch < PitchClamp.X)
+		else if (CurrentRotation.Pitch < PitchMin)
 		{
 			PitchMinClamped += AngularSleepTolerance;
 		}

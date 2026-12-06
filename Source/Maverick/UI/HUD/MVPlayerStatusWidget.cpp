@@ -1,6 +1,10 @@
 #include "UI/HUD/MVPlayerStatusWidget.h"
 
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/SizeBox.h"
 #include "Components/MVStatComponent.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -58,6 +62,7 @@ void UMVPlayerStatusWidget::NativeOnInitialized()
 
 	BuildNativeWidgetTree();
 	ConfigureStatusBars();
+	BuildHealingPotionGauge();
 }
 
 void UMVPlayerStatusWidget::NativeConstruct()
@@ -121,6 +126,44 @@ void UMVPlayerStatusWidget::BuildNativeWidgetTree()
 	}
 }
 
+void UMVPlayerStatusWidget::BuildHealingPotionGauge()
+{
+	UVerticalBox* StatusRows = WidgetTree ? Cast<UVerticalBox>(WidgetTree->RootWidget) : nullptr;
+	if (!StatusRows)
+	{
+		return;
+	}
+
+	UHorizontalBox* Gauge = WidgetTree->ConstructWidget<UHorizontalBox>();
+	UVerticalBoxSlot* GaugeSlot = StatusRows->AddChildToVerticalBox(Gauge);
+	GaugeSlot->SetHorizontalAlignment(HAlign_Left);
+	GaugeSlot->SetPadding(FMargin(0.0f, 4.0f, 0.0f, 0.0f));
+	Gauge->SetVisibility(ESlateVisibility::HitTestInvisible);
+
+	constexpr int32 HealingPotionSegmentCount = 3;
+	for (int32 Index = 0; Index < HealingPotionSegmentCount; ++Index)
+	{
+		USizeBox* SegmentSize = WidgetTree->ConstructWidget<USizeBox>();
+		SegmentSize->SetWidthOverride(24.0f);
+		SegmentSize->SetHeightOverride(7.0f);
+		UBorder* Segment = WidgetTree->ConstructWidget<UBorder>();
+		SegmentSize->AddChild(Segment);
+		Gauge->AddChildToHorizontalBox(SegmentSize)->SetPadding(FMargin(0.0f, 0.0f, 3.0f, 0.0f));
+		HealingPotionSegments.Add(Segment);
+	}
+	SetHealingPotionCharges(0);
+}
+
+void UMVPlayerStatusWidget::SetHealingPotionCharges(int32 Count)
+{
+	for (int32 Index = 0; Index < HealingPotionSegments.Num(); ++Index)
+	{
+		HealingPotionSegments[Index]->SetBrushColor(Index < Count
+			? FLinearColor(0.94f, 0.55f, 0.22f, 1.0f)
+			: FLinearColor(0.06f, 0.04f, 0.03f, 0.85f));
+	}
+}
+
 void UMVPlayerStatusWidget::ConfigureStatusBars()
 {
 	if (HPBar)
@@ -179,6 +222,9 @@ void UMVPlayerStatusWidget::HandleStaminaChanged(float CurrentValue, float MaxVa
 {
 	if (StaminaBar)
 	{
+		// 스태미나 무제한이면 제약이 없으므로 바를 숨긴다
+		const bool bUnlimited = BoundStatComponent && BoundStatComponent->bUnlimitedStamina;
+		StaminaBar->SetVisibility(bUnlimited ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		ApplyStatusBarSize(StaminaBar, MaxValue, StaminaBaseBarWidth, StaminaMaxBarWidth, StaminaWidthPerMaxPoint, StaminaBarHeight);
 		StaminaBar->SetProgress(CurrentValue, MaxValue);
 	}
