@@ -23,7 +23,8 @@ Live Coding 지속 사용 시 `-NoLiveCoding` 제외, 메모리 부족 시 `-Max
 - `-NoXGE`: 해당 일반 빌드의 XGE 실행 제외, 사용자 전역 설정 변경 없음
 - `-MaxParallelActions=1`: 병렬 컴파일 수 제한, 코드의 unity build 규칙 변경 없음
 
-- 엔진 버전: UE 5.9 Preview, `EngineIncludeOrderVersion.Unreal5_9`, `BuildSettingsVersion.V7` 유지(5.9 최신 V8, UBT 경고 없음)
+- 엔진 버전: UE 5.9 Preview, `EngineIncludeOrderVersion.Unreal5_9`, `BuildSettingsVersion.V8`(5.9 에디터의 Target Upgrade Required 요구, 모듈 루트 `Tests` 폴더 기본 제외 — 우리 `Tests`는 하위 폴더라 영향 없음)
+- uproject `EngineAssociation`은 `"5.9"` 유지, 에디터·Rider가 GUID로 바꾸면 커밋 금지·되돌림. 이 PC 인식은 HKCU `Software\Epic Games\Unreal Engine\Builds`의 `5.9` 값 또는 런처 등록
 - 엔진 교체 시: Editor 종료, 루트와 `Plugins/LockOnTarget`의 `Binaries`·`Intermediate` 삭제 후 일반 빌드
 
 ## Live Coding 연결 실패 판정
