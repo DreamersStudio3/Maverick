@@ -94,6 +94,10 @@ struct MAVERICK_API FMVHitResolveRequest
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Hit|Context")
 	FVector IncomingDirection = FVector::ZeroVector;
+
+	// 카메라 셰이크·히트스탑 프로파일 태그. 비우면 CombatFeedbackSubsystem이 피격 반응으로 폴백한다.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Hit|Feedback", meta = (Categories = "Feedback"))
+	FGameplayTag FeedbackTag;
 };
 
 /**
@@ -231,7 +235,9 @@ struct MAVERICK_API FMVResolvedHitData
 	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Hit|Poise")
 	bool PoiseBreak = false;
 
-
+	// 요청에서 넘어온 전투 피드백 프로파일 태그.
+	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Hit|Feedback")
+	FGameplayTag FeedbackTag;
 };
 
 /**

@@ -50,6 +50,7 @@ bool UMVElectricEelManAbility::HitPlayer(AMVCharacterBase* Player, float Multipl
 	Request.Attacker = GetOwnerCharacter();
 	Request.Victim = Player;
 	Request.AttackInstanceId = GetAttackInstanceId();
+	Request.FeedbackTag = GetFeedbackTag();
 	Request.DamageMultiplier = AbilityData.DamageMultiplier * Multiplier;
 	Request.GroggyDamageMultiplier = AbilityData.GroggyDamageMultiplier * Multiplier;
 	Request.HitReactionType = Reaction;

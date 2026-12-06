@@ -74,4 +74,12 @@ namespace MVGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(StatusEffect_Type_Debuff);
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(StatusEffect_Mechanic_Mark);
+
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Hit_Light);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Hit_Heavy);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Skill_Heavy);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Skill_Special);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Finisher_Hit);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Finisher_Final);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_PlayerHit);
 }

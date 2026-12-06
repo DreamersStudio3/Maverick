@@ -118,6 +118,7 @@ bool UMVHitResolverSubsystem::BuildResolvedHitData(
 	OutHitData.AttackerCharacterIndexCode = Attacker->GetCharacterIndexCode();
 	OutHitData.VictimCharacterIndexCode = Victim->GetCharacterIndexCode();
 	OutHitData.HitLocation = Request.HitLocation;
+	OutHitData.FeedbackTag = Request.FeedbackTag;
 	if (!VictimStat->IsDead() && Victim->TryConsumeNextHitBlock(OutHitData))
 	{
 		return false;

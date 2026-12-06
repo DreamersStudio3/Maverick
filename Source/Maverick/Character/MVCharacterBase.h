@@ -263,17 +263,4 @@ public:
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Character|State")
 	EMVLyingFaceDirection LyingFaceDirection = EMVLyingFaceDirection::Front;
-
-
-	// Utility Function
-public:
-	void ActiveHitstop(float Duration, float DilationAmount);
-
-private:
-	void ResetHitStop();
-
-private:
-	FTimerHandle HitStopTimerHandle;
-	
-
 };

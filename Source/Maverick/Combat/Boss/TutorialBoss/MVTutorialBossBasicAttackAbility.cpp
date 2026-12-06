@@ -103,6 +103,7 @@ void UMVTutorialBossBasicAttackAbility::TraceAttack()
 		Request.Attacker = Character;
 		Request.Victim = Victim;
 		Request.AttackInstanceId = GetAttackInstanceId();
+		Request.FeedbackTag = GetFeedbackTag();
 		Request.DamageMultiplier = AbilityData.DamageMultiplier;
 		Request.GroggyDamageMultiplier = AbilityData.GroggyDamageMultiplier;
 		Request.HitReactionType = EMVActionHitReactionType::Flinch;

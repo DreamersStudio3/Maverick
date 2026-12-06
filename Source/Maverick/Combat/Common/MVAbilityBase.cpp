@@ -171,32 +171,9 @@ void UMVAbilityBase::EndAbility_Implementation()
 	}
 }
 
-void UMVAbilityBase::ActiveHitStopToCharacters(AMVCharacterBase* Owner, AMVCharacterBase* Target, float Duration, float DilationAmount)
+FGameplayTag UMVAbilityBase::GetFeedbackTag() const
 {
-	// Even If One of the actor's are not valid, HitStop still can activate to the valid one.
-	
-	if (Owner)
-	{
-		Owner->ActiveHitstop(Duration, DilationAmount);
-	}
-
-	if (Target)
-	{
-		Target->ActiveHitstop(Duration, DilationAmount);
-	}
-
-}
-
-void UMVAbilityBase::ActiveCameraShake(AMVCharacterBase* Owner, TSubclassOf<UCameraShakeBase> Shake, float Scale)
-{
-	APlayerController* PlayerController = Cast<APlayerController>(Owner->GetController());
-
-	if (!PlayerController)
-	{
-		return;
-	}
-
-	PlayerController->ClientStartCameraShake(Shake, Scale, ECameraShakePlaySpace::World);
+	return AbilityData.FeedbackTag.IsValid() ? AbilityData.FeedbackTag : DefaultFeedbackTag;
 }
 
 void UMVAbilityBase::TryVamp(float FinalDamage)

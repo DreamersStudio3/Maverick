@@ -89,6 +89,7 @@ void UMVBoxDamageAbility::CheckBoxDamage()
 		Request.Attacker = Character;
 		Request.Victim = Victim;
 		Request.AttackInstanceId = GetAttackInstanceId();
+		Request.FeedbackTag = GetFeedbackTag();
 		Request.DamageMultiplier = AbilityData.DamageMultiplier;
 		Request.GroggyDamageMultiplier = 0.0f;
 		Request.HitReactionType = HitReactionType;
