@@ -9,7 +9,7 @@
 namespace
 {
 constexpr int32 MVAcquisitionVisibleLimit = 3;
-constexpr float MVAcquisitionBottomMargin = 154.0f;
+constexpr float MVAcquisitionBottomMargin = 204.0f;
 constexpr float MVAcquisitionCardOffset = 14.0f;
 constexpr float MVAcquisitionCardMoveSeconds = 0.12f;
 constexpr float MVAcquisitionCardHoldSeconds = 2.0f;
