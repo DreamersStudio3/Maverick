@@ -24,9 +24,6 @@ struct MAVERICK_API FMVDodgeActionRow : public FMVActionRow
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|Table|Dodge|Stamina")
 	EMVActionResourceCostType StaminaCostType = EMVActionResourceCostType::Instant;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|Table|Dodge|Stamina", meta = (ClampMin = "0.0"))
-	float MinRequiredStamina = 0.0f;
 };
 
 USTRUCT(BlueprintType)

@@ -13,6 +13,7 @@ class UMVPlayerConsumable;
 class UCameraShakeBase;
 class UMVPlayerProgression;
 class UMVPlayerSprintCamera;
+class UMVPlayerGamepadSkillInput;
 class UMVLocomotionStanceData;
 
 /**
@@ -111,6 +112,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Instanced, Category = "PlayerCharacter")
 	TObjectPtr<UMVPlayerSprintCamera> SprintCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Instanced, Category = "PlayerCharacter")
+	TObjectPtr<UMVPlayerGamepadSkillInput> GamepadSkillInput;
 
 	UPROPERTY(BlueprintReadOnly, Category = "LocomotionData|Stamina")
 	uint8 bIsSprintBlockedByStamina : 1;

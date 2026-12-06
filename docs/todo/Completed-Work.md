@@ -4,6 +4,7 @@
 
 ## 남겨 둔 결과
 
+- 대검 Tempo는 판정 시퀀스에서 단계별 결과 큐를 재생한다. 일반·끝단과 Enemy·NonEnemy 조합은 [대검 Tempo](../wiki/Features/Combat/Aatrox-Skillset/document.md)에 정리했다.
 - **레벨업 프로토타입:** `8001a813`에 HP·Stamina·MP 투자·재화 차감·실제 최대값·재화 HUD·입력 복구·테스트 저장 구성 반영, 사용자 Windows UE 5.8.1 빌드·자동 검사 7개·PIE 확인 범위에서 종료: [레벨업 프로토타입](../wiki/Features/Progression/Level-Up/document.md)
 
 - **입력과 액션:** GameplayTag 입력을 `UMVInputManagerComponent`에서 버퍼링하고 Dodge·Combat 같은 도메인 처리기로 전달하는 구조, recovery window 전환, hold/instant 입력, 오래된 montage 종료 이벤트 방지가 정리됐다. 현재 흐름은 [Maverick Architecture](../wiki/Architecture/document.md)의 입력·Action 절을 따른다.
@@ -21,6 +22,7 @@
 - **질주 반전·카메라 랙:** 반전 몽타주 조기 블렌드 아웃·중복 재생 방지, 다음 애님 갱신의 최고 속도 복귀로 반전 직후 스태미너 회복 지속 해소(PIE 반전 43회), 질주 SpringArm 랙 서브모듈: [플레이어 애니메이션 교체](../wiki/Features/Player-Animation/document.md), [기본 재화 회복과 소비](../wiki/Features/Resource-Recovery/document.md)
 - **Stance081 회피·피격 사운드와 발 구분:** `ArtAssets/Sound/{Walk,Roll,Backstep,Dodge,Hit}`의 `Switch(ShoeType)` 큐, 걷기·달리기·회피 `foot_l`·`foot_r` 부착 노티파이와 `LeftFoot`·`RightFoot` 싱크마커, `DT_HitTest` 몽타주 17개 첫 구간 피격음; 위키 변경 없음
 - **Graceborne 081 팔 각도:** 원본 FBX·리타겟 비교 결과 리타겟 오차는 아래팔 약 10°뿐이며, Graceborne에 블러드본식 팔 90° 거치 원본이 없어 081 거치 각도는 시퀀스 직접 편집으로 확정
+- **develop rebase 재적용:** `feat/aatrox-skillset`을 develop(f151b167) 위로 rebase하며 유실된 BP_Duelist 태그·`PC_OneHand` 회피 약공 행·`Yone_Attack` 스윙 방향을 에디터에서 재적용, 보스 시험 패널은 develop 토글 방식 채택; 위키 변경 없음
 
 ## 별도 조사 결론
 

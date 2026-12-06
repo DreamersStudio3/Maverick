@@ -675,6 +675,16 @@ void UMVStatComponent::SetMaxStamina(float InMaxStamina)
 	}
 }
 
+void UMVStatComponent::SetUnlimitedStamina(const bool bUnlimited)
+{
+	if (bUnlimitedStamina == bUnlimited)
+	{
+		return;
+	}
+	bUnlimitedStamina = bUnlimited;
+	OnStaminaChanged.Broadcast(CurrentStamina, MaxStamina);
+}
+
 void UMVStatComponent::SetCurrentStamina(float InCurrentStamina)
 {
 	const float PreviousCurrentStamina = CurrentStamina;
@@ -724,7 +734,7 @@ bool UMVStatComponent::HasAnyStamina() const
 bool UMVStatComponent::ConsumeStamina(float Amount)
 {
 	const float NormalizedAmount = MVStatNonNegative(Amount);
-	if (NormalizedAmount <= 0.0f)
+	if (NormalizedAmount <= 0.0f || bUnlimitedStamina)
 	{
 		return true;
 	}
@@ -745,7 +755,7 @@ bool UMVStatComponent::ConsumeStamina(float Amount)
 bool UMVStatComponent::ConsumeStaminaAllowPartial(float Amount)
 {
 	const float NormalizedAmount = MVStatNonNegative(Amount);
-	if (NormalizedAmount <= 0.0f)
+	if (NormalizedAmount <= 0.0f || bUnlimitedStamina)
 	{
 		return true;
 	}

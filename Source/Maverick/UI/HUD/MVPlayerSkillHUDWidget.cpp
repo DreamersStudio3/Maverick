@@ -23,17 +23,22 @@ UMVPlayerSkillHUDWidget::UMVPlayerSkillHUDWidget(const FObjectInitializer& Objec
 	: Super(ObjectInitializer)
 {
 	FallbackSkillIcon = TSoftObjectPtr<UTexture2D>(FSoftObjectPath(TEXT("/Game/UI/Textures/SkillSelection/State/T_UI_Unknown.T_UI_Unknown")));
-	const auto AddBinding = [this](EMVSkillSlot InSkillSlot, const TCHAR* ActionName, bool bModifier)
+	const auto MakeAction = [](const TCHAR* ActionName)
+	{
+		return TSoftObjectPtr<UInputAction>(FSoftObjectPath(FString::Printf(TEXT("/Game/Input/Actions/IA_%s.IA_%s"), ActionName, ActionName)));
+	};
+	const auto AddBinding = [this, &MakeAction](EMVSkillSlot InSkillSlot, const TCHAR* ActionName, bool bModifier, const TCHAR* GamepadActionName)
 	{
 		auto& Binding = SkillInputBindings.AddDefaulted_GetRef();
 		Binding.Slot = InSkillSlot;
-		Binding.Action = TSoftObjectPtr<UInputAction>(FSoftObjectPath(FString::Printf(TEXT("/Game/Input/Actions/IA_%s.IA_%s"), ActionName, ActionName)));
+		Binding.Action = MakeAction(ActionName);
 		if (bModifier) Binding.Modifier = TSoftObjectPtr<UInputAction>(FSoftObjectPath(TEXT("/Game/Input/Actions/IA_SkillModifier.IA_SkillModifier")));
+		if (GamepadActionName) Binding.GamepadAction = MakeAction(GamepadActionName);
 	};
-	AddBinding(EMVSkillSlot::QSkill, TEXT("SkillQ"), false);
-	AddBinding(EMVSkillSlot::WSkill, TEXT("LightAttack"), true);
-	AddBinding(EMVSkillSlot::ESkill, TEXT("HeavyChargeAttack"), true);
-	AddBinding(EMVSkillSlot::RSkill, TEXT("SkillR"), false);
+	AddBinding(EMVSkillSlot::QSkill, TEXT("SkillQ"), false, TEXT("GamepadSkillQTap"));
+	AddBinding(EMVSkillSlot::WSkill, TEXT("SkillW"), false, TEXT("SkillW"));
+	AddBinding(EMVSkillSlot::ESkill, TEXT("SkillE"), false, TEXT("SkillE"));
+	AddBinding(EMVSkillSlot::RSkill, TEXT("SkillR"), false, nullptr);
 }
 
 UMVSkillSlotWidget* UMVPlayerSkillHUDWidget::GetSkillSlot(const EMVSkillSlot InSkillSlot) const
@@ -241,15 +246,18 @@ void UMVPlayerSkillHUDWidget::RefreshInputHints()
 		const auto* Binding = SkillInputBindings.FindByPredicate([&Definition](const auto& Value) { return Value.Slot == Definition.Slot; });
 		const auto* PlayerInput = Input ? Input->GetPlayerInput() : nullptr;
 		const auto Mappings = PlayerInput ? PlayerInput->GetEnhancedActionMappingsView() : TConstArrayView<const FEnhancedActionKeyMapping>();
-		const auto* Modifier = Binding ? Binding->Modifier.LoadSynchronous() : nullptr;
-		if (Binding && !Binding->Modifier.IsNull() && !Modifier)
+		const bool bGamepad = Type == ECommonInputType::Gamepad;
+		const bool bUseGamepadAction = bGamepad && Binding && !Binding->GamepadAction.IsNull();
+		const auto* Modifier = Binding && !bUseGamepadAction ? Binding->Modifier.LoadSynchronous() : nullptr;
+		if (Binding && !bUseGamepadAction && !Binding->Modifier.IsNull() && !Modifier)
 		{
 			Widget->SetHotKeyText(NSLOCTEXT("SkillHUD", "Unmapped", "미지정"));
 			continue;
 		}
-		Widget->SetHotKeyText(MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings,
-			Binding ? Binding->Action.LoadSynchronous() : nullptr, Modifier,
-			Type == ECommonInputType::Gamepad, Type == ECommonInputType::Touch));
+		const auto* Action = !Binding ? nullptr
+			: (bUseGamepadAction ? Binding->GamepadAction.LoadSynchronous() : Binding->Action.LoadSynchronous());
+		Widget->SetHotKeyText(MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, Modifier,
+			bGamepad, Type == ECommonInputType::Touch));
 	}
 }
 

@@ -1,8 +1,8 @@
 ---
 제목: UI와 CommonUI
 부제목: UI 계층·인벤토리·입력 복구·성장과 스킬 선택·QWER 전투 표시
-최근수정일: 2026-11-23
-최근수정자: "No-Jyun"
+최근수정일: 2026-12-01
+최근수정자: Codex
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
   - "[[Features/Interaction-Flow/document|상호작용 흐름]]"
@@ -38,6 +38,16 @@ flowchart TD
 | Window | CommonUI Activatable Stack, Modal, Back, Focus, Input 수명주기 |
 | Popup·HUD | 단일 Overlay, Stack Activation 비소유 |
 | WBP Blueprint | Widget Tree, Animation, 화면 Binding |
+
+## 전투 HUD 배치
+
+- 좌측 상단 스탯 바 아래에 회복약 3칸, 소모품 수량 변경 이벤트에 따라 채움 갱신
+- 화폐는 우측 상단, QWER 스킬은 우측 하단, 상호작용 팝업은 화면 하단 중앙
+- `MainBoss` 태그가 붙은 적은 생존 중 AI 대상이 플레이어일 때 하단 보스 체력·그로기 표시 사용, 동시 배치 시 현재 연결된 보스 우선
+- 일반 적은 플레이어가 락온 중이거나 적이 플레이어를 공격 대상으로 삼았거나 플레이어에게 피격된 뒤 5초 이내일 때 머리 위 체력 표시
+- 락온 해제 중 기존 대상 탐색으로 고른 후보의 머리 위에 Q 사각형·R3 원형 표시, 중심 고정 크기 반복과 CommonInput 장치 전환 반영
+- 일반 적 체력 바와 락온 안내는 액터 원점 기준 고정 높이를 공유, 머리 본 애니메이션과 독립
+- 보스 시험 패널: 우측 상단 토글 버튼으로 열고 닫음, [[Features/Boss-Attack-Test/document|보스 공격 시험 UI]]
 
 ## QWER 전투 표시
 

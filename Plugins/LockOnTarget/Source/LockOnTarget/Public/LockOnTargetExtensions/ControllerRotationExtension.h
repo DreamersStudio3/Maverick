@@ -68,6 +68,22 @@ public: //Limits
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Limits", meta = (ClampMin = -90.f, ClampMax = 90.f, Units = "deg"))
 	FVector2D PitchClamp;
 
+	/** (Maverick) Raises the minimum pitch near the Target so a camera above it doesn't look down at the ground. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Limits|Close Range")
+	bool bUseCloseRangePitchFloor = true;
+
+	/** (Maverick) Minimum pitch when the Target is within CloseRangeDistance. Blends to PitchClamp.X up to CloseRangeBlendOutDistance. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Limits|Close Range", meta = (EditCondition = "bUseCloseRangePitchFloor", ClampMin = -90.f, ClampMax = 90.f, Units = "deg"))
+	float CloseRangeMinPitch = -15.f;
+
+	/** (Maverick) 2D distance from the owner to the Target where CloseRangeMinPitch is fully applied. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Limits|Close Range", meta = (EditCondition = "bUseCloseRangePitchFloor", ClampMin = 0.f, Units = "cm"))
+	float CloseRangeDistance = 200.f;
+
+	/** (Maverick) 2D distance from the owner to the Target where the floor returns to PitchClamp.X. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Limits|Close Range", meta = (EditCondition = "bUseCloseRangePitchFloor", ClampMin = 0.f, Units = "cm"))
+	float CloseRangeBlendOutDistance = 700.f;
+
 public: //Interpolation
 
 	/** The maximum interpolation speed to update the rotation. */
