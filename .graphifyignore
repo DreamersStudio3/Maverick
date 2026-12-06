@@ -7,6 +7,7 @@ docs/wiki/.obsidian/
 .idea/
 .vs/
 graphify-out/
+Scripts/BPRead/
 CLAUDE.md
 GEMINI.md
 

@@ -1,0 +1,4 @@
+interface:
+  display_name: "bpread 에셋 읽기"
+  short_description: "Editor 없이 BP·StateTree·위젯 로직을 텍스트로 조회"
+  default_prompt: "Use $bpread-asset-reading to read this asset's Blueprint or StateTree logic with Scripts/BPRead/bpread.py."
