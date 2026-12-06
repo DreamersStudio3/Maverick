@@ -4,6 +4,7 @@
 
 ## 남겨 둔 결과
 
+- **UE 5.9 Preview 전환(2026-12-06):** uproject·Target(`Unreal5_9`)·LockOnTarget uplugin 버전 갱신, 전체 Editor 빌드와 명령줄 블루프린트 컴파일 확인. 남은 경고와 기존 에셋 오류: [Unreal Editor 빌드](../wiki/Convention/Unreal-Build/document.md#2026-12-06-ue-59-preview-전환-검증)
 - 대검 Tempo는 판정 시퀀스에서 단계별 결과 큐를 재생한다. 일반·끝단과 Enemy·NonEnemy 조합은 [대검 Tempo](../wiki/Features/Combat/Aatrox-Skillset/document.md)에 정리했다.
 - **레벨업 프로토타입:** `8001a813`에 HP·Stamina·MP 투자·재화 차감·실제 최대값·재화 HUD·입력 복구·테스트 저장 구성 반영, 사용자 Windows UE 5.8.1 빌드·자동 검사 7개·PIE 확인 범위에서 종료: [레벨업 프로토타입](../wiki/Features/Progression/Level-Up/document.md)
 
