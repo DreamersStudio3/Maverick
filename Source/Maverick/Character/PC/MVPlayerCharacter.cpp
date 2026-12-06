@@ -22,7 +22,6 @@
 #include "LockOnTargetExtensions/PawnRotationExtension.h"
 #include "Tables/MVTableManager.h"
 #include "Tags/MVGameplayTags.h"
-#include "Camera/CameraShakeBase.h"
 #include "Progression/MVPlayerProgression.h"
 #include "UI/System/MVUISettings.h"
 #include "UI/System/MVUISubsystem.h"

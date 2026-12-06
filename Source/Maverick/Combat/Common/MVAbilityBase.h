@@ -17,6 +17,7 @@
  * 책임:
  *   - 소유 CombatComponent와 스킬 row 데이터를 보관하고, 선택한 피해 배율에 Ability 기본값을 적용한다.
  *   - 공격별 HitReaction Launch 값을 Ability 기본값 또는 Blueprint override로 제공한다.
+ *   - 공격별 전투 피드백 태그를 스킬 row 값 또는 Ability 기본값으로 제공한다. 셰이크·히트스탑 실행은 CombatFeedbackSubsystem 소유다.
  *   - 액션 실행 중 첫 StartAbility 시점에 Ability 비용을 한 번 소모하고 활성 상태로 전환한다.
  *   - EndAbility 시점에 현재 Notify 구간의 활성 상태를 닫고 체인/쿨다운 타이밍 갱신을 알린다.
  *   - 스탯 회복 pause 구간은 별도 AnimNotifyState가 애니메이션 구간에 맞춰 제어한다.
@@ -30,7 +31,6 @@
 
 class UActorComponent;
 class AMVCharacterBase;
-class UCameraShakeBase;
 
 UCLASS(Blueprintable, meta = (ShowWorldContextPin))
 class MAVERICK_API UMVAbilityBase : public UObject, public IMVAbilityInterface
@@ -88,12 +88,9 @@ public:
 	virtual void StartAbility_Implementation(int32 AbilityIndex) override;
 	virtual void EndAbility_Implementation() override;
 
-	// Ability Utility Function
-	UFUNCTION(BlueprintCallable, Category = "Maverick|Ability Utility")
-	void ActiveHitStopToCharacters(AMVCharacterBase* Owner, AMVCharacterBase* Target, float Duration = 0.2f, float DilationAmount = 0.2f);
-	
-	UFUNCTION(BlueprintCallable, Category = "Maverick|Ability Utility")
-	void ActiveCameraShake(AMVCharacterBase* Owner, TSubclassOf<UCameraShakeBase> Shake, float Scale = 1.0f);
+	// 스킬 row FeedbackTag가 있으면 그 값을, 없으면 Ability 기본값을 반환한다. 둘 다 비면 피격 반응 기반 폴백이 적용된다.
+	UFUNCTION(BlueprintPure, Category = "Maverick|Ability|Feedback")
+	FGameplayTag GetFeedbackTag() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Attack")
 	void TryVamp(float FinalDamage);
@@ -108,6 +105,10 @@ public:
 	// Ability별 기본 Launch 값. Distance는 총 목표거리라 500, Duration 3을 넣으면 초당 약 166.7cm씩 밀리고, VerticalSpeed가 있으면 위로도 뜬다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Settings|Launch")
 	FMVHitLaunchData HitLaunchData;
+
+	// 스킬 row FeedbackTag가 비었을 때 쓰는 Ability 기본 피드백 태그.
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Settings|Feedback", meta = (Categories = "Feedback"))
+	FGameplayTag DefaultFeedbackTag;
 
 	UPROPERTY(Transient)
 	bool bAbilityActive = false;

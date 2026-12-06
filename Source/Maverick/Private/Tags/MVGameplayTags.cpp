@@ -72,4 +72,12 @@ namespace MVGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(StatusEffect_Type_Debuff, "StatusEffect.Type.Debuff");
 
 	UE_DEFINE_GAMEPLAY_TAG(StatusEffect_Mechanic_Mark, "StatusEffect.Mechanic.Mark");
+
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_Hit_Light, "Feedback.Hit.Light");
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_Hit_Heavy, "Feedback.Hit.Heavy");
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_Skill_Heavy, "Feedback.Skill.Heavy");
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_Skill_Special, "Feedback.Skill.Special");
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_Finisher_Hit, "Feedback.Finisher.Hit");
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_Finisher_Final, "Feedback.Finisher.Final");
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_PlayerHit, "Feedback.PlayerHit");
 }

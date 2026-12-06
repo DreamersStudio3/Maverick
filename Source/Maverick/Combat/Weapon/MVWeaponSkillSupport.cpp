@@ -357,6 +357,7 @@ FMVHitResolveRequest UMVWeaponSkillSupport::MakeAreaHitRequest(const UMVAbilityB
 	FMVHitResolveRequest Request;
 	Request.Attacker = &Owner;
 	Request.AttackInstanceId = Ability.GetAttackInstanceId();
+	Request.FeedbackTag = Ability.GetFeedbackTag();
 	Request.AttackTypes = EMVAttackTypes::SkillAttack;
 	Request.DamageMultiplier = Ability.AbilityData.DamageMultiplier;
 	Request.GroggyDamageMultiplier = Ability.AbilityData.GroggyDamageMultiplier;

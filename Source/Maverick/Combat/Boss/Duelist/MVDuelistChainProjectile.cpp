@@ -118,6 +118,7 @@ void AMVDuelistChainProjectile::HitPlayer(AMVCharacterBase* Player, const FHitRe
 	Request.Attacker = Skill->GetOwnerCharacter();
 	Request.Victim = Player;
 	Request.AttackInstanceId = Skill->GetAttackInstanceId();
+	Request.FeedbackTag = Skill->GetFeedbackTag();
 	Request.DamageMultiplier = Skill->AbilityData.DamageMultiplier;
 	Request.GroggyDamageMultiplier = Skill->AbilityData.GroggyDamageMultiplier;
 	Request.HitLocation = Hit.ImpactPoint;

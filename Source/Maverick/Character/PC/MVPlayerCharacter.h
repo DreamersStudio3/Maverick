@@ -10,7 +10,6 @@
 class UMVPlayerDodge;
 class UMVPlayerInteractionDetector;
 class UMVPlayerConsumable;
-class UCameraShakeBase;
 class UMVPlayerProgression;
 class UMVPlayerSprintCamera;
 class UMVPlayerGamepadSkillInput;

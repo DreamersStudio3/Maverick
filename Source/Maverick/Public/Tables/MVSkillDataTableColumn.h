@@ -88,6 +88,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Status Effect")
 	TArray<FMVStatusEffectApplication> OnHitStatusEffects;
 
+	// 카메라 셰이크·히트스탑 프로파일 태그. 비우면 Ability 기본값, 그것도 비면 피격 반응 기반 폴백.
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Feedback", meta = (Categories = "Feedback"))
+	FGameplayTag FeedbackTag;
+
 	// 스윙이 시작될 때 검 위치. 직전 공격의 SwingEndSide와 같을 때 자연스럽게 이어진다.
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Basic")
 	EMVAttackSwingSide SwingStartSide = EMVAttackSwingSide::Any;

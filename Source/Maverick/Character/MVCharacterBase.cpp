@@ -652,30 +652,3 @@ float AMVCharacterBase::CalculateCharacterMovementSpeed(float WalkSpeed, float R
 
 	return UKismetMathLibrary::MapRangeClamped(StrafeMapValue, 0, 1, 0, OutSpeed);
 }
-
-void AMVCharacterBase::ActiveHitstop(float Duration, float DilationAmount)
-{
-	if (Duration <= 0.f)
-	{
-		ResetHitStop();
-		return;
-	}
-
-	CustomTimeDilation = DilationAmount;
-
-	GetWorldTimerManager().SetTimer(
-		HitStopTimerHandle,
-		this,
-		&AMVCharacterBase::ResetHitStop,
-		Duration,
-		false
-	);
-
-}
-
-void AMVCharacterBase::ResetHitStop()
-{
-	CustomTimeDilation = 1.0f;
-	GetWorldTimerManager().ClearTimer(HitStopTimerHandle);
-}
-
