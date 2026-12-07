@@ -1,8 +1,8 @@
 ---
 제목: "전기뱀장어맨 W E R"
 부제목: "도약 타격·돌진 포획·누적 방출"
-최근수정일: 2026-11-19
-최근수정자: "Codex"
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Features/Electric-Eel-Man-Q/document|전기뱀장어맨 Q]]"
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
@@ -73,7 +73,7 @@
 
 ## Eelman 적용 에셋
 
-루트 경로는 `/Game/Characters/NPC/Boss/Eelman`. `BP_Eelman`은 `SK_Eelman`과 `ABP_Eelman`을 사용하며, `ABP_Eelman`의 `DefaultSlot`으로 공격 몽타주를 재생
+루트 경로는 `/Game/NPC/Boss/Eelman`. `BP_Eelman`은 `SK_Eelman`과 `ABP_Eelman`을 사용하며, `ABP_Eelman`의 `DefaultSlot`으로 공격 몽타주를 재생
 
 | 호출 이벤트 | 공격 행 | 몽타주 | Notify 활성 구간 |
 |---|---|---|---:|

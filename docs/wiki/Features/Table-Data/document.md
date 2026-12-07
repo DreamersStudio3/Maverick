@@ -1,10 +1,11 @@
 ---
 제목: 테이블 데이터
 부제목: CSV·DataTable·Manifest·런타임 조회 파이프라인
-최근수정일: 2026-08-12
-최근수정자: 곽민규
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
+  - "[[Convention/Content-Folder-Structure/document|Content 폴더 구조]]"
 ---
 
 # 테이블 데이터
@@ -17,7 +18,7 @@ flowchart TD
     Converter --> JSON["MaverickDesign/Json + SheetRecipe"]
     JSON --> Generator["Editor 전용 UMVTableAssetGenerator"]
     Generator --> Generated["Generated /Game/Table/DT_*"]
-    Direct["직접 관리 /Game/Table/DT_*"] --> Manifest["DT_MVTableManifest"]
+    Direct["직접 관리 <도메인>/Table/*"] --> Manifest["DT_MVTableManifest"]
     Generated --> Manifest
     Manifest --> Manager["UMVTableManager"]
     Manager --> Lookup["Typed FindRow / TMVPropTable<br/>Blueprint Lookup"]
@@ -30,17 +31,13 @@ flowchart TD
 - `UMVTableManager`: `UEngineSubsystem`
 - 조회 방식: Typed Row와 Blueprint Reflection
 
-## 직접 관리 Root
+## 직접 관리 DataTable
 
-- `Attack`
-- `Death`
-- `Dodge`
-- `Groggy`
-- `HitReaction`
-- `Props`
-- `Sprint`
-- `Weapons`
-- `MaverickDesign/README.md` 목록과 현재 Root 사이 Drift 존재
+- 스캔 루트: `/Game/PC`, `/Game/NPC/Common`, `/Game/Combat`, `/Game/Gameplay` 아래 `Table` 폴더
+- TableName: 애셋 이름에서 `DT_` 제거, 중복 시 갱신 오류
+- 이동·추가 후 `MV.Table.RefreshManifest` 실행, 매니페스트 함께 커밋
+- 배치 기준: [[Convention/Content-Folder-Structure/document|Content 폴더 구조]]
+- JSON 직접 관리 Design Root(`Attack`, `Death`, `Dodge`, `Groggy`, `HitReaction`, `Props`, `Sprint`, `Weapons`): 가져오기 제외 대상
 
 ## GameGuide 경계
 

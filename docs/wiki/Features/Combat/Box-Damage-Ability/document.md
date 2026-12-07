@@ -1,8 +1,8 @@
 ---
 제목: "박스 범위 피해 Ability"
 부제목: "공통 박스 판정과 피격 유형별 설정"
-최근수정일: 2026-11-11
-최근수정자: "Codex"
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
   - "[[Features/Hit-Stat-HitReaction/document|Hit, Stat, HitReaction]]"
@@ -15,7 +15,7 @@
 ## 사용 위치
 
 - C++: `Source/Maverick/Combat/Common/MVBoxDamageAbility.h`, `MVBoxDamageAbility.cpp`
-- Blueprint: `/Game/Characters/Components/Combat/Abilities/BP_BoxCollision`
+- Blueprint: `/Game/Combat/Ability/BP_BoxCollision`
 - 부모 클래스: `UMVBoxDamageAbility`
 - 에어본 설정: `BP_BoxCollision_Airborne`, `BP_BoxCollision`의 자식 Blueprint
 - 두 Blueprint는 설정만 보유, 타이머·충돌·중복 적중·종료는 C++ 한 곳에서 처리

@@ -1,7 +1,7 @@
 ---
 제목: "전투 피드백"
 부제목: "타격 확정 기반 카메라 셰이크와 히트스탑"
-최근수정일: 2026-12-06
+최근수정일: 2026-12-07
 최근수정자: "Claude"
 관련문서:
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
@@ -57,7 +57,7 @@ flowchart LR
 
 ## 데이터
 
-- 설정: `Maverick Combat Feedback Settings` → `/Game/Miscellaneous/DataAsset/CombatFeedback/DA_CombatFeedback`
+- 설정: `Maverick Combat Feedback Settings` → `/Game/Combat/Feedback/DA_CombatFeedback`
 
 | 태그 | 셰이크 | Scale | Priority | 대형 히트스탑 |
 |---|---|---|---|---|
