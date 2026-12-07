@@ -32,5 +32,6 @@
 - 기후위기 세계관은 WMO·UNEP·IPCC·한국 공식 전망을 기준으로 관측 사실, 모델 전망, 창작적 추론을 구분한다. 단일 시점의 전면 붕괴보다 지역·계층별 충격과 복합 시스템 압력을 사용한다.
 - PvPvE는 독립된 공신력 시장 규모가 없어 인접 장르와 작품별 성과를 함께 봐야 한다. 8인 전면 전환보다 같은 전투 코어의 PvE 협동과 PvPvE 프로토타입을 먼저 비교하고, 매치 인구·서버·운영비를 통과할 때만 확장한다.
 - 히트스탑·카메라 셰이크는 `UMVCombatFeedbackSubsystem`이 `OnHitResolved`로 일괄 처리한다. 모든 적이 `Character.NPC.Enemy.E1`을 공유해 대형 판정은 `DA_CombatFeedback.LargeCharacterClasses` 클래스 목록으로 임시 대응한다.
+- Content를 도메인 기반(PC·NPC·Combat·Gameplay·Shared·External)으로 재배치하고 DataTable을 도메인 `Table/`로 옮겼다. 헤드리스 묶음 이동은 AssetRegistry 미갱신으로 참조 수정이 누락되므로 에디터 단일 Rename과 이름 테이블 검사로 검증한다: [Content 폴더 구조](../wiki/Convention/Content-Folder-Structure/document.md)
 
 옛 문서의 미완료 체크박스, 임시 로그 계획, 브랜치·merge 절차, 에셋 잠금 메모는 완료된 작업의 현재 지식이 아니므로 승계하지 않았다.
