@@ -187,6 +187,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Stat|Groggy")
 	void ResetGroggyState();
+	void ResetCombatDamageForWorldReset();
 
 	void TickRecoverableStats(float DeltaTime, bool bAllowStaminaRecovery);
 
@@ -255,6 +256,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Stat|Stamina")
 	void RecoverStamina(float Amount);
+
+	/** 스태미나 무제한 전환. 표시 갱신을 위해 OnStaminaChanged를 함께 방송 */
+	UFUNCTION(BlueprintCallable, Category = "Maverick|Stat|Stamina")
+	void SetUnlimitedStamina(bool bUnlimited);
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Stat|MP")
 	void SetMaxMP(float InMaxMP);
@@ -362,6 +367,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Poise")
 	void SetInitialPoise(float InitialPoise);
 
+	// Groggy가 발생할지 예측하는 함수: True이면 Groggy 발생, False이면 Groggy 미발생
+	bool PredictGroggyResult(float GroggyDamageAmount) const;
+
 	// 효과별 강인도 증가율을 등록하고, 제거할 때 이 효과의 고유 번호만 사용
 	FGuid AddPoiseModifier(float BonusRatio);
 	bool RemovePoiseModifier(FGuid ModifierHandle);
@@ -429,6 +437,10 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Maverick|Stat|Stamina")
 	float CurrentStamina = 100.0f;
+
+	/** 켜면 스태미나 소모 요청을 성공 처리하고 값을 깎지 않는다. 플레이어 HUD 스태미나 바도 숨김. 실행 중 변경은 SetUnlimitedStamina */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|Stat|Stamina")
+	bool bUnlimitedStamina = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Maverick|Stat|Stamina")
 	float StaminaRecoveryPerSecond = 25.0f;

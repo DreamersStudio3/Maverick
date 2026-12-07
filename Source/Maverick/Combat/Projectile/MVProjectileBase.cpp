@@ -3,7 +3,7 @@
 #include "Character/MVCharacterBase.h"
 #include "Character/NPC/Enemy/MVEnemy.h"
 #include "Character/PC/MVPlayerCharacter.h"
-#include "Combat/MVHitResolverSubsystem.h"
+#include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Combat/Projectile/MVProjectileTargeting.h"
 #include "Components/MVStatComponent.h"
 #include "Components/SphereComponent.h"
@@ -81,6 +81,10 @@ bool AMVProjectileBase::InitializeProjectile(const FMVProjectileLaunchContext& C
 
 	LaunchContext = Context;
 	LaunchContext.LaunchDirection = Direction.GetSafeNormal();
+	if (const AMVEnemy* Enemy = Cast<AMVEnemy>(Attacker))
+	{
+		ResetFieldId = Enemy->GetResetFieldId();
+	}
 
 	SetOwner(Attacker);
 	SetInstigator(Attacker);
@@ -88,6 +92,11 @@ bool AMVProjectileBase::InitializeProjectile(const FMVProjectileLaunchContext& C
 
 	bInitialized = true;
 	return true;
+}
+
+const AActor* AMVProjectileBase::GetLaunchAttacker() const
+{
+	return LaunchContext.Attacker.Get();
 }
 
 bool AMVProjectileBase::ActivateProjectile()
@@ -305,7 +314,7 @@ void AMVProjectileBase::HandleOverlap(
 
 	bResolvingHit = false;
 
-	if (!bResolved)
+	if (!bResolved && !ResolvedHit.bBlocked)
 	{
 		HitCharacters.Remove(VictimKey);
 		if (!bPierceCharacters && !bEnding)
@@ -321,7 +330,11 @@ void AMVProjectileBase::HandleOverlap(
 		ClearHomingTarget();
 	}
 
-	OnProjectileHit.Broadcast(this, ResolvedHit);
+	if (bResolved)
+	{
+		OnProjectileHit.Broadcast(this, ResolvedHit);
+		ReceiveProjectileHit(ResolvedHit);
+	}
 
 	if (!bPierceCharacters)
 	{

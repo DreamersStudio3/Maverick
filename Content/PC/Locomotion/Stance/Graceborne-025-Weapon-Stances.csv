@@ -1,0 +1,63 @@
+﻿Weapon,EquipParamWeapon ID,One-hand stance,Two-hand stance,One-hand idle relative to Test_BloodBorne,Two-hand idle relative to Test_BloodBorne
+Adams' Arsenal,14230000,4,54,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Amygdalan Arm,12151000,4,6,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance006/Idle/AS_GB_Stance006_Idle
+Apostle's Greatsword,4120000,2,12,WeaponStances/Stance002/Idle/AS_GB_Stance002_Idle,WeaponStances/Stance012/Idle/AS_GB_Stance012_Idle
+Beast Claw,22060000,1,54,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Beast Claw,68500000,0,0,Idle/AS_GB_Idle_000000_Root,Idle/AS_GB_Idle_000000_Root
+Beast Cutter,11052000,4,6,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance006/Idle/AS_GB_Stance006_Idle
+Beasthunter Saif,8010100,4,1,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Blade of Cruelty,22050000,1,9,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Blast Furnace,12070000,6,6,WeaponStances/Stance006/Idle/AS_GB_Stance006_Idle,WeaponStances/Stance006/Idle/AS_GB_Stance006_Idle
+Bloodveil,9110000,4,19,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance019/Idle/AS_GB_Stance019_Idle
+Bonewheel,12030000,81,82,WeaponStances/Stance081/Idle/AS_GB_Stance081_Idle,WeaponStances/Stance082/Idle/AS_GB_Stance082_Idle
+Boom Hammer,11072000,4,4,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle
+Burial Blade,7103000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Cannon,43133000,4,16,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Cavitus,11164000,4,4,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle
+Church Great Axe,23160000,2,12,WeaponStances/Stance002/Idle/AS_GB_Stance002_Idle,WeaponStances/Stance012/Idle/AS_GB_Stance012_Idle
+Church Pick,3260000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Coelshredder,91191000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Crescent Sickle,2082000,1,59,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance059/Idle/AS_GB_Stance059_Idle
+Destreza,5091000,1,54,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Evelyn,43134000,4,16,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Forbidden Heirloom,22100000,4,63,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance063/Idle/AS_GB_Stance063_Idle
+Giant's Ball,23170000,2,12,WeaponStances/Stance002/Idle/AS_GB_Stance002_Idle,WeaponStances/Stance012/Idle/AS_GB_Stance012_Idle
+Giant's Limb,2290000,1,7,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance007/Idle/AS_GB_Stance007_Idle
+Graven Axe,2280000,1,7,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance007/Idle/AS_GB_Stance007_Idle
+Gunsaif,19090000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Hintersaber,7104000,4,4,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle
+Hunter Axe,14200000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Hunter Blunderbuss,43130000,4,16,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Hunter Pistol,43131000,4,16,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Kirkhammer,12260000,1,7,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance007/Idle/AS_GB_Stance007_Idle
+Logarius' Wheel,12040000,81,82,WeaponStances/Stance081/Idle/AS_GB_Stance081_Idle,WeaponStances/Stance082/Idle/AS_GB_Stance082_Idle
+Man Catcher,15012000,4,17,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Marais Executioner's Sword,3150000,3,12,WeaponStances/Stance003/Idle/AS_GB_Stance003_Idle,WeaponStances/Stance012/Idle/AS_GB_Stance012_Idle
+Marrow Carver,7101000,4,54,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Minister's Kit,11166000,4,1,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Nightmare Mutation,20090000,1,11,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance011/Idle/AS_GB_Stance011_Idle
+Piercing Rifle,43132000,4,16,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Quilled Gauntlets,22040000,4,9,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Reikaze,9130000,4,54,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Reiterpallasch,5090000,1,1,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Rending Greatsword,3250000,6,7,WeaponStances/Stance006/Idle/AS_GB_Stance006_Idle,WeaponStances/Stance007/Idle/AS_GB_Stance007_Idle
+Repeating Pistol,43136000,4,16,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Saw Cleaver,2031000,1,1,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Shears of Silence,9120000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Silencing Handgun,43135000,4,16,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Spine Reaver,14220000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Split Cleanser,3240000,6,54,WeaponStances/Stance006/Idle/AS_GB_Stance006_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Spread Cannon,14210000,4,8,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance016/Idle/AS_GB_Stance016_Idle
+Stake Driver,21150000,1,1,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Stephen's Coffin,12050000,81,66,WeaponStances/Stance081/Idle/AS_GB_Stance081_Idle,WeaponStances/Stance066/Idle/AS_GB_Stance066_Idle
+Sunderblade,15052000,6,54,WeaponStances/Stance006/Idle/AS_GB_Stance006_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Swordgrass Daggers,63600000,0,0,Idle/AS_GB_Idle_000000_Root,Idle/AS_GB_Idle_000000_Root
+Tonitrus,11165000,4,4,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle
+Torn Plow,8120000,2,12,WeaponStances/Stance002/Idle/AS_GB_Stance002_Idle,WeaponStances/Stance012/Idle/AS_GB_Stance012_Idle
+Unnamed 22070000,22070000,1,4,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle
+Unnamed 2570000,2570000,1,1,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle,WeaponStances/Stance001/Idle/AS_GB_Stance001_Idle
+Unnamed 9990000,9990000,4,4,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle
+Urchinmaul,12291000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Wet Nurse Sickle,2081000,0,0,Idle/AS_GB_Idle_000000_Root,Idle/AS_GB_Idle_000000_Root
+Whirligig Saw,11020000,4,5,WeaponStances/Stance004/Idle/AS_GB_Stance004_Idle,WeaponStances/Stance005/Idle/AS_GB_Stance005_Idle
+Wooden Mallet,12240000,2,12,WeaponStances/Stance002/Idle/AS_GB_Stance002_Idle,WeaponStances/Stance012/Idle/AS_GB_Stance012_Idle

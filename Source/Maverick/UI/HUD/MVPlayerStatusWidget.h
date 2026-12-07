@@ -4,6 +4,7 @@
 #include "UI/Base/MVWidgetBase.h"
 #include "MVPlayerStatusWidget.generated.h"
 
+class UBorder;
 class UMVStatComponent;
 class UMVStatusBarWidget;
 
@@ -18,6 +19,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|UI|Status")
 	void UnbindStatComponent();
+
+	void SetHealingPotionCharges(int32 Count);
 
 protected:
 	virtual void NativeOnInitialized() override;
@@ -73,6 +76,11 @@ protected:
 	float StaminaBarHeight = 6.0f;
 
 private:
+	void BuildHealingPotionGauge();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> HealingPotionSegments;
+
 	void BuildNativeWidgetTree();
 	void ConfigureStatusBars();
 	void ApplyStatusBarSize(

@@ -1,11 +1,12 @@
 ---
 제목: "프로젝트 매버릭 위키"
 부제목: "기능 지식의 팀 공유와 인수인계를 위한 문서 시작점"
-최근수정일: 2026-10-17
-최근수정자: "Kwon-Nahoo-Man"
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
   - "[[Convention/Header-Documentation/document|C++ 헤더 책임 문서화]]"
+  - "[[Convention/Content-Folder-Structure/document|Content 폴더 구조]]"
 ---
 
 # 프로젝트 매버릭 위키

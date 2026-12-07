@@ -1,8 +1,8 @@
 ---
 제목: Duelist 공명 폭주
 부제목: 체력 50% 이후 1회 강인도 파훼 기믹
-최근수정일: 2026-10-11
-최근수정자: Codex
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Features/AI-StateTree/document|AI StateTree]]"
   - "[[Features/Hit-Stat-HitReaction/document|Hit·Stat·HitReaction]]"
@@ -28,11 +28,11 @@ flowchart TD
 
 | 대상 | 위치·책임 |
 |---|---|
-| HP 조건·중앙 이동·채널링·실패 피해 | `BP_Duelist`의 `Resonance` 컴포넌트, `Combat/Duelist/MVDuelistResonanceComponent` |
+| HP 조건·중앙 이동·채널링·실패 피해 | `BP_Duelist`의 `Resonance` 컴포넌트, `Combat/Boss/Duelist/MVDuelistResonanceComponent` |
 | StateTree 실행 | `ST_DuelistBoss_Attack.BossAttack.Resonanace`, `FMVDuelistResonanceTask` |
 | 예약 우선 선택 | `FMVBossSelectAttackTask.ResonanceState`, 기존 교대 배열에서 제외 |
 | 화면 경고·암전 | `UI/BossHUD/MVResonanceScreenWidget`, 입력 미소비 |
-| 연출 에셋 | `/Game/DuelistComplete/Resonance`의 몽타주 3개·머티리얼 2개 |
+| 연출 에셋 | `/Game/NPC/Boss/DuelistComplete/Resonance`의 몽타주 3개·머티리얼 2개 |
 
 - `ArenaCenter`: 월드 원점 기본값, 실제 지면·캡슐 높이 보정, 전장 변경 시 컴포넌트에서 중심 위치 지정
 - `ArenaRadius`: 기본 4000cm, 중심으로부터 수평 거리 기준의 실패 피해 범위
@@ -96,5 +96,5 @@ flowchart TD
 - 저지 타격: 실제 `HitResolver`에 검증용 피해 요청 전달; 모든 평타·스킬의 충돌 Notify 및 입력 조합 재현 제외
 - 자동 검사 경고: 기존 `AirborneTrace` 추적 로그 9건·격리 캐릭터의 사망 행 미지정 1건, 실패 판정 없음
 - 에디터 백그라운드 3 FPS로 자동 검사 시작 지연, 검사 중 CPU 제한 임시 해제 후 실행·원래 설정 복원
-- 기존 `/Game/Characters/NPC/BaseBoss/ST_BaseAIStateTree.Search`의 `Boss`·`Boss AIController` 속성 경로 오류: 에셋 구성 명령의 종료 코드 1 원인, 해당 공통 트리 수정 제외; Duelist 대상 트리 컴파일·저장 및 PIE 성공은 별도 확인
+- 기존 `/Game/NPC/BaseBoss/ST_BaseAIStateTree.Search`의 `Boss`·`Boss AIController` 속성 경로 오류: 에셋 구성 명령의 종료 코드 1 원인, 해당 공통 트리 수정 제외; Duelist 대상 트리 컴파일·저장 및 PIE 성공은 별도 확인
 - 미검증: 네트워크·다중 로컬 플레이어·패키징·장애물로 분리된 전장, 현재 단일 로컬 플레이어 PIE 결과로 해당 환경 보장 불가

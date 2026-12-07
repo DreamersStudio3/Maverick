@@ -34,17 +34,15 @@ namespace
 	const TCHAR* ManifestAssetName = TEXT("DT_MVTableManifest");
 	const TCHAR* ManifestPackagePath = TEXT("/Game/Table/DT_MVTableManifest");
 	const TCHAR* GeneratedTableHashMetadataKey = TEXT("MVTableAssetGenerator.SourceHash");
+	// 도메인 루트 아래 `Table` 폴더의 DataTable만 직접 관리 대상. 기준: docs/wiki/Convention/Content-Folder-Structure
 	const TCHAR* DirectManagedTablePackageRoots[] =
 	{
-		TEXT("/Game/Table/Attack"),
-		TEXT("/Game/Table/Death"),
-		TEXT("/Game/Table/Dodge"),
-		TEXT("/Game/Table/Groggy"),
-		TEXT("/Game/Table/HitReaction"),
-		TEXT("/Game/Table/Props"),
-		TEXT("/Game/Table/Sprint"),
-		TEXT("/Game/Table/Weapons")
+		TEXT("/Game/PC"),
+		TEXT("/Game/NPC/Common"),
+		TEXT("/Game/Combat"),
+		TEXT("/Game/Gameplay")
 	};
+	const TCHAR* DirectManagedTableFolderName = TEXT("Table");
 	const TCHAR* DirectManagedDesignRoots[] =
 	{
 		TEXT("Attack"),
@@ -129,17 +127,27 @@ namespace
 			|| PackagePath.StartsWith(RootPath + TEXT("/"), ESearchCase::CaseSensitive);
 	}
 
-	bool TableAssetGeneratorIsDirectManagedPackagePath(const FString& PackagePath)
+	bool TableAssetGeneratorIsDirectManagedFolder(const FString& FolderPath)
 	{
+		if (FPaths::GetCleanFilename(FolderPath) != DirectManagedTableFolderName)
+		{
+			return false;
+		}
+
 		for (const TCHAR* Root : DirectManagedTablePackageRoots)
 		{
-			if (TableAssetGeneratorIsUnderPackageRoot(PackagePath, Root))
+			if (TableAssetGeneratorIsUnderPackageRoot(FolderPath, Root))
 			{
 				return true;
 			}
 		}
 
 		return false;
+	}
+
+	bool TableAssetGeneratorIsDirectManagedPackagePath(const FString& PackageName)
+	{
+		return TableAssetGeneratorIsDirectManagedFolder(FPackageName::GetLongPackagePath(PackageName));
 	}
 
 	bool TableAssetGeneratorIsDirectManagedObjectPath(const FString& ObjectPath)
@@ -1230,7 +1238,8 @@ int32 UMVTableAssetGenerator::ScanDirectManagedDataTables(
 		for (const FAssetData& Asset : Assets)
 		{
 			const FString AssetName = Asset.AssetName.ToString();
-			if (AssetName.Equals(ManifestAssetName, ESearchCase::IgnoreCase))
+			if (AssetName.Equals(ManifestAssetName, ESearchCase::IgnoreCase)
+				|| !TableAssetGeneratorIsDirectManagedFolder(Asset.PackagePath.ToString()))
 			{
 				continue;
 			}

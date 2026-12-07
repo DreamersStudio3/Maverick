@@ -1,8 +1,8 @@
 ---
 제목: Unreal Editor 빌드
 부제목: Windows 일반 빌드와 Live Coding 기본 바이너리 일치
-최근수정일: 2026-10-07
-최근수정자: Codex
+최근수정일: 2026-12-06
+최근수정자: Claude
 관련문서:
   - "[[Convention/Header-Documentation/document|C++ 헤더 책임 문서화]]"
   - "[[Features/AI-StateTree/document|AI StateTree]]"
@@ -16,12 +16,16 @@ Editor의 미저장 에셋 백업·저장 후 프로세스 종료, 일반 빌드
 Live Coding 지속 사용 시 `-NoLiveCoding` 제외, 메모리 부족 시 `-MaxParallelActions=1` 적용
 
 ```powershell
-& 'D:/UE_5.8/Engine/Build/BatchFiles/Build.bat' MaverickEditor Win64 Development '-Project=D:/Project/Maverick/Maverick.uproject' -WaitMutex -NoHotReloadFromIDE -NoXGE -MaxParallelActions=1
+& 'C:/Program Files/Epic Games/UE_5.9/Engine/Build/BatchFiles/Build.bat' MaverickEditor Win64 Development '-Project=D:/Project/Maverick/Maverick.uproject' -WaitMutex -NoHotReloadFromIDE -NoXGE -MaxParallelActions=1
 ```
 
 - `-NoHotReloadFromIDE`: IDE Hot Reload 제외, Live Coding 지원 비활성화와 별개
 - `-NoXGE`: 해당 일반 빌드의 XGE 실행 제외, 사용자 전역 설정 변경 없음
 - `-MaxParallelActions=1`: 병렬 컴파일 수 제한, 코드의 unity build 규칙 변경 없음
+
+- 엔진 버전: UE 5.9 Preview, `EngineIncludeOrderVersion.Unreal5_9`, `BuildSettingsVersion.V8`(5.9 에디터의 Target Upgrade Required 요구, 모듈 루트 `Tests` 폴더 기본 제외 — 우리 `Tests`는 하위 폴더라 영향 없음)
+- uproject `EngineAssociation`은 `"5.9"` 유지, 에디터·Rider가 GUID로 바꾸면 커밋 금지·되돌림. 이 PC 인식은 HKCU `Software\Epic Games\Unreal Engine\Builds`의 `5.9` 값 또는 런처 등록
+- 엔진 교체 시: Editor 종료, 루트와 `Plugins/LockOnTarget`의 `Binaries`·`Intermediate` 삭제 후 일반 빌드
 
 ## Live Coding 연결 실패 판정
 
@@ -45,3 +49,13 @@ Codex / Windows / UE 5.8.3 / MSVC 14.44.35228 실제 실행
 - 검증 범위: 현재 Windows 호스트의 로컬 Development Editor 빌드·패치·함수 호출 실제 실행, 패키징·네트워크·전체 게임 재시험 미실행 — 이번 빌드 복구 범위 밖, 해당 동작 보장 제외
 
 원본 빌드·패치 로그와 백업: `Saved/LiveCodingRecovery`, Git 제외
+
+## 2026-12-06 UE 5.9 Preview 전환 검증
+
+Claude / Windows 11 / UE 5.9.0-60738873 Release-5.9 실제 실행
+
+- 중간 산출물 삭제 후 `MaverickEditor Win64 Development` 전체 빌드 성공, 소스·LockOnTarget 컴파일 오류 없음
+- 남은 우리 코드 경고: `MVBossAttackTestWidget.cpp`의 `UButton::IsFocusable` 직접 대입(5.2부터 폐기 예정, 다음 엔진에서 컴파일 불가 예고). 대체 setter `InitIsFocusable`은 protected라 C++ 단순 치환 불가, 위젯 에셋의 Is Focusable 해제로 옮길 대상
+- 엔진 헤더 경고: `StateTreeEditorData.h`가 끌어오는 `StateTreeViewModel.h`의 실험 API 경고, 우리 코드 수정 대상 아님
+- `CompileAllBlueprints` NullRHI 명령줄 실행(73초): 오류 12개 모두 프로젝트 측 원인 — 삭제된 Aatrox C++ 부모(BP 7개), `EMVCombatActionTypes`에서 제거된 HeavyAttack 계열 값(`STT_BindCombatactionStarted_Dodge`), 로드 불가 `BP_Duelist` 부모(`BP_ExperimentBoss`), SpawnActor 클래스 미지정(`BP_ExperimentElevator`), 인스턴스 값 누락 StateTree 작업(`ST_ShootingTarget`, 5.8 기준선 미대조)
+- 미실행: Editor GUI 열기, 에셋 재저장, PIE, 패키징

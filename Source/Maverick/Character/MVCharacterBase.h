@@ -20,14 +20,17 @@ class UMVCombatComponent;
 class UMVDeathComponent;
 class UMVInputManagerComponent;
 class UMVWeaponComponent;
+class UMVInventoryComponent;
 class UCurveFloat;
 class UMotionWarpingComponent;
 class UMVStatusEffectComponent;
 class UMVHitReaction;
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FMVOnMovementInputReceived, const FVector&);
+DECLARE_MULTICAST_DELEGATE_TwoParams(FMVOnLocomotionSettingsUpdated, bool, bool);
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMVOnChangedCharacterIsLying, bool, bIsLying);
+DECLARE_DYNAMIC_DELEGATE_OneParam(FMVOnNextHitBlocked, const FMVResolvedHitData&, HitData);
 
 /**
  * 공통 캐릭터 런타임 본체.
@@ -41,6 +44,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMVOnChangedCharacterIsLying, bool, 
  *     장비 스타일을 갱신한다.
  *   - CombatComponent를 통해 공통 캐릭터 전투 액션 실행 경로를 제공한다.
  *   - WeaponComponent를 통해 맨손 포함 현재 장착 무기 상태를 공통 캐릭터 런타임에 연결한다.
+ *   - 1회 피격 차단을 등록 번호로 관리하고, 소비 시 등록을 먼저 지운 뒤 콜백을 실행한다.
  *   - HitResolver가 전달한 결과의 CharacterIndexCode를 확인한 뒤 OnDamaged를 브로드캐스트한다.
  *   - ACharacter의 BeginPlay, Tick, AddMovementInput 진입점에서 초기 데이터 로드,
  *     매 프레임 locomotion/gait 갱신, 이동 입력 캐싱과 OnMovementInputReceived 브로드캐스트를 담당한다.
@@ -53,7 +57,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMVOnChangedCharacterIsLying, bool, 
  * 라이프사이클:
  *   1) BeginPlay -> 공용 컴포넌트 이벤트와 locomotion 보조 데이터를 초기화한다.
  *   2) AddMovementInput -> controller yaw 기준 raw 2D 입력을 누적하고 이동 입력 이벤트를 브로드캐스트한다.
- *   3) Tick -> 이동/회전/gait를 갱신하고 애니메이션 조회용 상태를 정리한다.
+ *   3) Tick -> 이동/회전/gait 갱신·조회 상태 정리 후 OnLocomotionSettingsUpdated로 실행 중 도메인 설정 적용 연결
  */
 UCLASS(Blueprintable, BlueprintType)
 class MAVERICK_API AMVCharacterBase : public ACharacter
@@ -118,6 +122,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Maverick|Character|State")
 	bool IsInvincible() const;
 
+	/** 차단 성공 콜백을 등록하고 등록 번호를 반환한다. 이미 등록되어 있으면 INDEX_NONE을 반환한다. */
+	UFUNCTION(BlueprintCallable, Category = "Maverick|Character|Damage")
+	int32 RegisterNextHitBlock(const FMVOnNextHitBlocked& OnBlocked);
+
+	UFUNCTION(BlueprintCallable, Category = "Maverick|Character|Damage")
+	void UnregisterNextHitBlock(int32 RegistrationId);
+
+	bool TryConsumeNextHitBlock(FMVResolvedHitData& HitData);
+
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Character|Damage")
 	bool OnHitResolved(const FMVResolvedHitData& HitData);
 
@@ -125,7 +138,7 @@ public:
 	void SetCharacterMovementRotationActive(bool bMovementActive, bool bRotationActive);
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|Character|State")
-	bool IsCharacterMovementActive() const { return bIsMovementActive; }
+	bool IsCharacterMovementActive() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Character|State")
 	void SetCharacterIsLying(bool bNewIsLying);
@@ -134,6 +147,9 @@ public:
 	bool GetCharacterIsLying() const { return bIsLying; }
 
 	FMVOnMovementInputReceived OnMovementInputReceived;
+
+	/** 공통 이동·회전 설정 갱신 이후의 도메인 연결 지점, 인수는 이동 활성·회전 활성 */
+	FMVOnLocomotionSettingsUpdated OnLocomotionSettingsUpdated;
 
 	UPROPERTY(BlueprintAssignable, Category = "Maverick|Character|Event")
 	FMVOnDamagedSignature OnDamaged;
@@ -158,6 +174,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UMVWeaponComponent> WeaponComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
+	TObjectPtr<UMVInventoryComponent> InventoryComponent;
 	
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UMotionWarpingComponent> MotionWarpingComponent;
@@ -179,6 +198,7 @@ protected:
 	void SetStrafeMode(bool StrafeModeOn);
 	virtual void BindDamageHandlers();
 	virtual void UpdateRecoverableStats(float DeltaTime);
+	virtual bool CanRecoverStamina() const;
 	virtual bool CanUseSprint() const;
 	virtual bool ShouldForceWalkGait() const;
 	
@@ -189,6 +209,9 @@ private:
 	
 private:
 	int32 InvincibilityCount = 0;
+	int32 NextHitBlockGeneration = 0;
+	int32 ActiveHitBlockId = INDEX_NONE;
+	FMVOnNextHitBlocked OnNextHitBlocked;
 	FVector2D ControllerSpaceMovementInput = FVector2D::ZeroVector;
 	uint64 ControllerSpaceMovementInputFrame = 0;
 	bool bIsMovementActive = true;
@@ -240,17 +263,4 @@ public:
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Character|State")
 	EMVLyingFaceDirection LyingFaceDirection = EMVLyingFaceDirection::Front;
-
-
-	// Utility Function
-public:
-	void ActiveHitstop(float Duration, float DilationAmount);
-
-private:
-	void ResetHitStop();
-
-private:
-	FTimerHandle HitStopTimerHandle;
-	
-
 };

@@ -1,0 +1,225 @@
+{
+  "platform": "Windows UE 5.8",
+  "dash_play_rate": 1.5,
+  "live_asset_metadata": {
+    "pid": 6788,
+    "dirty_packages": [],
+    "montages": {
+      "Dash_F": {
+        "length": 1.0,
+        "blend_in": 0.03999999910593033,
+        "blend_out": 0.03999999910593033,
+        "rate_scale": 1.0,
+        "notifies": []
+      },
+      "Dash_L": {
+        "length": 1.0,
+        "blend_in": 0.03999999910593033,
+        "blend_out": 0.03999999910593033,
+        "rate_scale": 1.0,
+        "notifies": []
+      },
+      "Dash_R": {
+        "length": 1.0,
+        "blend_in": 0.03999999910593033,
+        "blend_out": 0.03999999910593033,
+        "rate_scale": 1.0,
+        "notifies": []
+      },
+      "Attack1": {
+        "length": 3.2333333492279053,
+        "blend_in": 0.20000000298023224,
+        "blend_out": 0.25,
+        "rate_scale": 1.0,
+        "notifies": [
+          {
+            "name": "ANS_RotateActor",
+            "time": 9.999999747378752e-05,
+            "duration": 3.2133333683013916
+          },
+          {
+            "name": "BossAttackWindow",
+            "time": 0.20000000298023224,
+            "duration": 0.3499999940395355
+          }
+        ]
+      },
+      "Attack2": {
+        "length": 3.0833332538604736,
+        "blend_in": 0.25,
+        "blend_out": 0.25,
+        "rate_scale": 1.0,
+        "notifies": [
+          {
+            "name": "ANS_RotateActor",
+            "time": 9.999999747378752e-05,
+            "duration": 3.06333327293396
+          },
+          {
+            "name": "BossAttackWindow",
+            "time": 0.20000000298023224,
+            "duration": 0.3499999940395355
+          }
+        ]
+      },
+      "SkillQ": {
+        "length": 6.333333492279053,
+        "blend_in": 0.25,
+        "blend_out": 0.25,
+        "rate_scale": 1.0,
+        "notifies": [
+          {
+            "name": "ANS_RotateActor",
+            "time": 9.999999747378752e-05,
+            "duration": 6.313333511352539
+          },
+          {
+            "name": "SkillAbilityWindow",
+            "time": 0.05000000074505806,
+            "duration": 6.233333587646484
+          }
+        ]
+      },
+      "SkillW": {
+        "length": 3.366666555404663,
+        "blend_in": 0.25,
+        "blend_out": 0.25,
+        "rate_scale": 1.0,
+        "notifies": [
+          {
+            "name": "ANS_RotateActor",
+            "time": 9.999999747378752e-05,
+            "duration": 3.3466665744781494
+          },
+          {
+            "name": "SkillAbilityWindow",
+            "time": 0.05000000074505806,
+            "duration": 3.2666666507720947
+          },
+          {
+            "name": "FireChain",
+            "time": 0.3499999940395355,
+            "duration": 0.0
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "pattern": 0,
+      "row": "BasicAttack1",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13336672751307477,
+      "movement_99_to_action_seconds": 0.06666672751307479,
+      "last_dash_sample_to_action_seconds": 0.0333667275130749,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 0,
+      "row": "BasicAttack2",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13336672751307477,
+      "movement_99_to_action_seconds": 0.06666672751307479,
+      "last_dash_sample_to_action_seconds": 0.0333667275130749,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 0,
+      "row": "SkillQ",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13336672751307477,
+      "movement_99_to_action_seconds": 0.06666672751307479,
+      "last_dash_sample_to_action_seconds": 0.0333667275130749,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 0,
+      "row": "SkillW",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13336672751307477,
+      "movement_99_to_action_seconds": 0.06666672751307479,
+      "last_dash_sample_to_action_seconds": 0.0333667275130749,
+      "action_to_chain_spawn_seconds": 0.36666668578982353
+    },
+    {
+      "pattern": 1,
+      "row": "BasicAttack1",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13330006780028336,
+      "movement_99_to_action_seconds": 0.06670006780028337,
+      "last_dash_sample_to_action_seconds": 0.033300067800283495,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 1,
+      "row": "BasicAttack2",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13330006780028336,
+      "movement_99_to_action_seconds": 0.06670006780028337,
+      "last_dash_sample_to_action_seconds": 0.033300067800283495,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 1,
+      "row": "SkillQ",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13330006780028336,
+      "movement_99_to_action_seconds": 0.06670006780028337,
+      "last_dash_sample_to_action_seconds": 0.033300067800283495,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 1,
+      "row": "SkillW",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.13330006780028336,
+      "movement_99_to_action_seconds": 0.06670006780028337,
+      "last_dash_sample_to_action_seconds": 0.033300067800283495,
+      "action_to_chain_spawn_seconds": 0.36666668578982353
+    },
+    {
+      "pattern": 2,
+      "row": "BasicAttack1",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.033366675359010695,
+      "movement_99_to_action_seconds": 0.033366675359010695,
+      "last_dash_sample_to_action_seconds": 0.033366675359010695,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 2,
+      "row": "BasicAttack2",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.033366675359010695,
+      "movement_99_to_action_seconds": 0.033366675359010695,
+      "last_dash_sample_to_action_seconds": 0.033366675359010695,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 2,
+      "row": "SkillQ",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.033366675359010695,
+      "movement_99_to_action_seconds": 0.033366675359010695,
+      "last_dash_sample_to_action_seconds": 0.033366675359010695,
+      "action_to_chain_spawn_seconds": null
+    },
+    {
+      "pattern": 2,
+      "row": "SkillW",
+      "last_dash_montage": "AM_MannequinBoss_Dash_F",
+      "movement_95_to_action_seconds": 0.033366675359010695,
+      "movement_99_to_action_seconds": 0.033366675359010695,
+      "last_dash_sample_to_action_seconds": 0.033366675359010695,
+      "action_to_chain_spawn_seconds": null
+    }
+  ],
+  "source_findings": [
+    "AdvanceApproach는 왼쪽 첫 구간에만 95% 조기 연결 적용, 마지막 전방 구간은 Montage_IsActive 종료 대기",
+    "ApproachDash 성공 전환은 Attack으로 직접 연결, Attack Task와 ActionComponent는 별도 타이머 없이 몽타주 시작",
+    "일반 공격 BlendIn 0.2/0.25초, 스킬 0.25초; 일반 판정 알림 0.2초, 스킬 Ability 알림 0.05초, W FireChain 0.35초"
+  ],
+  "scope": "별도 PIE 고정 30fps, 좌/우/앞 패턴별 기본 공격 2개·SkillQ·SkillW 총 12개 표본. 활성 몽타주·위치·속도·액션 행·사슬 투사체 프레임 로그 수집. StateTree 내부 콜백 순서는 직접 후킹하지 않았으며 1프레임보다 작은 지연은 증명하지 못함. Q의 실제 피해 판정 시점은 미계측, 알림 에셋 시점만 확인. 전방 접촉 W는 표본에서 투사체 미관측이며 미발사를 뜻하지 않음. 동작 코드·에셋 수정이나 빌드 미실행, 분석만 수행",
+  "trace_limitations": "직접 Ability 활성 플래그 읽기는 보호 속성 오류, 반사 조회 기본값도 실제 활성 상태로 신뢰하지 않아 분석에서 제외. 최종 분석은 액션 시작·알림 에셋·실제 사슬 생성 시점에 근거"
+}

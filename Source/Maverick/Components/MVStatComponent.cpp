@@ -7,6 +7,7 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "System/Progression/MVProgressionStatBinding.h"
+#include "MVStatComponent.h"
 
 namespace
 {
@@ -444,9 +445,14 @@ void UMVStatComponent::ResetDeathState()
 
 void UMVStatComponent::ResetGroggyState()
 {
-	bIsGroggy = false;
 	RecentDamageCooldownRemaining = 0.0f;
 	SetCurrentGroggy(0.0f);
+}
+
+void UMVStatComponent::ResetCombatDamageForWorldReset()
+{
+	ResetGroggyState();
+	ResetDamageAccumulation();
 }
 
 void UMVStatComponent::SetMaxHP(float InMaxHP)
@@ -669,6 +675,16 @@ void UMVStatComponent::SetMaxStamina(float InMaxStamina)
 	}
 }
 
+void UMVStatComponent::SetUnlimitedStamina(const bool bUnlimited)
+{
+	if (bUnlimitedStamina == bUnlimited)
+	{
+		return;
+	}
+	bUnlimitedStamina = bUnlimited;
+	OnStaminaChanged.Broadcast(CurrentStamina, MaxStamina);
+}
+
 void UMVStatComponent::SetCurrentStamina(float InCurrentStamina)
 {
 	const float PreviousCurrentStamina = CurrentStamina;
@@ -718,7 +734,7 @@ bool UMVStatComponent::HasAnyStamina() const
 bool UMVStatComponent::ConsumeStamina(float Amount)
 {
 	const float NormalizedAmount = MVStatNonNegative(Amount);
-	if (NormalizedAmount <= 0.0f)
+	if (NormalizedAmount <= 0.0f || bUnlimitedStamina)
 	{
 		return true;
 	}
@@ -739,7 +755,7 @@ bool UMVStatComponent::ConsumeStamina(float Amount)
 bool UMVStatComponent::ConsumeStaminaAllowPartial(float Amount)
 {
 	const float NormalizedAmount = MVStatNonNegative(Amount);
-	if (NormalizedAmount <= 0.0f)
+	if (NormalizedAmount <= 0.0f || bUnlimitedStamina)
 	{
 		return true;
 	}
@@ -1111,14 +1127,14 @@ void UMVStatComponent::SetMaxGroggy(float InMaxGroggy)
 	const float PreviousCurrentGroggy = CurrentGroggy;
 	MaxGroggy = MVStatNonNegative(InMaxGroggy);
 	CurrentGroggy = MVStatClampCurrent(CurrentGroggy, MaxGroggy);
-	if (MaxGroggy <= 0.0f || CurrentGroggy < MaxGroggy)
-	{
-		bIsGroggy = false;
-	}
-
 	if (!FMath::IsNearlyEqual(PreviousMaxGroggy, MaxGroggy) || !FMath::IsNearlyEqual(PreviousCurrentGroggy, CurrentGroggy))
 	{
 		OnGroggyChanged.Broadcast(CurrentGroggy, MaxGroggy);
+	}
+
+	if (MaxGroggy <= 0.0f || CurrentGroggy < MaxGroggy)
+	{
+		BroadcastGroggyEnded();
 	}
 }
 
@@ -1175,6 +1191,16 @@ void UMVStatComponent::SetInitialPoise(float InitialPoise)
 		return;
 	}
 	ConstantPoise = InitialCharacterPoise;
+}
+
+bool UMVStatComponent::PredictGroggyResult(float GroggyDamageAmount) const
+{
+	const float Damage = MVStatNonNegative(GroggyDamageAmount);
+	return !bIsDead
+		&& !bIsGroggy
+		&& MaxGroggy > 0.0f
+		&& Damage > 0.0f
+		&& CurrentGroggy + Damage >= MaxGroggy;
 }
 
 FGuid UMVStatComponent::AddPoiseModifier(float BonusRatio)
@@ -1404,6 +1430,10 @@ void UMVStatComponent::BroadcastDeathStarted(const EMVDeathReason Reason)
 
 	OnDeathStarted.Broadcast(DeathContext);
 	OnDead.Broadcast();
+	if (bIsGroggy)
+	{
+		ResetGroggyState();
+	}
 }
 
 void UMVStatComponent::BroadcastGroggyEnded()

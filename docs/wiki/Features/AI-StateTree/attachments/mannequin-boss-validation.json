@@ -1,0 +1,571 @@
+{
+  "date": "2026-12-02",
+  "platform": "Windows",
+  "engine": "Unreal Engine 5.8",
+  "map": "/Game/Characters/NPC/Enemy/Level/MannequinBossLevel",
+  "build": "MaverickEditor Win64 Development 성공",
+  "runtime": "화면을 렌더링하는 PIE",
+  "automation": {
+    "test": "Maverick.Cinematics.BossIntro",
+    "result": "성공",
+    "warnings": "시험용 캐릭터의 기본 무기 행 미지정 경고 2건, 실패 0건",
+    "scope": "숨겨진 공격 시험 패널의 커서 복구와 기존 등장 연출 입력 차단 회귀 검사"
+  },
+  "main_animation": "/Game/Characters/AnimBP/ABP_Base",
+  "linked_layer": "/Game/Characters/AnimBP/AnimLayer/ABP_PlayerOneHand",
+  "stance": "/Game/Characters/AnimBP/Stance/DA_LocomotionStance_081",
+  "walking": {
+    "distance_threshold_cm": 1000,
+    "steady_speed_cm_s": 200.0,
+    "gait": "원거리 Walking, 근거리 Running",
+    "foot_pose_changed": true,
+    "walk_when": "distance > WalkDistance",
+    "run_when": "AttackRange < distance <= WalkDistance",
+    "inside_attack_range": "대시 또는 공격",
+    "running_speed_cm_s": 500.0
+  },
+  "combat": {
+    "dash_patterns": [
+      "left-forward",
+      "right-forward",
+      "forward-forward"
+    ],
+    "dash_chance_percent": 88.80000305175781,
+    "direction_weights": [
+      30,
+      30,
+      40
+    ],
+    "normal_run_at_zero_dash_chance": true,
+    "automatic_rows_observed": [
+      "BasicAttack1",
+      "BasicAttack2",
+      "SkillQ",
+      "SkillW"
+    ],
+    "dash_start_distance_cm": 350,
+    "attack_on_target_contact": true,
+    "movement": "animation_root_motion",
+    "dash_play_rate": 1.5,
+    "legacy_distance_settings_ignored": {
+      "configured_side_distance_cm": 300,
+      "configured_forward_distance_cm": 300,
+      "dash_duration_seconds": 1.0
+    },
+    "attack_range_cm": 220.0,
+    "dash_gate": "AttackRange",
+    "dash_start_distance_unused": true
+  },
+  "dash_animation": {
+    "source_montages": [
+      "/Game/ArtAssets/Animations/PC/OneHand/Dodge/AM_1H_Step_F",
+      "/Game/ArtAssets/Animations/PC/OneHand/Dodge/AM_1H_Step_L",
+      "/Game/ArtAssets/Animations/PC/OneHand/Dodge/AM_1H_Step_R"
+    ],
+    "generated_prefix": "/Game/Characters/NPC/Boss/MannequinBoss/Animations/AM_MannequinBoss_Dash_",
+    "patterns_verified": [
+      "L -> F",
+      "R -> F",
+      "F -> F"
+    ],
+    "forward_restart_verified": true,
+    "foot_pose_changed_during_dash": true,
+    "follow_up_attack_verified": true,
+    "player_gameplay_notifies_removed": true,
+    "movement": "몽타주 루트 이동을 CharacterMovement가 실제 캡슐에 적용, 마네퀸 대시에서 MoveToForce 미사용",
+    "verification": "Windows UE 5.8 화면 렌더링 PIE, 고정 30fps 시간 간격, 세 패턴 별도 가중치 지정",
+    "asset_update": "-DashAnimationOnly로 몽타주 3개와 BP만 저장, 기존 트리·공격 테이블 갱신 제외",
+    "clip_duration_seconds": 1.0,
+    "play_rate": 1.0,
+    "left_first_leg_chain_root_fraction": 0.95
+  },
+  "hud": {
+    "initial_cursor_visible": false,
+    "open_panel_cursor_visible": true,
+    "close_panel_cursor_visible": false
+  },
+  "limitations": [
+    "명시한 맵과 보스 인스턴스 검증, 전체 맵과 패키징 빌드는 미실행",
+    "SkillW 액션·몽타주 관측, 표본 프레임에서 사슬 비행은 미관측",
+    "현재 공격력·방어력 구성에서 피해량 0 유지",
+    "회피 에셋 구성 명령은 4개 저장·StateTree 컴파일 성공, 기존 WBP_ItemAcquisitionFeedEntry의 ItemAmountText GUID ensure로 종료 코드 1 반환; 전체 명령 성공을 의미하지 않음"
+  ],
+  "dash_distance_validation": {
+    "cases": [
+      {
+        "name": "hold_far_then_350",
+        "start_distance_cm": 350.0,
+        "chance_percent": 100.0,
+        "first_dash_distance_cm": 346.6666564941406
+      },
+      {
+        "name": "custom_450",
+        "start_distance_cm": 450.0,
+        "chance_percent": 100.0,
+        "first_dash_distance_cm": 446.6666259765625
+      },
+      {
+        "name": "chance_zero",
+        "start_distance_cm": 350.0,
+        "chance_percent": 0.0,
+        "first_dash_distance_cm": null
+      },
+      {
+        "name": "legacy_zero",
+        "start_distance_cm": 0.0,
+        "chance_percent": 100.0,
+        "first_dash_distance_cm": 516.6666259765625
+      }
+    ],
+    "capsule_clearance_cm": 68.0,
+    "capsule_penetration_observed": false,
+    "second_forward_restart_at_450_verified": true,
+    "scope": "이전 거리 기반 방식의 Windows UE 5.8 PIE 결과, 현재 애니메이션 방식의 재검증을 뜻하지 않음"
+  },
+  "evasion_validation": {
+    "chance_progression": [
+      20,
+      30,
+      40,
+      50,
+      60,
+      70,
+      80,
+      90,
+      100
+    ],
+    "reset_on_evasion_start": 20,
+    "zero_damage_ignored": true,
+    "hit_method": "HitResolver.ResolveDirectDamage로 플레이어 소유의 양수 피해 8회 전달",
+    "attack_trigger": "플레이어 LightAttack 행의 실제 전투 액션 시작 공개 함수 호출",
+    "states_verified": [
+      "Chase",
+      "ApproachDash"
+    ],
+    "backward_distance_cm": 289.1315,
+    "backward_duration_seconds": 1.0,
+    "observed_backward_displacement_cm": 294.6526489257833,
+    "invincibility_observed_and_cleared": true,
+    "notice_range_cm": 400,
+    "attack_at_700_consumes_chance": false,
+    "movement": "animation_root_motion"
+  },
+  "attack_rotation": {
+    "notify": "/Game/Blueprint/NotifyState/ANS_RotateActor",
+    "interp_speed": 5,
+    "start_seconds": 0,
+    "end_margin_seconds": 0.02,
+    "existing_ability_and_fire_chain_notifies_preserved": true,
+    "cases": [
+      {
+        "name": "Attack1",
+        "initial_error_degrees": 90.0,
+        "first_error_degrees": 0.061233990712366904,
+        "moving_target_error_degrees": 0.0881169540502924
+      },
+      {
+        "name": "Attack2",
+        "initial_error_degrees": 90.0,
+        "first_error_degrees": 0.061233990712366904,
+        "moving_target_error_degrees": 0.0881169540502924
+      },
+      {
+        "name": "SkillQ",
+        "initial_error_degrees": 90.0,
+        "first_error_degrees": 0.061233990712366904,
+        "moving_target_error_degrees": 0.0881169540502924
+      },
+      {
+        "name": "SkillW",
+        "initial_error_degrees": 90.0,
+        "first_error_degrees": 0.061233990712366904,
+        "moving_target_error_degrees": 0.0881169540502924
+      }
+    ],
+    "scope": "Windows UE 5.8 MannequinBossLevel 화면 렌더링 PIE, 고정 30fps, 몽타주 속도 0.25로 재생하며 90도 초기 오차와 타깃 측방 재배치 확인; AI·이동을 멈춰 알림 회전만 분리 검증, 전투 전체와 패키징은 이번 변경에서 미검증",
+    "build": "C++ 변경 없어 추가 빌드 미실행",
+    "save": "몽타주 4개 디스크 저장 및 별도 인스턴스 재로드 확인; 구성 명령은 기존 WBP_ItemAcquisitionFeedEntry ItemAmountText GUID ensure로 종료 코드 1, 전체 명령 성공을 의미하지 않음"
+  },
+  "dash_appearance": {
+    "dash_material": null,
+    "unused_material_deleted": true,
+    "generator_visual_creation_removed": true,
+    "existing_other_boss_settings_unchanged": true,
+    "duration_seconds_preserved": 1.0,
+    "materials": [
+      "/Game/ArtAssets/Mannequins/Materials/Manny/MI_Manny_01_New.MI_Manny_01_New",
+      "/Game/ArtAssets/Mannequins/Materials/Manny/MI_Manny_02_New.MI_Manny_02_New"
+    ],
+    "cases": [
+      {
+        "pattern": "left",
+        "dash_frames": 14,
+        "materials_unchanged": true
+      },
+      {
+        "pattern": "right",
+        "dash_frames": 14,
+        "materials_unchanged": true
+      },
+      {
+        "pattern": "forward",
+        "dash_frames": 13,
+        "materials_unchanged": true
+      }
+    ],
+    "build": "Windows UE 5.8 MaverickEditor Win64 Development 전체 빌드 성공, 편집기 종료 후 DLL 연결 완료",
+    "scope": "머티리얼 제거 당시 Windows UE 5.8 거리 기반 PIE 결과; 당시 보존한 Duration 값은 현재 애니메이션 방식에서 미사용",
+    "regression_limit": "초기 거리 회귀 시험은 현재 Duration=1초에서 대시 최초 관측 1초 뒤 후속 공격을 요구해 기존 거리 방식 항목 실패; 해당 시점에 공격 미관측으로 이 항목의 성공은 증명하지 못함, 이번 완료 판정은 세 방향 대시와 머티리얼 유지 범위"
+  },
+  "animation_root_motion": {
+    "platform": "Windows UE 5.8",
+    "map": "/Game/Characters/NPC/Enemy/Level/MannequinBossLevel",
+    "build": "MaverickEditor Win64 Development 최종 전체 빌드 성공",
+    "root_motion_enabled": true,
+    "approach_play_rate": 1.0,
+    "back_step_play_rate": 1.0,
+    "force_distance_settings_ignored_in_test": {
+      "SideDistance": 9999,
+      "ForwardDistance": 9999,
+      "Duration": 0.05
+    },
+    "cases": [
+      {
+        "name": "left",
+        "end_x_cm": -293.66210610005794,
+        "end_y_cm": 289.3604736328125,
+        "follow_up_attack": "BasicAttack1",
+        "anim_root_motion_observed": true
+      },
+      {
+        "name": "right",
+        "end_x_cm": -292.5509948730488,
+        "end_y_cm": -289.9211120605469,
+        "follow_up_attack": "BasicAttack2",
+        "anim_root_motion_observed": true
+      },
+      {
+        "name": "forward",
+        "end_x_cm": -585.1019897460977,
+        "end_y_cm": -9.103828801926284e-14,
+        "follow_up_attack": "SkillQ",
+        "anim_root_motion_observed": true
+      },
+      {
+        "name": "contact",
+        "end_x_cm": -251.11825360015246,
+        "end_y_cm": -3.9605169077506076e-14,
+        "follow_up_attack": "SkillW",
+        "anim_root_motion_observed": true
+      },
+      {
+        "name": "cancel",
+        "end_x_cm": null,
+        "end_y_cm": null,
+        "follow_up_attack": null,
+        "anim_root_motion_observed": true
+      }
+    ],
+    "capsule_clearance_cm": 68.0,
+    "minimum_contact_distance_cm": 68.88174438476562,
+    "movement_after_cancel_cm": 0.0,
+    "backward_displacement_cm": 294.6526489257833,
+    "evasion_from_dash": "AM_MannequinBoss_Dash_L",
+    "evasion_from_dash_displacement_cm": 294.6526489257833,
+    "chance_progression": [
+      20,
+      30,
+      40,
+      50,
+      60,
+      70,
+      80,
+      90,
+      100
+    ],
+    "chance_reset": 20,
+    "invincibility_observed_and_cleared": true,
+    "materials_unchanged": true,
+    "scope": "화면 렌더링 PIE 고정 30fps, 세 방향 두 구간·후속 공격·대상 접촉·중도 취소·유효 피격 증가·후방 회피·접근 대시 중 회피 전환 검증; 원본 플레이어 시퀀스 변경 없음, 기존 다른 보스·전체 맵·패키징은 이번 변경에서 미실행",
+    "save": "BP·회피 테이블 저장과 별도 PIE 재로드 확인, 구성 명령은 기존 WBP_ItemAcquisitionFeedEntry ItemAmountText GUID ensure로 종료 코드 1; 전체 구성 명령 성공을 의미하지 않음"
+  },
+  "left_dash_chain": {
+    "platform": "Windows UE 5.8",
+    "map": "/Game/Characters/NPC/Enemy/Level/MannequinBossLevel",
+    "build": "MaverickEditor Win64 Development 전체 빌드 성공",
+    "root_progress_threshold": 0.95,
+    "play_rate": 1.0,
+    "before_first_forward_seconds": 0.9667,
+    "after_first_forward_seconds": 0.7334,
+    "last_left_clip_position_seconds": 0.7000001668930054,
+    "observed_clip_frame_gap_seconds": 0.033400000000000096,
+    "lateral_travel_cm": 279.544189453125,
+    "follow_up_attack": "BasicAttack1",
+    "cases_passed": [
+      "left",
+      "right",
+      "forward",
+      "contact",
+      "cancel"
+    ],
+    "backward_evasion_verified": true,
+    "dash_to_evasion_verified": true,
+    "scope": "고정 30fps 화면 렌더링 PIE, 왼쪽 조기 연결·측방 루트 이동·후속 공격·접촉·취소 및 기존 우측/전방·후방 회피·대시 중 회피 전환 검증; 별도 대기 상태 없이 다음 관측 프레임에 전방 몽타주 확인, 30fps 이하의 시간차를 증명하지 않음; 다른 보스·전체 맵·패키징은 미실행"
+  },
+  "combat_range": {
+    "platform": "Windows UE 5.8",
+    "map": "/Game/Characters/NPC/Enemy/Level/MannequinBossLevel",
+    "build": "MaverickEditor Win64 Development 대상 증분 빌드 성공, 원 표시 보완 후 재빌드 성공",
+    "saved_settings_preserved": {
+      "AttackRange": 220.0,
+      "ApproachChance": 88.80000305175781,
+      "DashPlayRate": 1.5,
+      "Cooldown": 2.0
+    },
+    "cases": [
+      {
+        "name": "outside_then_dash",
+        "latency_seconds": 0.03333333507180214,
+        "commit_distance_cm": 378.3333435058594,
+        "commit_radius_cm": 400.0,
+        "commit_montage": "AM_MannequinBoss_Dash_L",
+        "follow_up_attack": "BasicAttack1"
+      },
+      {
+        "name": "inside_attack_zero_chance",
+        "latency_seconds": 0.03333333507180214,
+        "commit_distance_cm": 180.0,
+        "commit_radius_cm": 220.0,
+        "commit_montage": "AM_MannequinBoss_Attack2",
+        "follow_up_attack": "BasicAttack2"
+      },
+      {
+        "name": "unavailable_pattern_attack",
+        "latency_seconds": 0.03333333507180214,
+        "commit_distance_cm": 180.0,
+        "commit_radius_cm": 220.0,
+        "commit_montage": "AM_MannequinBoss_SkillQ",
+        "follow_up_attack": "SkillQ"
+      },
+      {
+        "name": "contact_attack",
+        "latency_seconds": 0.03333333507180214,
+        "commit_distance_cm": 70.0,
+        "commit_radius_cm": 220.0,
+        "commit_montage": "AM_MannequinBoss_SkillW",
+        "follow_up_attack": "SkillW"
+      },
+      {
+        "name": "inside_dash",
+        "latency_seconds": 0.03333333507180214,
+        "commit_distance_cm": 180.0,
+        "commit_radius_cm": 220.0,
+        "commit_montage": "AM_MannequinBoss_Dash_L",
+        "follow_up_attack": "BasicAttack1"
+      },
+      {
+        "name": "cooldown_attack",
+        "latency_seconds": 0.03333333507180214,
+        "commit_distance_cm": 180.0,
+        "commit_radius_cm": 220.0,
+        "commit_montage": "AM_MannequinBoss_Attack2",
+        "follow_up_attack": "BasicAttack2"
+      },
+      {
+        "name": "live_range_change_attack",
+        "latency_seconds": 0.03333333507180214,
+        "commit_distance_cm": 493.3333435058594,
+        "commit_radius_cm": 600.0,
+        "commit_montage": "AM_MannequinBoss_SkillQ",
+        "follow_up_attack": "SkillQ"
+      }
+    ],
+    "source_of_truth": "Approach.AttackRange",
+    "visual_radius_cm": 220,
+    "outside_color": [
+      1.0,
+      1.0,
+      0.0
+    ],
+    "inside_color": [
+      0.0,
+      1.0,
+      0.0
+    ],
+    "attacking_color": [
+      1.0,
+      0.0,
+      0.0
+    ],
+    "hidden_capture_verified": true,
+    "screenshots_visually_inspected": [
+      "boss_range_outside_yellow.png",
+      "boss_range_inside_green.png",
+      "boss_range_attacking_red.png",
+      "boss_range_hidden.png"
+    ],
+    "preview": "boss-attack-range.png",
+    "renderer_fix": "초기 일회성 디버그 원은 화면 캡처에서 누락; 보스별 ID의 유지 선 묶음으로 갱신·표시 해제·등록 해제 시 정리하도록 보완, 최종 세 색상과 숨김 화면 확인",
+    "scope": "MannequinBossLevel 화면 렌더링 PIE 고정 30fps, 범위 밖 추적·진입 후 대시·확률 0 직접 공격·패턴 불가/접촉/재사용 대기 시 공격 대체·실시간 사거리 변경 7개 통과; 범위 내 이동 입력·속도 정리 검사. 원 표시 보완 후 별도 시각 검증 수행. 다른 보스·높이 차 경계·전체 맵·패키징은 미실행, 30fps보다 짧은 반응 시간은 증명하지 않음",
+    "configuration": "BP·StateTree 저장 및 재로드 확인; 구성 명령은 기존 WBP_ItemAcquisitionFeedEntry ItemAmountText GUID ensure로 종료 코드 1, 전체 구성 명령 성공을 의미하지 않음"
+  },
+  "gait_distance": {
+    "platform": "Windows UE 5.8",
+    "map": "/Game/Characters/NPC/Enemy/Level/MannequinBossLevel",
+    "build": "MaverickEditor Win64 Development 빌드 성공",
+    "saved_settings": {
+      "walk_distance": 1000.0,
+      "attack_range": 220.0,
+      "dash_chance": 88.80000305175781,
+      "dash_play_rate": 1.5
+    },
+    "cases": [
+      {
+        "name": "far_walk",
+        "distance_cm": 1100,
+        "gait": "WALKING",
+        "min_steady_speed_cm_s": 200.0,
+        "max_steady_speed_cm_s": 200.0,
+        "foot_pose_z_range_cm": 17.93855048474969
+      },
+      {
+        "name": "boundary_run",
+        "distance_cm": 1000,
+        "gait": "RUNNING",
+        "min_steady_speed_cm_s": 500.0,
+        "max_steady_speed_cm_s": 500.0,
+        "foot_pose_z_range_cm": 44.4691521438945
+      },
+      {
+        "name": "near_run",
+        "distance_cm": 800,
+        "gait": "RUNNING",
+        "min_steady_speed_cm_s": 500.0,
+        "max_steady_speed_cm_s": 500.0,
+        "foot_pose_z_range_cm": 34.541434456307414
+      },
+      {
+        "name": "far_walk_again",
+        "distance_cm": 1100,
+        "gait": "WALKING",
+        "min_steady_speed_cm_s": 200.0,
+        "max_steady_speed_cm_s": 200.0,
+        "foot_pose_z_range_cm": 22.426992727424704
+      }
+    ],
+    "attack_range_engagement": {
+      "latency_seconds": 0.03333333507180214,
+      "row": "None",
+      "dash_montage": "AM_MannequinBoss_Dash_L"
+    },
+    "scope": "MannequinBossLevel 고정 30fps 화면 렌더링 PIE, 1100cm 걷기·1000cm 경계 달리기·800cm 달리기·다시 1100cm 걷기의 실제 gait·속도 상한·이동·발 자세 변화 검사, 220cm 안에서 1프레임 내 대시 또는 공격 시작 확인; 플레이어·다른 보스·전체 맵·패키징은 이번 변경에서 미실행",
+    "test_note": "초기 검사는 범위 안의 루트 대시 속도를 추적 속도로 분류해 실패, 액션 행과 활성 대시 몽타주를 구분한 최종 검증 통과",
+    "save": "BP 저장과 별도 PIE에서 WalkDistance=1000 재로드 확인; 구성 명령은 기존 WBP_ItemAcquisitionFeedEntry ItemAmountText GUID ensure로 종료 코드 1, 전체 구성 명령 성공을 의미하지 않음"
+  },
+  "walk_range_display": {
+    "platform": "Windows UE 5.8",
+    "map": "/Game/Characters/NPC/Enemy/Level/MannequinBossLevel",
+    "build": "MaverickEditor Win64 Development 빌드 성공",
+    "saved_walk_distance_cm": 1000.0,
+    "default_visible": true,
+    "color": "하늘색",
+    "source_of_truth": "BossLocomotion.WalkDistance",
+    "cases": [
+      {
+        "name": "both_ranges",
+        "attack_radius_cm": 220.0,
+        "walk_radius_cm": 1000.0,
+        "show_attack": true,
+        "show_walk": true
+      },
+      {
+        "name": "attack_only",
+        "attack_radius_cm": 220.0,
+        "walk_radius_cm": 1000.0,
+        "show_attack": true,
+        "show_walk": false
+      },
+      {
+        "name": "walk_only",
+        "attack_radius_cm": 220.0,
+        "walk_radius_cm": 1000.0,
+        "show_attack": false,
+        "show_walk": true
+      },
+      {
+        "name": "walk_range_600",
+        "attack_radius_cm": 220.0,
+        "walk_radius_cm": 600.0,
+        "show_attack": true,
+        "show_walk": true
+      },
+      {
+        "name": "walk_disabled_zero",
+        "attack_radius_cm": 220.0,
+        "walk_radius_cm": 0.0,
+        "show_attack": true,
+        "show_walk": true
+      },
+      {
+        "name": "all_hidden",
+        "attack_radius_cm": 220.0,
+        "walk_radius_cm": 1000.0,
+        "show_attack": false,
+        "show_walk": false
+      }
+    ],
+    "pixel_analysis": {
+      "scope": "y>=150, sky excluded",
+      "counts": {
+        "both_ranges": {
+          "blue": 1732,
+          "green": 307
+        },
+        "attack_only": {
+          "blue": 0,
+          "green": 307
+        },
+        "walk_only": {
+          "blue": 1732,
+          "green": 0
+        },
+        "walk_range_600": {
+          "blue": 918,
+          "green": 306
+        },
+        "walk_disabled_zero": {
+          "blue": 0,
+          "green": 306
+        },
+        "all_hidden": {
+          "blue": 0,
+          "green": 0
+        }
+      }
+    },
+    "visually_inspected": [
+      "both_ranges",
+      "walk_range_600",
+      "all_hidden"
+    ],
+    "preview": "boss-walk-range.png",
+    "scope": "MannequinBossLevel 고정 30fps 화면 렌더링 PIE, 두 원·공격 원만·걷기 원만·600cm 변경·0 비활성화·전체 숨김 6개 통과, 상단 하늘 영역을 제외한 색상 화소로 독립 표시 검증; 걷기·달리기 행동은 이전 gait_distance 검증 범위이며 이번 변경에서 재실행하지 않음, 다른 보스·전체 맵·패키징 미실행",
+    "visual_test_note": "초기 화소 분석은 하늘색 배경까지 원으로 집계해 실패, 하늘 영역을 제외한 최종 분석과 실제 화면 확인 통과"
+  },
+  "dash_attack_delay_analysis": {
+    "result": "마지막 대시 마무리 구간과 스킬 블렌드·효과 알림 분리 확인",
+    "samples": 12,
+    "artifact": "dash-attack-delay-analysis.json",
+    "behavior_changed": false
+  },
+  "strafe": {
+    "result": "9개 기본 사례와 4개 중단·장애물 항목 통과",
+    "artifact": "mannequin-strafe-validation.json",
+    "scope": "Windows UE 5.8 MannequinBossLevel 고정 30fps PIE, 다른 맵·패키징 미실행"
+  },
+  "tuning_panel": {
+    "result": "편집기 통합 창·저장/재로드·기본값 원복·PIE 잠금 검증 통과",
+    "artifact": "mannequin-tuning-validation.json",
+    "scope": "MannequinBossLevel, 실제 Slate 설정 창과 고정 30fps PIE"
+  }
+}

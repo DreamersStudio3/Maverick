@@ -2,24 +2,36 @@
 
 
 #include "MVPlayerCharacter.h"
+#include "Character/PC/Camera/MVPlayerSprintCamera.h"
+#include "Character/PC/Input/MVPlayerGamepadSkillInput.h"
+#include "DataAsset/MVLocomotionStanceData.h"
 #include "Character/PC/Consumable/MVPlayerConsumable.h"
 #include "Character/PC/Dodge/MVPlayerDodge.h"
 #include "Character/PC/InteractionDetector/MVPlayerInteractionDetector.h"
 #include "Components/MVActionComponent.h"
 #include "Components/MVCombatComponent.h"
-#include "Components/MVHitReactionComponent.h"
 #include "Components/MVStatComponent.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "EnhancedPlayerInput.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerController.h"
 #include "LockOnTargetComponent.h"
 #include "LockOnTargetExtensions/PawnRotationExtension.h"
 #include "Tables/MVTableManager.h"
 #include "Tags/MVGameplayTags.h"
-#include "Camera/CameraShakeBase.h"
 #include "Progression/MVPlayerProgression.h"
+#include "UI/System/MVUISettings.h"
+#include "UI/System/MVUISubsystem.h"
 
 namespace
 {
 constexpr float MVPlayerHPRecoveryRatioPerSecond = 0.02f;
+constexpr float MVPlayerSprintPivotEnterDot = -0.5f;
+constexpr float MVPlayerSprintPivotExitDot = 0.5f;
+constexpr float MVPlayerSprintPivotExitSpeedRatio = 0.9f;
 
 FString MVPlayerCharacterIndexCodeToTableToken(const FGameplayTag CharacterIndexCode)
 {
@@ -48,7 +60,14 @@ AMVPlayerCharacter::AMVPlayerCharacter()
 	InteractionDetector = CreateDefaultSubobject<UMVPlayerInteractionDetector>(TEXT("InteractionDetector"));
 	PlayerConsumable = CreateDefaultSubobject<UMVPlayerConsumable>(TEXT("PlayerConsumable"));
 	PlayerProgression = CreateDefaultSubobject<UMVPlayerProgression>(TEXT("PlayerProgression"));
+	SprintCamera = CreateDefaultSubobject<UMVPlayerSprintCamera>(TEXT("SprintCamera"));
+	GamepadSkillInput = CreateDefaultSubobject<UMVPlayerGamepadSkillInput>(TEXT("GamepadSkillInput"));
 	CharacterIndexCode = MVGameplayTags::Character_Player_P1;
+	// 임시: 플레이어 행동 제약은 마나만 사용. 스태미나 제약을 되살리려면 false
+	if (StatComponent)
+	{
+		StatComponent->bUnlimitedStamina = true;
+	}
 	if (CombatComponent)
 	{
 		CombatComponent->bUseRSkillGauge = true;
@@ -56,6 +75,17 @@ AMVPlayerCharacter::AMVPlayerCharacter()
 		CombatComponent->RSkillGaugeGainPerHit = 10.0f;
 	}
 	bIsSprintBlockedByStamina = false;
+}
+
+void AMVPlayerCharacter::PossessedBy(AController* NewController)
+{
+	auto* PlayerController = Cast<APlayerController>(NewController);
+	UGameInstance* Instance = GetGameInstance();
+	if (UMVUISubsystem* UI = PlayerController && Instance ? Instance->GetSubsystem<UMVUISubsystem>() : nullptr)
+	{
+		UI->BindItemAcquisitionPlayer(*this, *PlayerController);
+	}
+	Super::PossessedBy(NewController);
 }
 
 // Called when the game starts or when spawned
@@ -84,10 +114,20 @@ void AMVPlayerCharacter::BeginPlay()
 	{
 		PlayerConsumable->Initialize(this);
 	}
+
+	if (SprintCamera)
+	{
+		SprintCamera->Initialize(*this);
+	}
 }
 
 void AMVPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (SprintCamera)
+	{
+		SprintCamera->Deinitialize();
+	}
+
 	if (PlayerConsumable)
 	{
 		PlayerConsumable->Deinitialize();
@@ -111,6 +151,58 @@ void AMVPlayerCharacter::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	Super::EndPlay(EndPlayReason);
 }
 
+void AMVPlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	if (InteractionDetector && PlayerInputComponent)
+	{
+		InteractionDetector->BindSelectionInput(*PlayerInputComponent);
+	}
+
+	if (GamepadSkillInput && PlayerInputComponent)
+	{
+		GamepadSkillInput->BindInput(*this, *PlayerInputComponent);
+	}
+
+	UEnhancedInputComponent* Input = Cast<UEnhancedInputComponent>(PlayerInputComponent);
+	const UInputAction* InventoryMenuAction = GetDefault<UMVUISettings>()->InventoryMenuAction;
+	if (Input && InventoryMenuAction)
+	{
+		Input->BindAction(InventoryMenuAction, ETriggerEvent::Started, this, &ThisClass::OpenInventoryMenu);
+	}
+}
+
+void AMVPlayerCharacter::OpenInventoryMenu()
+{
+	const APlayerController* PlayerController = Cast<APlayerController>(GetController());
+	const ULocalPlayer* LocalPlayer = PlayerController ? PlayerController->GetLocalPlayer() : nullptr;
+	const auto* Input = LocalPlayer ? LocalPlayer->GetSubsystem<UEnhancedInputLocalPlayerSubsystem>() : nullptr;
+	const UInputAction* Action = GetDefault<UMVUISettings>()->InventoryMenuAction;
+	const UEnhancedPlayerInput* PlayerInput = Input ? Input->GetPlayerInput() : nullptr;
+	if (!Action || !PlayerInput)
+	{
+		return;
+	}
+
+	// 메뉴가 키를 소비한 뒤에는 엔진이 첫 반복을 새 누름으로 보정할 수 있다.
+	const TArray<FKey> Keys = Input->QueryKeysMappedToAction(Action);
+	if (!Keys.ContainsByPredicate([PlayerInput](const FKey& Key)
+	{
+		const FKeyState* State = PlayerInput->GetKeyState(Key);
+		return State && !State->EventCounts[IE_Pressed].IsEmpty() && State->EventCounts[IE_Repeat].IsEmpty();
+	}))
+	{
+		return;
+	}
+
+	UGameInstance* Instance = GetGameInstance();
+	if (UMVUISubsystem* UI = Instance ? Instance->GetSubsystem<UMVUISubsystem>() : nullptr)
+	{
+		UI->ShowInventoryWindow();
+	}
+}
+
 void AMVPlayerCharacter::UpdateRecoverableStats(const float DeltaTime)
 {
 	if (!StatComponent || DeltaTime <= 0.0f)
@@ -122,6 +214,8 @@ void AMVPlayerCharacter::UpdateRecoverableStats(const float DeltaTime)
 	{
 		return;
 	}
+
+	UpdateSprintPivotState();
 
 	const float SprintStaminaCostPerSecond = ResolveSprintStaminaCostPerSecond();
 	if (SprintStaminaCostPerSecond <= 0.0f)
@@ -332,12 +426,6 @@ FName AMVPlayerCharacter::ResolveSprintActionRowName() const
 void AMVPlayerCharacter::BindDamageHandlers()
 {
 	Super::BindDamageHandlers();
-	
-	if (HitReactionComponent)
-	{
-		//OnDamaged.RemoveDynamic(HitReactionComponent, &UMVHitReactionComponent::HandleDamaged);
-		//OnDamaged.AddUniqueDynamic(HitReactionComponent, &UMVHitReactionComponent::HandleDamaged);
-	}
 }
 
 // Called every frame
@@ -348,6 +436,11 @@ void AMVPlayerCharacter::Tick(float DeltaTime)
 	if (InteractionDetector)
 	{
 		InteractionDetector->Tick(DeltaTime);
+	}
+
+	if (SprintCamera)
+	{
+		SprintCamera->Tick(DeltaTime);
 	}
 
 	RefreshLockOnPawnRotationExtension();
@@ -385,6 +478,11 @@ void AMVPlayerCharacter::EndLockOnPawnRotationSuppression()
 	RefreshLockOnPawnRotationExtension();
 }
 
+void AMVPlayerCharacter::SetLocomotionStance(UMVLocomotionStanceData* NewStance)
+{
+	CurrentLocomotionStance = NewStance;
+}
+
 void AMVPlayerCharacter::RefreshLockOnPawnRotationExtension()
 {
 	ULockOnTargetComponent* LockOnTargetComponent = FindComponentByClass<ULockOnTargetComponent>();
@@ -415,28 +513,48 @@ bool AMVPlayerCharacter::ShouldPauseSprintStaminaDrain() const
 		return true;
 	}
 
-	return IsSprintPivoting();
+	return bIsSprintPivotActive;
 }
 
-bool AMVPlayerCharacter::IsSprintPivoting() const
+bool AMVPlayerCharacter::CanRecoverStamina() const
 {
-	if (Gait != EGait::Sprinting)
-	{
-		return false;
-	}
+	const bool bActionRunning = ActionComponent && ActionComponent->IsActionRunning();
+	return (bIsSprintPivotActive && !bActionRunning) || Super::CanRecoverStamina();
+}
 
+void AMVPlayerCharacter::UpdateSprintPivotState()
+{
 	const UCharacterMovementComponent* MovementComponent = GetCharacterMovement();
-	if (!MovementComponent)
+	const bool bActionRunning = ActionComponent && ActionComponent->IsActionRunning();
+	if (!MovementComponent || Gait != EGait::Sprinting || !bHasMovementInput || bActionRunning)
 	{
-		return false;
+		bIsSprintPivotActive = false;
+		return;
 	}
 
 	const FVector Acceleration2D = MovementComponent->GetCurrentAcceleration().GetSafeNormal2D();
-	const FVector Velocity2D = MovementComponent->Velocity.GetSafeNormal2D();
-	if (Acceleration2D.IsNearlyZero() || Velocity2D.IsNearlyZero())
+	if (Acceleration2D.IsNearlyZero())
 	{
-		return false;
+		bIsSprintPivotActive = false;
+		return;
 	}
 
-	return FVector::DotProduct(Acceleration2D, Velocity2D) < -0.5f;
+	const FVector Velocity2D(MovementComponent->Velocity.X, MovementComponent->Velocity.Y, 0.0f);
+	const FVector VelocityDirection2D = Velocity2D.GetSafeNormal();
+	const float VelocityDot = VelocityDirection2D.IsNearlyZero()
+		? 0.0f
+		: FVector::DotProduct(Acceleration2D, VelocityDirection2D);
+	if (VelocityDot < MVPlayerSprintPivotEnterDot)
+	{
+		bIsSprintPivotActive = true;
+		return;
+	}
+
+	// 반전 몽타주 루트 모션의 감속·정지·재가속 구간 유지, 입력 방향 정렬과 질주 속도 복귀 시 해제
+	if (bIsSprintPivotActive
+		&& VelocityDot > MVPlayerSprintPivotExitDot
+		&& Velocity2D.Size() >= MovementComponent->GetMaxSpeed() * MVPlayerSprintPivotExitSpeedRatio)
+	{
+		bIsSprintPivotActive = false;
+	}
 }

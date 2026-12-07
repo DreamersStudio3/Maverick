@@ -2,7 +2,7 @@
 
 ## 프로젝트 개요
 
-Maverick: Unreal Engine 5.8 기반 3인칭 소울라이크 프로젝트
+Maverick: Unreal Engine 5.9 Preview 기반 3인칭 소울라이크 프로젝트
 
 프로젝트 구조와 세부 구현 규칙은 기능이 개발되는 대로 갱신한다. 현재 문서에 없는 구조나 규칙은 코드베이스의 실제 상태를 먼저 확인한 뒤 작업한다.
 
@@ -70,3 +70,11 @@ ProjectBA에서 사용하던 방식처럼 주요 C++ 타입의 선언 바로 앞
 - 사용자의 push 요청 또는 위키 편집 완료 전달 후 위키 변경을 별도 `문서 수정` 커밋으로 남기고 관련 코드 커밋과 함께 push
 - PR 설명의 작업 세부사항에 위키 커밋과 해당 커밋에서 변경한 `docs/wiki/` 문서 링크 추가
 - 위키 변경 불필요 작업은 TODO와 PR에 근거 기록, 위키 커밋 생략
+
+## Agent 스킬
+
+반복 작업 노하우: `.agents/skills/<이름>/SKILL.md`. 해당 작업 전에 먼저 읽는다.
+
+- `draft-wiki-with-developer`: 문답형 위키 초안
+- `bpread-asset-reading`: Editor 없이 BP·StateTree·위젯 로직 텍스트 조회(`Scripts/BPRead/bpread.py`)
+- `ue-anim-sequence-editing`: Editor Python으로 애님 시퀀스 뼈 키 수정(발 높이 떨림, 점프 높이, 끝 포즈 블렌드, 뼈 각도, 리타겟 후 팔 꼬임)
