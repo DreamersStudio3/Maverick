@@ -32,7 +32,7 @@ namespace
 {
 bool MVDuelistResonanceConfigureStateTree()
 {
-	UStateTree* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/ST_DuelistBoss_Attack.ST_DuelistBoss_Attack"));
+	UStateTree* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/NPC/Boss/DuelistComplete/ST_DuelistBoss_Attack.ST_DuelistBoss_Attack"));
 	FObjectProperty* EditorDataProperty = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
 	UStateTreeEditorData* Data = Tree && EditorDataProperty
 		? Cast<UStateTreeEditorData>(EditorDataProperty->GetObjectPropertyValue_InContainer(Tree)) : nullptr;
@@ -103,7 +103,7 @@ bool BossBasicAttackSaveAsset(UObject* Asset)
 
 bool MVDuelistConfigureApproach()
 {
-	const FString Root = TEXT("/Game/Characters/NPC/Boss/DuelistComplete/");
+	const FString Root = TEXT("/Game/NPC/Boss/DuelistComplete/");
 	UStateTree* Tree = LoadObject<UStateTree>(nullptr, *(Root + TEXT("ST_DuelistBossAIStateTree.ST_DuelistBossAIStateTree")));
 	UBlueprint* BP = LoadObject<UBlueprint>(nullptr, *(Root + TEXT("BP_Duelist.BP_Duelist")));
 	const FObjectProperty* Prop = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
@@ -179,7 +179,7 @@ bool MVDuelistConfigureApproach()
 
 bool MVDuelistExtractApproach()
 {
-	const FString Folder = TEXT("/Game/Characters/NPC/Boss/DuelistComplete/");
+	const FString Folder = TEXT("/Game/NPC/Boss/DuelistComplete/");
 	UStateTree* Main = LoadObject<UStateTree>(nullptr, *(Folder + TEXT("ST_DuelistBossAIStateTree.ST_DuelistBossAIStateTree")));
 	const FObjectProperty* Prop = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
 	auto GetData = [Prop](UStateTree* Tree) { return Tree && Prop ? Cast<UStateTreeEditorData>(Prop->GetObjectPropertyValue_InContainer(Tree)) : nullptr; };
@@ -247,7 +247,7 @@ bool MVDuelistExtractApproach()
 bool BossBasicAttackConfigure(bool bVerifyOnly)
 {
 	UDataTable* Selection = LoadObject<UDataTable>(nullptr,
-		TEXT("/Game/Characters/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable"));
+		TEXT("/Game/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable"));
 	FMVTutorialBossSkillRow* Selected = Selection && Selection->GetRowStruct() == FMVTutorialBossSkillRow::StaticStruct()
 		? Selection->FindRow<FMVTutorialBossSkillRow>(TEXT("BasicAttack1"), TEXT("BossBasicAttackConfigure")) : nullptr;
 	if (!Selected) return false;
@@ -265,7 +265,7 @@ bool BossBasicAttackConfigure(bool bVerifyOnly)
 		}
 	}
 	if (!Montage || NotifyCount == 0) return false;
-	const FString PackageName = TEXT("/Game/Characters/NPC/Boss/TutorialBoss/DT_TutorialBossCombatAttack");
+	const FString PackageName = TEXT("/Game/NPC/Boss/TutorialBoss/DT_TutorialBossCombatAttack");
 	UDataTable* Combat = LoadObject<UDataTable>(nullptr, *(PackageName + TEXT(".DT_TutorialBossCombatAttack")), nullptr, LOAD_NoWarn);
 	if (bVerifyOnly)
 	{
@@ -305,7 +305,7 @@ bool BossBasicAttackConfigure(bool bVerifyOnly)
 bool BossBasicAttackInspectStateTree(bool bFixRow = false)
 {
 	UStateTree* Tree = LoadObject<UStateTree>(nullptr,
-		TEXT("/Game/Characters/NPC/Boss/TutorialBoss/ST_TutorialBoss_Attack.ST_TutorialBoss_Attack"));
+		TEXT("/Game/NPC/Boss/TutorialBoss/ST_TutorialBoss_Attack.ST_TutorialBoss_Attack"));
 	const FObjectProperty* Property = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
 	UStateTreeEditorData* Data = Tree && Property
 		? Cast<UStateTreeEditorData>(Property->GetObjectPropertyValue_InContainer(Tree)) : nullptr;
@@ -365,7 +365,7 @@ void BossSelectAttackDumpState(UStateTreeState* State)
 bool BossSelectAttackConfigure()
 {
 	UStateTree* Tree = LoadObject<UStateTree>(nullptr,
-		TEXT("/Game/Characters/NPC/Boss/TutorialBoss/ST_TutorialBoss_Attack.ST_TutorialBoss_Attack"));
+		TEXT("/Game/NPC/Boss/TutorialBoss/ST_TutorialBoss_Attack.ST_TutorialBoss_Attack"));
 	FObjectProperty* Property = FindFProperty<FObjectProperty>(UStateTree::StaticClass(), TEXT("EditorData"));
 	UStateTreeEditorData* Data = Tree && Property
 		? Cast<UStateTreeEditorData>(Property->GetObjectPropertyValue_InContainer(Tree)) : nullptr;
@@ -425,7 +425,7 @@ void PopulateTutorialBossAttackTable()
 {
 	UDataTable* AttackTable = LoadObject<UDataTable>(
 		nullptr,
-		TEXT("/Game/Characters/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable"));
+		TEXT("/Game/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable"));
 	if (!AttackTable)
 	{
 		UE_LOG(LogTemp, Error, TEXT("TutorialBoss attack table load failed"));
@@ -532,7 +532,7 @@ void AddBossAttackState(const TCHAR* AssetPath, const FName RowName)
 		TaskNode.GetInstanceData().AttackRow.DataTable = LoadObject<UDataTable>(
 			nullptr,
 			bTutorialBoss
-				? TEXT("/Game/Characters/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable")
+				? TEXT("/Game/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable")
 				: TEXT("/Game/Table/Attack/NPC/E1/DT_E1_Attack.DT_E1_Attack"));
 		TaskNode.GetInstanceData().AttackRow.RowName = bTutorialBoss ? TEXT("BasicAttack1") : RowName;
 		TaskNode.GetInstanceData().AttackRange = 300.0f;
@@ -549,7 +549,7 @@ void AddBossAttackState(const TCHAR* AssetPath, const FName RowName)
 	UDataTable* AttackTable = LoadObject<UDataTable>(
 		nullptr,
 		AssetPath && FCString::Stristr(AssetPath, TEXT("TutorialBoss"))
-			? TEXT("/Game/Characters/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable")
+			? TEXT("/Game/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable")
 			: TEXT("/Game/Table/Attack/NPC/E1/DT_E1_Attack.DT_E1_Attack"));
 	for (const TPair<FName, FName>& Pattern : AttackPatterns)
 	{
@@ -614,12 +614,12 @@ int32 UMaverickBossStateTreeCommandlet::Main(const FString& Params)
 	if (FParse::Param(*Params, TEXT("BossTestTables")))
 	{
 		const TCHAR* Bosses[] = {
-			TEXT("/Game/Characters/NPC/Boss/DuelistComplete/BP_Duelist"),
-			TEXT("/Game/Characters/NPC/Boss/Eelman/BP_Eelman")
+			TEXT("/Game/NPC/Boss/DuelistComplete/BP_Duelist"),
+			TEXT("/Game/NPC/Boss/Eelman/BP_Eelman")
 		};
 		const TCHAR* Tables[] = {
-			TEXT("/Game/Characters/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack"),
-			TEXT("/Game/Characters/NPC/Boss/Eelman/DT_EelmanCombatAttack")
+			TEXT("/Game/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack"),
+			TEXT("/Game/NPC/Boss/Eelman/DT_EelmanCombatAttack")
 		};
 		for (int32 Index = 0; Index < 2; ++Index)
 		{
@@ -636,7 +636,7 @@ int32 UMaverickBossStateTreeCommandlet::Main(const FString& Params)
 	}	if (FParse::Param(*Params, TEXT("DuelistExtractApproach"))) return MVDuelistExtractApproach() ? 0 : 1;
 	if (FParse::Param(*Params, TEXT("DuelistDodgeChanceOnly")))
 	{
-		UBlueprint* BP = LoadObject<UBlueprint>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/BP_Duelist.BP_Duelist"));
+		UBlueprint* BP = LoadObject<UBlueprint>(nullptr, TEXT("/Game/NPC/Boss/DuelistComplete/BP_Duelist.BP_Duelist"));
 		if (!BP || !BP->SimpleConstructionScript) return 1;
 		USimpleConstructionScript* SCS = BP->SimpleConstructionScript;
 		if (SCS->GetAllNodes().ContainsByPredicate([](const USCS_Node* Node)
@@ -669,11 +669,11 @@ int32 UMaverickBossStateTreeCommandlet::Main(const FString& Params)
 		return BossSelectAttackConfigure() ? 0 : 1;
 	}
 	PopulateTutorialBossAttackTable();
-	AddBossAttackState(TEXT("/Game/Characters/NPC/Boss/TutorialBoss/ST_TutorialBoss_Attack.ST_TutorialBoss_Attack"), TEXT("HeavyAttack1"));
-	AddBossAttackState(TEXT("/Game/Characters/NPC/Boss/OtherBoss/ST_OtherBoss_Attack.ST_OtherBoss_Attack"), TEXT("HeavyAttack1"));
+	AddBossAttackState(TEXT("/Game/NPC/Boss/TutorialBoss/ST_TutorialBoss_Attack.ST_TutorialBoss_Attack"), TEXT("HeavyAttack1"));
+	AddBossAttackState(TEXT("/Game/NPC/Boss/OtherBoss/ST_OtherBoss_Attack.ST_OtherBoss_Attack"), TEXT("HeavyAttack1"));
 
-	UClass* ControllerClass = LoadObject<UClass>(nullptr, TEXT("/Game/Characters/NPC/Boss/TutorialBoss/BP_TutorialBossAIController.BP_TutorialBossAIController_C"));
-	UStateTree* TutorialStateTree = LoadObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/TutorialBoss/ST_TutorialBossAIStateTree.ST_TutorialBossAIStateTree"));
+	UClass* ControllerClass = LoadObject<UClass>(nullptr, TEXT("/Game/NPC/Boss/TutorialBoss/BP_TutorialBossAIController.BP_TutorialBossAIController_C"));
+	UStateTree* TutorialStateTree = LoadObject<UStateTree>(nullptr, TEXT("/Game/NPC/Boss/TutorialBoss/ST_TutorialBossAIStateTree.ST_TutorialBossAIStateTree"));
 	if (ControllerClass && TutorialStateTree)
 	{
 		AActor* ControllerCDO = Cast<AActor>(ControllerClass->GetDefaultObject());
@@ -690,7 +690,7 @@ int32 UMaverickBossStateTreeCommandlet::Main(const FString& Params)
 		}
 	}
 
-	UClass* BossClass = LoadObject<UClass>(nullptr, TEXT("/Game/Characters/NPC/Boss/TutorialBoss/BP_TutorialBoss.BP_TutorialBoss_C"));
+	UClass* BossClass = LoadObject<UClass>(nullptr, TEXT("/Game/NPC/Boss/TutorialBoss/BP_TutorialBoss.BP_TutorialBoss_C"));
 	if (BossClass && TutorialStateTree)
 	{
 		AActor* BossCDO = Cast<AActor>(BossClass->GetDefaultObject());

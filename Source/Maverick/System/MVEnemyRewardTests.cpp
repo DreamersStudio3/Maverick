@@ -73,7 +73,7 @@ bool FMVCheckDirectEnemyReward::Begin(UWorld& World, UMVWorldStateSubsystem& Sta
 	const FMVInventoryItemDefinition* Item = Tables ? Tables->FindInventoryItemDefinition(MVRewardTestShard()) : nullptr;
 	auto* Controller = World.GetFirstPlayerController();
 	UClass* PlayerClass = LoadClass<AMVPlayerCharacter>(nullptr,
-		TEXT("/Game/Characters/CharacterLogic/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter_C"));
+		TEXT("/Game/PC/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter_C"));
 	const auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Table/Props/DT_EnemyDrops.DT_EnemyDrops"));
 	if (!Test.TestNotNull(TEXT("Shard definition"), Item) || !Test.TestNotNull(TEXT("Player controller"), Controller)
 		|| !Test.TestNotNull(TEXT("Game player class"), PlayerClass) || !Test.TestNotNull(TEXT("Enemy reward table"), Table))
@@ -342,7 +342,7 @@ bool FMVCleanEnemyRewardSlots::Update()
 
 bool FMVEnemyRewardTest::RunTest(const FString& Parameters)
 {
-	AddExpectedError(TEXT("Failed to compile 'StateTree /Game/Characters/NPC/Enemy/Test/ST_ShootingTarget.ST_ShootingTarget'"),
+	AddExpectedError(TEXT("Failed to compile 'StateTree /Game/NPC/Enemy/Test/ST_ShootingTarget.ST_ShootingTarget'"),
 		EAutomationExpectedErrorFlags::Contains, -1, false);
 	AddExpectedError(TEXT("State 'Move': Task 'State Tree Blueprint Task Wrapper': Malformed task, missing instance value."),
 		EAutomationExpectedErrorFlags::Contains, -1, false);

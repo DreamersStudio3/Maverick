@@ -196,7 +196,7 @@ static bool ConfigureMannequinStrafe(UBlueprint* BP, const FString& Folder, TArr
 
 int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 {
-	const FString Folder = TEXT("/Game/Characters/NPC/Boss/MannequinBoss/");
+	const FString Folder = TEXT("/Game/NPC/Boss/MannequinBoss/");
 	const bool bDashAnimationOnly = FParse::Param(*Params, TEXT("DashAnimationOnly"));
 	const bool bDashDistanceOnly = FParse::Param(*Params, TEXT("DashDistanceOnly"));
 	const bool bEvasionOnly = FParse::Param(*Params, TEXT("EvasionOnly"));
@@ -238,9 +238,9 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		UE_LOG(LogTemp, Display, TEXT("[MannequinCombatRange] BP and StateTree saved, AttackRange is the shared decision radius"));
 		return 0;
 	}
-	auto* PlayerAnim = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/Characters/AnimBP/ABP_Base"));
+	auto* PlayerAnim = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/PC/Locomotion/ABP_Base"));
 	if (!Mesh || !PlayerAnim || PlayerAnim->TargetSkeleton != Mesh->GetSkeleton()) return 1;
-	auto* PlayerLayer = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/Characters/AnimBP/AnimLayer/ABP_PlayerOneHand"));
+	auto* PlayerLayer = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/PC/Weapon/OneHand/ABP_PlayerOneHand"));
 	if (!PlayerLayer || !PlayerLayer->GeneratedClass) return 1;
 	if (bEvasionOnly)
 	{
@@ -284,7 +284,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		}
 		Assets.Add(Table);
 		// 전투 기능은 기존 공개 Ability를 재사용하고, 몽타주는 플레이어 스켈레톤으로 교체한다
-		auto* SourceTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack"));
+		auto* SourceTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack"));
 		if (!SourceTable) return 1;
 		const TCHAR* SkillRows[] = {TEXT("SkillQ"), TEXT("SkillW")};
 		const TCHAR* PlayerSkills[] = {

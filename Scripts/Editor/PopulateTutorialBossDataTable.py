@@ -2,7 +2,7 @@ import os
 import unreal
 
 
-TABLE_PATH = "/Game/Characters/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable"
+TABLE_PATH = "/Game/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable"
 CSV_PATH = os.path.join(os.path.dirname(__file__), "TutorialBossAttackRows.csv")
 
 data_table = unreal.load_asset(TABLE_PATH)

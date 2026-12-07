@@ -1,7 +1,7 @@
 """TutorialBoss 기본 무기 데이터 연결; 그래프·몽타주·기존 외형 수정 제외"""
 import unreal
 
-BOSS_PATH = '/Game/Characters/NPC/Boss/TutorialBoss/BP_TutorialBoss'
+BOSS_PATH = '/Game/NPC/Boss/TutorialBoss/BP_TutorialBoss'
 WEAPON_PATH = '/Game/Table/Weapons/NPC/E1/DT_Weapon_E1'
 ROW_NAME = 'E1_Weapon_R'
 

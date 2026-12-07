@@ -11,7 +11,7 @@ DEFINE_LOG_CATEGORY_STATIC(LogDuelistDodgeChance, Log, All);
 
 UMVDuelistDodgeChanceComponent::UMVDuelistDodgeChanceComponent()
 {
-	static ConstructorHelpers::FObjectFinder<UAnimMontage> Montage(TEXT("/Game/Characters/NPC/Boss/DuelistComplete/Animations/AM_Duelist_Evasion.AM_Duelist_Evasion"));
+	static ConstructorHelpers::FObjectFinder<UAnimMontage> Montage(TEXT("/Game/NPC/Boss/DuelistComplete/Animations/AM_Duelist_Evasion.AM_Duelist_Evasion"));
 	EvasionMontage = Montage.Object;
 }
 

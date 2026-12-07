@@ -14,7 +14,7 @@ def configure_mannequin_attack_rotation():
     assert notify_class, 'ANS_RotateActor 로드 실패'
     result = []
     for name in ('Attack1', 'Attack2', 'SkillQ', 'SkillW'):
-        path = '/Game/Characters/NPC/Boss/MannequinBoss/Animations/AM_MannequinBoss_' + name
+        path = '/Game/NPC/Boss/MannequinBoss/Animations/AM_MannequinBoss_' + name
         montage = unreal.load_asset(path)
         assert montage, path
         existing = library.get_animation_notify_events(montage)

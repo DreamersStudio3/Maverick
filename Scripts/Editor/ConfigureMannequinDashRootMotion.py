@@ -8,7 +8,7 @@ import unreal
 
 
 def configure_mannequin_dash_root_motion():
-    root = '/Game/Characters/NPC/Boss/MannequinBoss/'
+    root = '/Game/NPC/Boss/MannequinBoss/'
     for direction in ('F', 'L', 'R', 'B'):
         sequence = unreal.load_asset('/Game/ArtAssets/Animations/PC/OneHand/Dodge/AS_1H_Step_' + direction)
         assert sequence and unreal.AnimationLibrary.is_root_motion_enabled(sequence), direction
