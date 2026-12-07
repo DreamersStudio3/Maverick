@@ -47,6 +47,13 @@
 - 여러 파일에서 같은 로직이 필요하면 같은 구현을 복사하지 말고 명시적인 공용 유틸리티로 분리해 하나의 정의를 공유한다.
 - unity build 충돌을 피하려고 빌드 설정을 우회하기보다 소스 코드가 unity build에서도 안전하게 컴파일되도록 고친다.
 
+## Content 자산 배치
+
+- 기준 문서: `docs/wiki/Convention/Content-Folder-Structure/document.md`
+- 외부 팩(Fab·마켓플레이스·런처 `Add to Project`): `Content/<팩 이름>` 고정 설치. 추가 직후 커밋 전에 에디터에서 `Content/External/Marketplace/<팩 이름>`으로 Move, Fix Up Redirectors 후 커밋
+- `Content/` 최상위에 외부 팩 폴더를 커밋하지 않는다
+- 자산 이동: 에디터 Rename·Move만 사용, 파일시스템 이동 금지
+
 ## 커밋 메시지 컨벤션
 
 커밋 메시지는 Conventional Commits 계열의 타입을 기준으로 하되, 실제 커밋 제목과 설명은 한글로 작성한다.

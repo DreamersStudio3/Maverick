@@ -1,7 +1,7 @@
 # Content 도메인 기반 재구성(A안)
 
 - 목표: `Content/Characters/`, `Content/Miscellaneous/` 해체. PC·NPC·Combat·Interaction·Core 도메인 폴더로 재배치. 기준 문서: https://claude.ai/artifact/9JGVSNtknseYAR8Y4cRCSe (A안 트리)
-- 상태: 1단계 커밋(`402dd867`), 2단계(루트 정리) 완료·PIE 확인 대기. 위키 초안 검토 대기
+- 상태: 1단계 `402dd867`, 2단계 루트 정리 `7b597680`·참조 복구 `811c02a5`, PIE 확인 완료. 외부 팩 배치 규칙 POLICY.md 반영. 위키 초안 검토 대기
   - 에디터 이동: 개별 121(`Scripts/Editor/ReorganizeContentDomains.py`), `Characters/NPC` → `NPC` 353, `Characters/Mannequins` → `ArtAssets/MannequinsTemplate` 46
   - 참조 자산 재저장 534개(ArtAssets 애님 345, Hitreact_Content 145 등)
   - ini·C++·Python 스크립트 옛 경로 교체 23파일
