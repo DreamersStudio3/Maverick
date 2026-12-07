@@ -40,7 +40,7 @@
 
 static bool ConfigureMannequinEvasion(UBlueprint* BP, USkeletalMesh* Mesh, const FString& Folder, TArray<UObject*>& Assets)
 {
-	auto* Source = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/ArtAssets/Animations/PC/OneHand/Dodge/AM_1H_Step_B"));
+	auto* Source = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/PC/Dodge/Animations/OneHand/AM_1H_Step_B"));
 	if (!BP || !Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return false;
 	FKismetEditorUtilities::CompileBlueprint(BP);
 	auto* Boss = Cast<AMVMannequinBoss>(BP->GeneratedClass->GetDefaultObject());
@@ -257,7 +257,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		Table->RowStruct = FMVSkillDataTableColumn::StaticStruct();
 		for (int32 Index = 1; Index <= 2; ++Index)
 		{
-			const FString SourcePath = FString::Printf(TEXT("/Game/ArtAssets/Animations/PC/OneHand/Weapon/Yone/BasicAttack/LightAttack/AM_1H_Yone_LA%d"), Index);
+			const FString SourcePath = FString::Printf(TEXT("/Game/PC/Weapon/OneHand/Animations/Yone/BasicAttack/LightAttack/AM_1H_Yone_LA%d"), Index);
 			auto* Source = LoadObject<UAnimMontage>(nullptr, *SourcePath);
 			if (!Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return 1;
 			const FString Name = FString::Printf(TEXT("AM_MannequinBoss_Attack%d"), Index);
@@ -288,8 +288,8 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		if (!SourceTable) return 1;
 		const TCHAR* SkillRows[] = {TEXT("SkillQ"), TEXT("SkillW")};
 		const TCHAR* PlayerSkills[] = {
-			TEXT("/Game/ArtAssets/Animations/PC/OneHand/Weapon/Yone/Skills/AM_1H_Yone_SkillB"),
-			TEXT("/Game/ArtAssets/Animations/PC/OneHand/Weapon/Yone/Skills/AM_1H_Yone_SkillA_1")};
+			TEXT("/Game/PC/Weapon/OneHand/Animations/Yone/Skills/AM_1H_Yone_SkillB"),
+			TEXT("/Game/PC/Weapon/OneHand/Animations/Yone/Skills/AM_1H_Yone_SkillA_1")};
 		for (int32 Index = 0; Index < UE_ARRAY_COUNT(SkillRows); ++Index)
 		{
 			const auto* SourceRow = SourceTable->FindRow<FMVSkillDataTableColumn>(SkillRows[Index], TEXT("MannequinSkills"));
@@ -383,7 +383,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 	TArray<UAnimMontage*> DashMontages;
 	for (const TCHAR* Direction : DashDirections)
 	{
-		const FString SourcePath = FString::Printf(TEXT("/Game/ArtAssets/Animations/PC/OneHand/Dodge/AM_1H_Step_%s"), Direction);
+		const FString SourcePath = FString::Printf(TEXT("/Game/PC/Dodge/Animations/OneHand/AM_1H_Step_%s"), Direction);
 		auto* Source = LoadObject<UAnimMontage>(nullptr, *SourcePath);
 		if (!Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return 1;
 		const FString Name = FString::Printf(TEXT("AM_MannequinBoss_Dash_%s"), Direction);

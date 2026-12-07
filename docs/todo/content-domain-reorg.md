@@ -1,7 +1,7 @@
 # Content 도메인 기반 재구성(A안)
 
 - 목표: `Content/Characters/`, `Content/Miscellaneous/` 해체. PC·NPC·Combat·Interaction·Core 도메인 폴더로 재배치. 기준 문서: https://claude.ai/artifact/9JGVSNtknseYAR8Y4cRCSe (A안 트리)
-- 상태: 1단계 `402dd867`, 2단계 루트 정리 `7b597680`·참조 복구 `811c02a5`, PIE 확인 완료. 외부 팩 배치 규칙 POLICY.md 반영. 위키 초안 검토 대기
+- 상태: 1단계 `402dd867`, 2단계 루트 정리 `7b597680`·참조 복구 `811c02a5`, PIE 확인 완료. 외부 팩 배치 규칙 POLICY.md 반영. 3단계 아트 배치 완료·PIE 확인 대기. 위키 초안 검토 대기
   - 에디터 이동: 개별 121(`Scripts/Editor/ReorganizeContentDomains.py`), `Characters/NPC` → `NPC` 353, `Characters/Mannequins` → `ArtAssets/MannequinsTemplate` 46
   - 참조 자산 재저장 534개(ArtAssets 애님 345, Hitreact_Content 145 등)
   - ini·C++·Python 스크립트 옛 경로 교체 23파일
@@ -9,7 +9,7 @@
 - 단계:
   1. 로직 자산 이동: 완료
   2. 루트 정리(`Scripts/Editor/ReorganizeContentRoot.py`): 완료. Blueprint→Gameplay 해체, LevelDesign·LevelPrototyping→`Map/LevelDesign/`, Tests·Utility·Weapon_Pack 정리, `ArtAssets` 해체: 공용 원천→`Shared/`, 마켓 팩→`External/Marketplace/`
-  3. 아트 도메인 배치: 캐릭터 전용·실사용 애님·사운드→도메인 `Animations/`·`Sound/`, 미사용 GraceBorne 원천→`External/Library/GraceBorne/` 평탄화
+  3. 아트 도메인 배치(`Scripts/Editor/ReorganizeContentArt.py`, 2,847개): 완료. 캐릭터 전용·실사용 애님·사운드→도메인 `Animations/`·`Sound/`, 미사용 GraceBorne 원천→`External/Library/GraceBorne/` 평탄화
   4. DataTable 도메인 배치: `MVTableAssetGenerator` 스캔 루트를 도메인 루트+행 구조 필터+TableName 중복 검사로 교체, `Table/`에는 CSV 생성 테이블·매니페스트만
   - 근거: 참조 그래프 분석(에디터 AssetRegistry 6,867 패키지, 참조자를 도메인까지 추적)
   - 고정 제약: `Content/Movies`는 MoviePlayer 규칙상 mp4 위치 고정
@@ -26,6 +26,11 @@
   - 옛 경로 사본 218개(리디렉터 저장 실패분) git rm, 미참조 리디렉터 96개 제거
   - 옛 경로를 문자열로 가진 151개: 임시 `PackageRedirects`로 재저장 후 리디렉트 제거. 잔여 문자열은 Interchange 임포트 설정 JSON(참조 아님)
   - `BP_FixMigrationUtility`: 참조자 0, 삭제
+- 3단계 기록:
+  - 헤드리스 커맨드렛 묶음 이동. 저장 후 AssetRegistry 미갱신으로 앞 묶음 참조자 204개가 옛 경로 유지 → 패키지 단위 임시 PackageRedirects로 재저장 후 제거
+  - 옛 경로 사본 149개 git rm. 잔여 옛 경로 문자열은 GraceBorne 메타데이터 태그(참조 아님)
+  - 하드코딩 경로: `MVMannequinDodgeChanceComponent.cpp`, `MVMannequinBossCommandlet.cpp`, `MaverickBossStateTreeCommandlet.cpp`, `ConfigureMannequinDashRootMotion.py`. 빌드 성공
+  - 끊긴 참조: 이동 관련 0(기존 마켓·템플릿 끊김만 잔존)
 - 위키 검토: 초안 완료, 개발자 검토 대기
   - 신규: `docs/wiki/Convention/Content-Folder-Structure/document.md`, README·Architecture 관련 문서 링크
   - 경로 갱신: `docs/wiki` 문서 16개(2단계 4개 추가), Convention 트리 Shared·External·Gameplay 반영

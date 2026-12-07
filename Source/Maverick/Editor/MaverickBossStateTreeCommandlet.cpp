@@ -450,12 +450,12 @@ void PopulateTutorialBossAttackTable()
 	};
 
 	const FAttackDefinition Definitions[] = {
-		{TEXT("BasicAttack1"), TEXT("/Game/ArtAssets/Animations/Enemy/NamlessPuppet/AttackMontage/AM_E1_SK1.AM_E1_SK1"), 1.0f},
-		{TEXT("BasicAttack2"), TEXT("/Game/ArtAssets/Animations/Enemy/NamlessPuppet/AttackMontage/AM_E1_SK2.AM_E1_SK2"), 1.0f},
-		{TEXT("BasicAttack3"), TEXT("/Game/ArtAssets/Animations/Enemy/NamlessPuppet/AttackMontage/AM_E1_SK3.AM_E1_SK3"), 1.0f},
-		{TEXT("SkillQ"), TEXT("/Game/ArtAssets/Animations/Enemy/NamlessPuppet/AttackMontage/AM_E1_SK4.AM_E1_SK4"), 1.0f},
-		{TEXT("SkillW"), TEXT("/Game/ArtAssets/Animations/Enemy/NamlessPuppet/AttackMontage/AM_E1_SK5.AM_E1_SK5"), 1.0f},
-		{TEXT("Resonance"), TEXT("/Game/ArtAssets/Animations/Enemy/NamlessPuppet/AttackMontage/AM_E1_SK6.AM_E1_SK6"), 1.0f},
+		{TEXT("BasicAttack1"), TEXT("/Game/NPC/Enemy/NamelessPuppet/Animations/AttackMontage/AM_E1_SK1.AM_E1_SK1"), 1.0f},
+		{TEXT("BasicAttack2"), TEXT("/Game/NPC/Enemy/NamelessPuppet/Animations/AttackMontage/AM_E1_SK2.AM_E1_SK2"), 1.0f},
+		{TEXT("BasicAttack3"), TEXT("/Game/NPC/Enemy/NamelessPuppet/Animations/AttackMontage/AM_E1_SK3.AM_E1_SK3"), 1.0f},
+		{TEXT("SkillQ"), TEXT("/Game/NPC/Enemy/NamelessPuppet/Animations/AttackMontage/AM_E1_SK4.AM_E1_SK4"), 1.0f},
+		{TEXT("SkillW"), TEXT("/Game/NPC/Enemy/NamelessPuppet/Animations/AttackMontage/AM_E1_SK5.AM_E1_SK5"), 1.0f},
+		{TEXT("Resonance"), TEXT("/Game/NPC/Enemy/NamelessPuppet/Animations/AttackMontage/AM_E1_SK6.AM_E1_SK6"), 1.0f},
 	};
 
 	for (const FAttackDefinition& Definition : Definitions)
