@@ -1,7 +1,7 @@
 # Content 도메인 기반 재구성(A안)
 
 - 목표: `Content/Characters/`, `Content/Miscellaneous/` 해체. PC·NPC·Combat·Interaction·Core 도메인 폴더로 재배치. 기준 문서: https://claude.ai/artifact/9JGVSNtknseYAR8Y4cRCSe (A안 트리)
-- 상태: 1단계 `402dd867`, 2단계 루트 정리 `7b597680`·참조 복구 `811c02a5`, PIE 확인 완료. 외부 팩 배치 규칙 POLICY.md 반영. 3단계 아트 배치 완료·PIE 확인 대기. 위키 초안 검토 대기
+- 상태: 1단계 `402dd867`, 2단계 루트 정리 `7b597680`·참조 복구 `811c02a5`, PIE 확인 완료. 외부 팩 배치 규칙 POLICY.md 반영. 3단계 아트 배치 완료. 스탠스 번호 폴더·대검 Ability 정리·Aatrox 미사용분 삭제 완료, PIE 확인 대기. 위키 초안 검토 대기
   - 에디터 이동: 개별 121(`Scripts/Editor/ReorganizeContentDomains.py`), `Characters/NPC` → `NPC` 353, `Characters/Mannequins` → `ArtAssets/MannequinsTemplate` 46
   - 참조 자산 재저장 534개(ArtAssets 애님 345, Hitreact_Content 145 등)
   - ini·C++·Python 스크립트 옛 경로 교체 23파일
@@ -31,6 +31,11 @@
   - 옛 경로 사본 149개 git rm. 잔여 옛 경로 문자열은 GraceBorne 메타데이터 태그(참조 아님)
   - 하드코딩 경로: `MVMannequinDodgeChanceComponent.cpp`, `MVMannequinBossCommandlet.cpp`, `MaverickBossStateTreeCommandlet.cpp`, `ConfigureMannequinDashRootMotion.py`. 빌드 성공
   - 끊긴 참조: 이동 관련 0(기존 마켓·템플릿 끊김만 잔존)
+- 후속 정리(사용자 요청):
+  - 스탠스: `PC/Locomotion/Stance/<번호>/`에 DA와 `Animations/`
+  - 스킬맵 6개 `PC_<무기>` → `DA_SkillMap_<무기>`
+  - 대검: 몽타주 14개와 대검 전용 BP 4개 → `Weapon/GreatSword/Ability/`, Tempo가 쓰는 아트록스 Q 사운드 129개 → `GreatSword/Sound/Tempo/`
+  - 삭제(참조자 0): Aatrox BP 8·DA 2·`Player_GreatSword_Aatrox`·몽타주 5·시퀀스 3·사운드 200, `DA_LocomotionStance_GreatSword`
 - 위키 검토: 초안 완료, 개발자 검토 대기
   - 신규: `docs/wiki/Convention/Content-Folder-Structure/document.md`, README·Architecture 관련 문서 링크
   - 경로 갱신: `docs/wiki` 문서 16개(2단계 4개 추가), Convention 트리 Shared·External·Gameplay 반영

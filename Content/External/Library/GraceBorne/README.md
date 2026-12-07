@@ -2,7 +2,7 @@
 
 [Graceborne 모션 Q&A — CSV 읽는 법, TAE, 무기·손가락 애니메이션, 리타겟 원본](Weapons/README.md#자주-묻는-질문)
 
-- 위치: 미사용 원천 `/Game/External/Library/GraceBorne/<분류>`, 사용 시퀀스는 도메인 폴더(`PC/Locomotion/Animations`, `PC/Locomotion/Stance/Animations`, `PC/Dodge/Animations/AdapterDodge`, `PC/Interaction/Animations/Heal`, `PC/Weapon/GreatSword/Animations/GraceBorne`). `asset-index.json`은 이동 전 경로 기준 기록
+- 위치: 미사용 원천 `/Game/External/Library/GraceBorne/<분류>`, 사용 시퀀스는 도메인 폴더(`PC/Locomotion/Animations`, `PC/Locomotion/Stance/<번호>/Animations`, `PC/Dodge/Animations/AdapterDodge`, `PC/Interaction/Animations/Heal`, `PC/Weapon/GreatSword/Animations/GraceBorne`). `asset-index.json`은 이동 전 경로 기준 기록
 - 이동·회피·회복 세트: Manny 시퀀스 132개(루트 모션 활성 129개, 일반 회복 1개, 착지·회복 가산 2개), 몽타주 135개, 이동 BlendSpace 2개
 - 무기 세트: Graceborne 0.2.5 무기별 공격·변형·사격 Manny 시퀀스 1,098개. [무기별 모션 목록](Weapons/README.md)
 - 명명: 시퀀스 `AS_GB_<종류>_<원본 ID>_Root`, 몽타주 `AM_GB_*`
