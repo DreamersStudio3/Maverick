@@ -74,7 +74,7 @@ bool FMVCheckDirectEnemyReward::Begin(UWorld& World, UMVWorldStateSubsystem& Sta
 	auto* Controller = World.GetFirstPlayerController();
 	UClass* PlayerClass = LoadClass<AMVPlayerCharacter>(nullptr,
 		TEXT("/Game/PC/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter_C"));
-	const auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Table/Props/DT_EnemyDrops.DT_EnemyDrops"));
+	const auto* Table = LoadObject<UDataTable>(nullptr, TEXT("/Game/Gameplay/Item/Table/DT_EnemyDrops.DT_EnemyDrops"));
 	if (!Test.TestNotNull(TEXT("Shard definition"), Item) || !Test.TestNotNull(TEXT("Player controller"), Controller)
 		|| !Test.TestNotNull(TEXT("Game player class"), PlayerClass) || !Test.TestNotNull(TEXT("Enemy reward table"), Table))
 	{
@@ -296,7 +296,7 @@ bool FMVCheckDirectEnemyReward::Update()
 			return true;
 		}
 		FDataTableRowHandle Handle;
-		Handle.DataTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Table/Props/DT_EnemyDrops.DT_EnemyDrops"));
+		Handle.DataTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Gameplay/Item/Table/DT_EnemyDrops.DT_EnemyDrops"));
 		Handle.RowName = TEXT("Boss_Carcass_Trial");
 		const auto* Row = Handle.GetRow<FMVEnemyDropTableRow>(TEXT("Four-unit reward test"));
 		if (!Test.TestNotNull(TEXT("Four-unit reward row"), Row))

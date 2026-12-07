@@ -2,7 +2,7 @@
 import unreal
 
 BOSS_PATH = '/Game/NPC/Boss/TutorialBoss/BP_TutorialBoss'
-WEAPON_PATH = '/Game/Table/Weapons/NPC/E1/DT_Weapon_E1'
+WEAPON_PATH = '/Game/NPC/Common/Table/DT_Weapon_E1'
 ROW_NAME = 'E1_Weapon_R'
 
 blueprint = unreal.load_asset(BOSS_PATH)

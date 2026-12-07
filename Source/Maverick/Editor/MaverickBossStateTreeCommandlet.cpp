@@ -533,7 +533,7 @@ void AddBossAttackState(const TCHAR* AssetPath, const FName RowName)
 			nullptr,
 			bTutorialBoss
 				? TEXT("/Game/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable")
-				: TEXT("/Game/Table/Attack/NPC/E1/DT_E1_Attack.DT_E1_Attack"));
+				: TEXT("/Game/NPC/Common/Table/DT_E1_Attack.DT_E1_Attack"));
 		TaskNode.GetInstanceData().AttackRow.RowName = bTutorialBoss ? TEXT("BasicAttack1") : RowName;
 		TaskNode.GetInstanceData().AttackRange = 300.0f;
 	}
@@ -550,7 +550,7 @@ void AddBossAttackState(const TCHAR* AssetPath, const FName RowName)
 		nullptr,
 		AssetPath && FCString::Stristr(AssetPath, TEXT("TutorialBoss"))
 			? TEXT("/Game/NPC/Boss/TutorialBoss/DT_NewDataTable.DT_NewDataTable")
-			: TEXT("/Game/Table/Attack/NPC/E1/DT_E1_Attack.DT_E1_Attack"));
+			: TEXT("/Game/NPC/Common/Table/DT_E1_Attack.DT_E1_Attack"));
 	for (const TPair<FName, FName>& Pattern : AttackPatterns)
 	{
 		const FName ResolvedRowName = bTutorialBoss ? Pattern.Key : Pattern.Value;
