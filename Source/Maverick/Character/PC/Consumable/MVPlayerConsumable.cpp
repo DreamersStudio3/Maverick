@@ -16,7 +16,7 @@ constexpr const TCHAR* MVPlayerConsumableDefaultPotionDataTablePath =
 constexpr const TCHAR* MVPlayerConsumableDefaultPotionActionTablePath =
 	TEXT("/Game/Table/Props/DT_Props_P1.DT_Props_P1");
 constexpr const TCHAR* MVPlayerConsumableDefaultPotionIconPath =
-	TEXT("/Game/ArtAssets/Props/Consumables/HealingPotion/Icon/T_Icon_Props_Consumable_HealingPotion_512.T_Icon_Props_Consumable_HealingPotion_512");
+	TEXT("/Game/Shared/Props/Consumables/HealingPotion/Icon/T_Icon_Props_Consumable_HealingPotion_512.T_Icon_Props_Consumable_HealingPotion_512");
 const FName MVPlayerConsumableDefaultPotionDataRowName(TEXT("HealingPotion"));
 const FName MVPlayerConsumableDefaultPotionActionRowName(TEXT("Items_HealingPotion"));
 const FName MVPlayerConsumableDefaultPotionFailedActionRowName(TEXT("Items_Failed"));

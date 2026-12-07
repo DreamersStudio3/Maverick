@@ -230,7 +230,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		UE_LOG(LogTemp, Display, TEXT("[MannequinStrafe] BP and StateTree saved"));
 		return 0;
 	}
-	auto* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/ArtAssets/Mannequins/Meshes/SKM_Manny_Simple"));
+	auto* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Shared/Mannequins/Meshes/SKM_Manny_Simple"));
 	if (bCombatRangeOnly)
 	{
 		auto* BP = LoadObject<UBlueprint>(nullptr, *(Folder + TEXT("BP_MannequinBoss")));

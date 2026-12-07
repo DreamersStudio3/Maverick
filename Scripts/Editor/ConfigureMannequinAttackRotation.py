@@ -10,7 +10,7 @@ import unreal
 def configure_mannequin_attack_rotation():
     library = unreal.AnimationLibrary
     notify_class = unreal.load_class(
-        None, '/Game/Blueprint/NotifyState/ANS_RotateActor.ANS_RotateActor_C')
+        None, '/Game/Combat/Ability/ANS_RotateActor.ANS_RotateActor_C')
     assert notify_class, 'ANS_RotateActor 로드 실패'
     result = []
     for name in ('Attack1', 'Attack2', 'SkillQ', 'SkillW'):
