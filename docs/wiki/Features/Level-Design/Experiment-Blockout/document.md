@@ -1,7 +1,8 @@
 ---
 제목: "실험동 블록아웃 메트릭 v0"
 부제목: "8m 층고·층별 방향 변주·보스방 계단 해금 동선"
-최근수정일: 2026-11-15
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick 아키텍처]]"
   - "[[Features/Level-Design/Blockout-Assets/document|블록아웃 에셋 구성]]"
@@ -9,7 +10,7 @@
 
 # 실험동 블록아웃 메트릭 v0
 
-- 레벨: `/Game/LevelDesign/Blockout/Maps/Experiment/L_BO_Experiment_Corridor`
+- 레벨: `/Game/Map/LevelDesign/Blockout/Maps/Experiment/L_BO_Experiment_Corridor`
 - 상태: 6층 진행형 블록아웃, 임시 보스처치 버튼으로 층별 출구 개방
 - 단위: 1uu = 1cm, 문·통로·실내 크기는 마감과 소품을 제외한 유효 공간
 - 원통은 24분할 다각형 근사, 곡면의 최종 건축 치수와 구분

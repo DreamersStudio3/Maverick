@@ -6,7 +6,7 @@
 
 UMVMannequinLocomotionComponent::UMVMannequinLocomotionComponent()
 {
-	static ConstructorHelpers::FClassFinder<UAnimInstance> Layer(TEXT("/Game/Characters/AnimBP/AnimLayer/ABP_PlayerOneHand"));
+	static ConstructorHelpers::FClassFinder<UAnimInstance> Layer(TEXT("/Game/PC/Weapon/OneHand/ABP_PlayerOneHand"));
 	LocomotionLayer = Layer.Class;
 }
 

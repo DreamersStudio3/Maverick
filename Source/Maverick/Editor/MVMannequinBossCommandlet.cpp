@@ -40,7 +40,7 @@
 
 static bool ConfigureMannequinEvasion(UBlueprint* BP, USkeletalMesh* Mesh, const FString& Folder, TArray<UObject*>& Assets)
 {
-	auto* Source = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/ArtAssets/Animations/PC/OneHand/Dodge/AM_1H_Step_B"));
+	auto* Source = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/PC/Dodge/Animations/OneHand/AM_1H_Step_B"));
 	if (!BP || !Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return false;
 	FKismetEditorUtilities::CompileBlueprint(BP);
 	auto* Boss = Cast<AMVMannequinBoss>(BP->GeneratedClass->GetDefaultObject());
@@ -196,7 +196,7 @@ static bool ConfigureMannequinStrafe(UBlueprint* BP, const FString& Folder, TArr
 
 int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 {
-	const FString Folder = TEXT("/Game/Characters/NPC/Boss/MannequinBoss/");
+	const FString Folder = TEXT("/Game/NPC/Boss/MannequinBoss/");
 	const bool bDashAnimationOnly = FParse::Param(*Params, TEXT("DashAnimationOnly"));
 	const bool bDashDistanceOnly = FParse::Param(*Params, TEXT("DashDistanceOnly"));
 	const bool bEvasionOnly = FParse::Param(*Params, TEXT("EvasionOnly"));
@@ -230,7 +230,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		UE_LOG(LogTemp, Display, TEXT("[MannequinStrafe] BP and StateTree saved"));
 		return 0;
 	}
-	auto* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/ArtAssets/Mannequins/Meshes/SKM_Manny_Simple"));
+	auto* Mesh = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Shared/Mannequins/Meshes/SKM_Manny_Simple"));
 	if (bCombatRangeOnly)
 	{
 		auto* BP = LoadObject<UBlueprint>(nullptr, *(Folder + TEXT("BP_MannequinBoss")));
@@ -238,9 +238,9 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		UE_LOG(LogTemp, Display, TEXT("[MannequinCombatRange] BP and StateTree saved, AttackRange is the shared decision radius"));
 		return 0;
 	}
-	auto* PlayerAnim = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/Characters/AnimBP/ABP_Base"));
+	auto* PlayerAnim = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/PC/Locomotion/ABP_Base"));
 	if (!Mesh || !PlayerAnim || PlayerAnim->TargetSkeleton != Mesh->GetSkeleton()) return 1;
-	auto* PlayerLayer = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/Characters/AnimBP/AnimLayer/ABP_PlayerOneHand"));
+	auto* PlayerLayer = LoadObject<UAnimBlueprint>(nullptr, TEXT("/Game/PC/Weapon/OneHand/ABP_PlayerOneHand"));
 	if (!PlayerLayer || !PlayerLayer->GeneratedClass) return 1;
 	if (bEvasionOnly)
 	{
@@ -257,7 +257,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		Table->RowStruct = FMVSkillDataTableColumn::StaticStruct();
 		for (int32 Index = 1; Index <= 2; ++Index)
 		{
-			const FString SourcePath = FString::Printf(TEXT("/Game/ArtAssets/Animations/PC/OneHand/Weapon/Yone/BasicAttack/LightAttack/AM_1H_Yone_LA%d"), Index);
+			const FString SourcePath = FString::Printf(TEXT("/Game/PC/Weapon/OneHand/Animations/Yone/BasicAttack/LightAttack/AM_1H_Yone_LA%d"), Index);
 			auto* Source = LoadObject<UAnimMontage>(nullptr, *SourcePath);
 			if (!Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return 1;
 			const FString Name = FString::Printf(TEXT("AM_MannequinBoss_Attack%d"), Index);
@@ -284,12 +284,12 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 		}
 		Assets.Add(Table);
 		// 전투 기능은 기존 공개 Ability를 재사용하고, 몽타주는 플레이어 스켈레톤으로 교체한다
-		auto* SourceTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack"));
+		auto* SourceTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/NPC/Boss/DuelistComplete/DT_DuelistBossCombatAttack"));
 		if (!SourceTable) return 1;
 		const TCHAR* SkillRows[] = {TEXT("SkillQ"), TEXT("SkillW")};
 		const TCHAR* PlayerSkills[] = {
-			TEXT("/Game/ArtAssets/Animations/PC/OneHand/Weapon/Yone/Skills/AM_1H_Yone_SkillB"),
-			TEXT("/Game/ArtAssets/Animations/PC/OneHand/Weapon/Yone/Skills/AM_1H_Yone_SkillA_1")};
+			TEXT("/Game/PC/Weapon/OneHand/Animations/Yone/Skills/AM_1H_Yone_SkillB"),
+			TEXT("/Game/PC/Weapon/OneHand/Animations/Yone/Skills/AM_1H_Yone_SkillA_1")};
 		for (int32 Index = 0; Index < UE_ARRAY_COUNT(SkillRows); ++Index)
 		{
 			const auto* SourceRow = SourceTable->FindRow<FMVSkillDataTableColumn>(SkillRows[Index], TEXT("MannequinSkills"));
@@ -383,7 +383,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 	TArray<UAnimMontage*> DashMontages;
 	for (const TCHAR* Direction : DashDirections)
 	{
-		const FString SourcePath = FString::Printf(TEXT("/Game/ArtAssets/Animations/PC/OneHand/Dodge/AM_1H_Step_%s"), Direction);
+		const FString SourcePath = FString::Printf(TEXT("/Game/PC/Dodge/Animations/OneHand/AM_1H_Step_%s"), Direction);
 		auto* Source = LoadObject<UAnimMontage>(nullptr, *SourcePath);
 		if (!Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return 1;
 		const FString Name = FString::Printf(TEXT("AM_MannequinBoss_Dash_%s"), Direction);

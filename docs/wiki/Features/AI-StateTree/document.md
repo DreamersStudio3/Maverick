@@ -1,8 +1,8 @@
 ---
 제목: AI StateTree
 부제목: StateTree 감지·판단·Action 실행 경계
-최근수정일: 2026-12-03
-최근수정자: Codex
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
   - "[[Features/Duelist-Chain-Pull/document|Duelist 돌진 사슬 스킬]]"
@@ -14,7 +14,7 @@
 
 ## 플레이어 애니메이션 마네퀸 보스
 
-- 에셋 위치: `/Game/Characters/NPC/Boss/MannequinBoss`, 배치 맵: `/Game/Characters/NPC/Enemy/Level/MannequinBossLevel`
+- 에셋 위치: `/Game/NPC/Boss/MannequinBoss`, 배치 맵: `/Game/Map/MannequinBossLevel`
 - `BP_MannequinBoss`는 `AMVEnemy`를 상속한 `AMVMannequinBoss` 기반, Manny 메시·플레이어 `ABP_Base`와 한손검 레이어 사용
 - `UMVMannequinLocomotionComponent`가 애니메이션 초기화·교체 시 `ABP_PlayerOneHand` 연결, `WalkDistance=1000cm` 초과 대상은 걷기, 이내는 달리기 요청; 공격 사거리 안에서는 StateTree의 대시·공격이 우선
 - 플레이어 `DA_LocomotionStance_081`의 전후좌우 걷기·달리기 재사용, 속도는 CharacterBase·StatComponent 기준; Windows UE 5.8 PIE에서 걷기 200cm/s·달리기 500cm/s와 발 본 자세 변화 확인
@@ -135,7 +135,7 @@ flowchart TD
 
 | 구성 | 책임 / 설정 |
 |---|---|
-| `/Game/Characters/NPC/BaseBoss/Patrol/BP_PatrolPath` | Actor Blueprint의 `PatrolSpline`, 레벨에서 곡선점 편집 |
+| `/Game/NPC/BaseBoss/Patrol/BP_PatrolPath` | Actor Blueprint의 `PatrolSpline`, 레벨에서 곡선점 편집 |
 | `AMVEnemy.PatrolPath` | 레벨에 배치한 경로 Actor 참조, 보스 Details → `AI / Patrol`에서 지정 |
 | `FMVAIPatrolTask` | Spline 연속 추종·순찰 속도/회전 설정 적용과 복구 |
 | `ST_Search_Default` → `Patrol` | 기존 `AI Patrol` Task 유지, 랜덤 목적지 이동은 Spline 추종으로 대체 |

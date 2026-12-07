@@ -1,8 +1,8 @@
 ---
 제목: "패시브·QWER 통합 스킬 선택 설계"
 부제목: "기존 선택 창 확장, 임시 스킬 구분, 데이터 재사용과 단계별 구현 계획"
-최근수정일: 2026-11-30
-최근수정자: "Codex"
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Features/Combat/Weapon-Passives/document|무기 패시브]]"
   - "[[Features/Combat/Weapon-Skill-Tree/document|무기 스타일별 스킬 트리]]"
@@ -378,9 +378,9 @@ flowchart LR
 
 | 경로 | 내용 |
 |---|---|
-| `/Game/Tests/SkillSelection/DT_SkillSelectionPrototypes` | QWER별 2개, 총 8행, 무료·Prototype·Ability 없음 |
-| `/Game/Tests/SkillSelection/DA_SkillSelectionPrototypes` | 각 슬롯에 위 행 2개 연결, 패시브·명시적 기본 행 없음 |
-| `/Game/Tests/SkillSelection/Icons/T_{Q,W,E,R}_{1,2}` | 슬롯 문자와 번호를 그린 구분용 아이콘 8개 |
+| `/Game/PC/__Test/SkillSelection/DT_SkillSelectionPrototypes` | QWER별 2개, 총 8행, 무료·Prototype·Ability 없음 |
+| `/Game/PC/__Test/SkillSelection/DA_SkillSelectionPrototypes` | 각 슬롯에 위 행 2개 연결, 패시브·명시적 기본 행 없음 |
+| `/Game/PC/__Test/SkillSelection/Icons/T_{Q,W,E,R}_{1,2}` | 슬롯 문자와 번호를 그린 구분용 아이콘 8개 |
 
 시험 자산은 기존 플레이어·무기 설정에 연결하지 않음
 현재 화면에서 미완성 스킬을 선택하거나 전투 입력을 처리하는 기능은 아직 없으며, 공통 API 이후 3~6단계에서 순서대로 연결

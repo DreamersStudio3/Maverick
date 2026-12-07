@@ -1,8 +1,8 @@
 ---
 제목: "플레이어 애니메이션 교체"
 부제목: "기본 로코모션 레이어와 액션 몽타주의 편집 위치"
-최근수정일: 2026-12-03
-최근수정자: "Codex"
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
 ---
@@ -11,9 +11,9 @@
 
 ## 기본 구성
 
-- 메인 애니메이션 클래스: `Characters/AnimBP/ABP_Base`
-- 공통 레이어: `AnimLayer/ABP_PlayerAnimLayerBase`, `MainABP`와 Cast 대상은 `ABP_Base`
-- 장비별 레이어: `ABP_PlayerOneHand`, `ABP_PlayerDualWield`, `ABP_PlayerMage`, `ABP_PlayerHammer`
+- 메인 애니메이션 클래스: `PC/Locomotion/ABP_Base`
+- 공통 레이어: `PC/Locomotion/ABP_PlayerAnimLayerBase`, `MainABP`와 Cast 대상은 `ABP_Base`
+- 장비별 레이어: `ABP_PlayerOneHand`, `ABP_PlayerDualWield`, `ABP_PlayerMage`, `ABP_PlayerHammer`. 위치 `PC/Weapon/<무기>/`
 - `BP_ThirdPersonCharacter.ApplyWeaponAnimationLayer`의 맨손·양손은 공통 레이어, 나머지 4개 장비 분기는 대응하는 레이어 사용
 - 기존 레이어와 테스트 메인 ABP 삭제, 공통 인터페이스 `ALI_PlayerAnimLayer` 유지
 - Mage·Hammer의 무기별 자식 설정은 유지, 공통 상태 갱신은 BloodBorne 부모 레이어 사용
@@ -41,7 +41,7 @@ flowchart LR
 
 | 동작 | 에셋·위치 | 교체 대상 |
 |---|---|---|
-| 대기 | 레이어 `LocomotionStance`가 가리키는 `Characters/AnimBP/Stance/DA_LocomotionStance_*` | `IdleAnimation`, `bUseOriginalIdlePose` |
+| 대기 | 레이어 `LocomotionStance`가 가리키는 `PC/Locomotion/Stance/<번호>/DA_LocomotionStance_<번호>`(무기 전용 스탠스는 `PC/Weapon/<무기>/`) | `IdleAnimation`, `bUseOriginalIdlePose` |
 | 걷기·달리기 | 같은 에셋 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
 | 질주·질주 정지·달리기 정지 | 같은 에셋 | `SprintCycle`, `SprintStopAnimation`, `RunStopCycle` |
 | 낙하·에임 오프셋 | 같은 에셋 | `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose`, `AimOffset` |
@@ -71,7 +71,7 @@ flowchart LR
 
 무기 레이어는 스탠스 데이터 하나만 지정. 레이어 슬롯·런타임 변수는 Private로 잠금
 
-- 클래스: `/Game/Characters/AnimBP/Stance/PDA_LocomotionStance`
+- 클래스: `/Game/PC/Locomotion/PDA_LocomotionStance`
 - 에셋: Graceborne `DA_LocomotionStance_000~082` 21종(`WeaponStances/Graceborne-025-Stance-Motions.csv` 기준), 기존 모션 `_Mage`·`_Hammer`·`_GreatSword`
 - 지정: 레이어 Class Defaults → `LocomotionStance`. 레이어 6종 모두 지정
 - 적용: 레이어 `BlueprintInitializeAnimation`에서 레이어 변수로 복사
@@ -172,20 +172,20 @@ flowchart LR
 
 ## BloodBorne 테스트 세트
 
-- 경로: `/Game/ArtAssets/Animations/PC/Moveset/Test_BloodBorne`
+- 경로: 사용 시퀀스는 도메인 폴더(`PC/Locomotion/Animations`, `PC/Locomotion/Stance/<번호>/Animations`, `PC/Dodge/Animations/AdapterDodge`, `PC/Interaction/Animations/Heal`, `PC/Weapon/GreatSword/Animations/GraceBorne`), 미사용 원천은 `/Game/External/Library/GraceBorne`
 - Idle 000000/000001: Manny 맨손 대기 `AS_Idle`의 발목·발볼 뼈 높이를 기준으로 무릎과 골반 조정, 뼈 스케일 유지
 - `BaseBossTestLevel` 평지에서 대기 2개·걷기 20개의 프레임별 Manny 메시 최저점을 측정해 골반 높이 보정. 지지발의 목표 여유 높이 0.08 cm, 기존 루트 궤적 유지
 - PIE 대기 발바닥 최저점 약 1.96 cm → 0.07–0.08 cm. 전방 걷기 정속 구간 최저점은 지면 기준 −0.11~+0.18 cm, 출발 블렌드에서 일시적인 발 침투 관측
 - Idle 보정은 시퀀스 내부 키 수정이며 공통 스켈레톤·캐릭터 메시 스케일 변경 없음
 - Graceborne 무기 1,098개와 이동·회피·회복 등 나머지 132개의 Manny 타깃 포즈는 `RTG_C0000_to_Manny`의 `GroundedFeet`. 기존 `Default Pose`에서 양쪽 발끝을 10° 올리고 골반을 1.5 cm 낮춘 설정
 - 기본 이동 시퀀스 갱신 후 대각선 혼합과 Run FL 좌우 반전 재생성. Idle 2개의 접지, 잘라낸 기상 구간, 착지·회복 가산 기준과 편집된 회복 팔 동작 유지
-- 무기 시퀀스에 이 보정을 다시 적용할 때는 골반·양쪽 발목·발볼 트랙을 갱신하고 기존 루트 모션과 손 트랙을 보존한다. [무기 모션 목록](../../../../Content/ArtAssets/Animations/PC/Moveset/Test_BloodBorne/Weapons/README.md)
+- 무기 시퀀스에 이 보정을 다시 적용할 때는 골반·양쪽 발목·발볼 트랙을 갱신하고 기존 루트 모션과 손 트랙을 보존한다. [무기 모션 목록](../../../../Content/External/Library/GraceBorne/Weapons/README.md)
 - Windows UE 5.8.4에서 정지와 회피 몽타주 전환 추적: 수정 전 손 스케일 최대 2048, 수정 후 약 1
 - 입력 판정 전체가 아닌 하부 로코모션과 몽타주 합성 경로의 회귀 검증
 
 ## 방향별 이동 속도
 
-- `Miscellaneous/Curve/C_CharacterMoveSpeedMap`: 0~180도 배율 1, 원본 CSV는 같은 폴더의 `C_CharacterMoveSpeedMap.csv`
+- `Core/Movement/C_CharacterMoveSpeedMap`: 0~180도 배율 1, 원본 CSV는 같은 폴더의 `C_CharacterMoveSpeedMap.csv`
 - `AMVCharacterBase.CalculateCharacterMovementSpeed`: 방향 각도의 절댓값으로 커브 평가, 현재 모든 방향에서 선택된 Gait 기본 속도 적용
 - 플레이어 기본 속도: 걷기 200cm/s, 달리기 500cm/s, 질주 750cm/s
 - 상태 효과 속도 배율·가속·충돌·질주 가능 여부는 별도 적용, Run 폴더의 AnimSequence 20개는 Rate Scale 1.15 적용

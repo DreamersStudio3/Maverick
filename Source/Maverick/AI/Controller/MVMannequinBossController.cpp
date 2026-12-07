@@ -20,7 +20,7 @@ AMVMannequinBossController::AMVMannequinBossController()
 void AMVMannequinBossController::BeginPlay()
 {
 	Super::BeginPlay();
-	auto* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/MannequinBoss/ST_MannequinBoss.ST_MannequinBoss"));
+	auto* Tree = LoadObject<UStateTree>(nullptr, TEXT("/Game/NPC/Boss/MannequinBoss/ST_MannequinBoss.ST_MannequinBoss"));
 #if WITH_EDITOR
 	if (Tree && !Tree->IsReadyToRun())
 	{

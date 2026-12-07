@@ -104,7 +104,7 @@ void AMVCharacterBase::BeginPlay()
 	BindDamageHandlers();
 
 	// Character Moving Direction Speed Map
-	FString CurvePath = "/Game/Miscellaneous/Curve/C_CharacterMoveSpeedMap.C_CharacterMoveSpeedMap";
+	FString CurvePath = "/Game/Core/Movement/C_CharacterMoveSpeedMap.C_CharacterMoveSpeedMap";
 	SpeedDirectionCurve = LoadObject<UCurveFloat>(nullptr, *CurvePath);
 
 	// VERIFICATION: Check if it actually loaded

@@ -210,7 +210,7 @@ private:
 	void Refresh()
 	{
 		Sections->ClearChildren(); Areas.Empty(); Views.Empty(); RowViews.Empty(); Tables.Empty();
-		Blueprint.Reset(LoadObject<UBlueprint>(nullptr, TEXT("/Game/Characters/NPC/Boss/MannequinBoss/BP_MannequinBoss.BP_MannequinBoss")));
+		Blueprint.Reset(LoadObject<UBlueprint>(nullptr, TEXT("/Game/NPC/Boss/MannequinBoss/BP_MannequinBoss.BP_MannequinBoss")));
 		AMVMannequinBoss* Boss = Blueprint.IsValid() && Blueprint->GeneratedClass ? Cast<AMVMannequinBoss>(Blueprint->GeneratedClass->GetDefaultObject()) : nullptr;
 		if (bRuntime)
 		{
@@ -237,7 +237,7 @@ private:
 		if (!bRuntime)
 		{
 			AddTable(Boss->BossTestAttackTable, TEXT("08 공격 수치·애니메이션"));
-			AddTable(LoadObject<UDataTable>(nullptr, TEXT("/Game/Characters/NPC/Boss/MannequinBoss/DT_MannequinBossDodge.DT_MannequinBossDodge")), TEXT("09 후방 회피 애니메이션·속도"));
+			AddTable(LoadObject<UDataTable>(nullptr, TEXT("/Game/NPC/Boss/MannequinBoss/DT_MannequinBossDodge.DT_MannequinBossDodge")), TEXT("09 후방 회피 애니메이션·속도"));
 		}
 	}
 	FReply Save()

@@ -53,12 +53,12 @@ private:
 	// 열린 맵의 Duelist 트리만 대상으로, 디스크 저장 없이 의존 순서대로 준비한다.
 	void PrepareDuelistTreeForPIE(bool)
 	{
-		auto* Main = FindObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/ST_DuelistBossAIStateTree.ST_DuelistBossAIStateTree"));
+		auto* Main = FindObject<UStateTree>(nullptr, TEXT("/Game/NPC/Boss/DuelistComplete/ST_DuelistBossAIStateTree.ST_DuelistBossAIStateTree"));
 		if (!Main) return;
 		UStateTree* Trees[] = {
-			FindObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/BaseBoss/LinkedStateTree/ST_Search_Default.ST_Search_Default")),
-			FindObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/ST_DuelistBoss_Attack.ST_DuelistBoss_Attack")),
-			FindObject<UStateTree>(nullptr, TEXT("/Game/Characters/NPC/Boss/DuelistComplete/ST_Duelist_Approach.ST_Duelist_Approach")),
+			FindObject<UStateTree>(nullptr, TEXT("/Game/NPC/BaseBoss/LinkedStateTree/ST_Search_Default.ST_Search_Default")),
+			FindObject<UStateTree>(nullptr, TEXT("/Game/NPC/Boss/DuelistComplete/ST_DuelistBoss_Attack.ST_DuelistBoss_Attack")),
+			FindObject<UStateTree>(nullptr, TEXT("/Game/NPC/Boss/DuelistComplete/ST_Duelist_Approach.ST_Duelist_Approach")),
 			Main
 		};
 		bool bCompiledDependency = false;

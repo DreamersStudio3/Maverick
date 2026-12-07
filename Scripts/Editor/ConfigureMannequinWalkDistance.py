@@ -4,7 +4,7 @@ import unreal
 
 
 def configure_mannequin_walk_distance():
-    blueprint = unreal.load_asset('/Game/Characters/NPC/Boss/MannequinBoss/BP_MannequinBoss')
+    blueprint = unreal.load_asset('/Game/NPC/Boss/MannequinBoss/BP_MannequinBoss')
     assert blueprint, 'BP_MannequinBoss 로드 실패'
     subsystem = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)
     library = unreal.SubobjectDataBlueprintFunctionLibrary

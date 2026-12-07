@@ -91,7 +91,7 @@ protected:
 	/** 보스 공격 시험 패널·보스 정보·시험 안내를 표시할 레벨. 그 밖의 레벨에서는 시험 UI를 숨긴다 */
 	UPROPERTY(EditDefaultsOnly, Category = "Maverick|UI|Boss")
 	TArray<TSoftObjectPtr<UWorld>> BossTestLevels = {
-		TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Characters/NPC/BaseBoss/Level/BaseBossTestLevel.BaseBossTestLevel")))};
+		TSoftObjectPtr<UWorld>(FSoftObjectPath(TEXT("/Game/Map/BaseBossTestLevel.BaseBossTestLevel")))};
 
 private:
 	bool IsBossTestLevel() const;

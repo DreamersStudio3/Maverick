@@ -1,7 +1,8 @@
 ---
 제목: "블록아웃 에셋 구성"
 부제목: "메트릭스 v0 공용 재료와 실험동 레벨"
-최근수정일: 2026-11-15
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Features/Level-Design/Experiment-Blockout/document|실험동 회랑 블록아웃]]"
   - "[[Features/Level-Design/Experiment-Tower-B/document|실험동 승강 타워]]"
@@ -9,7 +10,7 @@
 
 # 블록아웃 에셋 구성
 
-기준 폴더: `/Game/LevelDesign/Blockout` (콘텐츠 브라우저의 `Content/LevelDesign/Blockout`).
+기준 폴더: `/Game/Map/LevelDesign/Blockout` (콘텐츠 브라우저의 `Content/Map/LevelDesign/Blockout`).
 
 | 하위 폴더 | 내용 |
 | --- | --- |

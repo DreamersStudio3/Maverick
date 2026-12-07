@@ -4,7 +4,7 @@ import unreal
 
 
 def configure_mannequin_dash_appearance():
-    root = '/Game/Characters/NPC/Boss/MannequinBoss/'
+    root = '/Game/NPC/Boss/MannequinBoss/'
     blueprint = unreal.load_asset(root + 'BP_MannequinBoss')
     assert blueprint, 'BP_MannequinBoss 로드 실패'
     subsystem = unreal.get_engine_subsystem(unreal.SubobjectDataSubsystem)

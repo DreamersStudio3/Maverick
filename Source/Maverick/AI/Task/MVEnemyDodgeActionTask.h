@@ -26,7 +26,7 @@ struct FMVEnemyDodgeActionTaskInstanceData
 	EMVActionInputDirection DefaultDirection = EMVActionInputDirection::Back;
 
 	UPROPERTY(EditAnywhere, Category = "Input|Chooser")
-	FSoftObjectPath DodgeChooserTable = TEXT("/Game/Table/Dodge/NPC/E1/CHT_Dodge_E1.CHT_Dodge_E1");
+	FSoftObjectPath DodgeChooserTable = TEXT("/Game/NPC/Common/Table/CHT_Dodge_E1.CHT_Dodge_E1");
 
 	UPROPERTY(EditAnywhere, Category = "Input|Chooser")
 	FMVDodgeActionRowHandle FallbackDodgeActionRow;

@@ -1,15 +1,16 @@
 ---
 제목: "실험동 B — 승강 보스 스테이지"
 부제목: "14층 테이퍼 타워와 2개 층 단위 이동 프로토타입"
-최근수정일: 2026-11-15
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Features/Level-Design/Experiment-Blockout/document|실험동 회랑 블록아웃]]"
 ---
 
 # 실험동 B — 승강 보스 스테이지
 
-- 레벨: `/Game/LevelDesign/Blockout/Maps/Experiment/L_BO_Experiment_ElevatorTower`, 기존 A 레벨과 분리
-- 에셋: `/Game/LevelDesign/Blockout/Ingredients/ExperimentTower/`
+- 레벨: `/Game/Map/LevelDesign/Blockout/Maps/Experiment/L_BO_Experiment_ElevatorTower`, 기존 A 레벨과 분리
+- 에셋: `/Game/Map/LevelDesign/Blockout/Ingredients/ExperimentTower/`
 - 책임: `BP_ExperimentElevator`가 전투·다리·승강 상태 관리, `BP_ExperimentCheckpoint`가 상호작용 전달
 - 체크포인트: E 키 → 전투 시작 / 다음 층 / 돌아가기
 

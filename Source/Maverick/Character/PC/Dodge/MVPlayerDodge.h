@@ -79,7 +79,7 @@ public:
 	bool TryConsumeDodgeMotion(FVector2D ControllerSpaceInput, bool bHasMovementInput, FMVDodgeMotion& OutMotion);
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Action|Dodge|Chooser")
-	FSoftObjectPath DodgeChooserTable = TEXT("/Game/Table/Dodge/Player/CHT_Dodge_Player.CHT_Dodge_Player");
+	FSoftObjectPath DodgeChooserTable = TEXT("/Game/PC/Dodge/Table/CHT_Dodge_Player.CHT_Dodge_Player");
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Action|Dodge|Chooser")
 	bool bUseNamingConventionWhenChooserUnavailable = true;

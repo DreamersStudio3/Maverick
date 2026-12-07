@@ -86,7 +86,7 @@ bool FMVCheckAcquisitionFlow::Begin(UWorld& World, UMVUISubsystem& UI)
 	auto* Controller = World.GetFirstPlayerController();
 	auto* Save = World.GetGameInstance()->GetSubsystem<UMVWorldStateSubsystem>();
 	UClass* PlayerClass = LoadClass<AMVPlayerCharacter>(nullptr,
-		TEXT("/Game/Characters/CharacterLogic/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter_C"));
+		TEXT("/Game/PC/BP_ThirdPersonCharacter.BP_ThirdPersonCharacter_C"));
 	if (!Test.TestNotNull(TEXT("Local player controller"), Controller)
 		|| !Test.TestNotNull(TEXT("World-state subsystem"), Save)
 		|| !Test.TestNotNull(TEXT("Game player class"), PlayerClass))
@@ -319,7 +319,7 @@ bool FMVDeleteAcquisitionTestSlots::Update()
 
 bool FMVItemAcquisitionFlowTest::RunTest(const FString& Parameters)
 {
-	AddExpectedError(TEXT("Failed to compile 'StateTree /Game/Characters/NPC/Enemy/Test/ST_ShootingTarget.ST_ShootingTarget'"),
+	AddExpectedError(TEXT("Failed to compile 'StateTree /Game/NPC/Enemy/Test/ST_ShootingTarget.ST_ShootingTarget'"),
 		EAutomationExpectedErrorFlags::Contains, -1, false);
 	AddExpectedError(TEXT("State 'Move': Task 'State Tree Blueprint Task Wrapper': Malformed task, missing instance value."),
 		EAutomationExpectedErrorFlags::Contains, -1, false);

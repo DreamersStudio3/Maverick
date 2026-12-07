@@ -1,8 +1,8 @@
 ---
 제목: "레벨업 프로토타입"
 부제목: "성장 투자·재화 차감·스탯 반영·UI·저장 계약"
-최근수정일: 2026-09-29
-최근수정자: "No-Jyun"
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick 아키텍처]]"
   - "[[Features/UI-and-CommonUI/document|UI와 CommonUI]]"
@@ -28,7 +28,7 @@
 
 | 항목 | 기준 |
 |---|---|
-| 성장 정의 | `UMVProgressionDefinition` / `/Game/Miscellaneous/DataAsset/Progression/DA_PlayerProgression` |
+| 성장 정의 | `UMVProgressionDefinition` / `/Game/PC/Progression/DA_PlayerProgression` |
 | 정의 연결 | `UMVProgressionSettings.DefinitionAsset`, `Config/DefaultGame.ini` |
 | 시작·최대 레벨 | 기본값 1·100 |
 | 투자 상한 | 항목별 기본값 99, 전체 레벨 상한도 동시 적용 |

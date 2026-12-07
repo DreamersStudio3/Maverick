@@ -1,11 +1,12 @@
 ---
 제목: Maverick 아키텍처
 부제목: 런타임 흐름과 도메인 책임 경계
-최근수정일: 2026-11-19
-최근수정자: "No-Jyun"
+최근수정일: 2026-12-07
+최근수정자: "Claude"
 관련문서:
   - "[[Features/Combat/Finisher/document|그로기 Finisher]]"
   - "[[Convention/Header-Documentation/document|C++ 헤더 책임 문서화]]"
+  - "[[Convention/Content-Folder-Structure/document|Content 폴더 구조]]"
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
   - "[[Features/Combat/Ranged-Projectile/document|원거리 발사체와 자동 유도 대상 선택]]"
   - "[[Features/Resource-Recovery/document|기본 재화 회복과 소비]]"
