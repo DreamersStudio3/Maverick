@@ -1,8 +1,8 @@
 ---
 제목: "플레이어 애니메이션 교체"
 부제목: "기본 로코모션 레이어와 액션 몽타주의 편집 위치"
-최근수정일: 2026-12-07
-최근수정자: "Claude"
+최근수정일: 2026-12-08
+최근수정자: "Codex"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
 ---
@@ -54,6 +54,12 @@ flowchart LR
 레이어별 스탠스: 베이스·DualWield `001`, OneHand `081`, Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
 `ABP_Base`의 `BaseLayer → Locomotion States → Stop → Stop States`에도 정지 시퀀스 직접 참조가 남아 있어 공통 세트 교체 시 함께 확인
 현재 Cycle의 실제 재생은 `State_Cycle_Update`가 선택하는 `WalkCycle/RunCycle/SprintCycle`이며 BlendSpace 기본값만 바꿔서는 교체되지 않음
+
+## 제자리 회전 중단과 종료
+
+- `ABP_PlayerAnimLayerBase.TurnInPlace_RotateActor`는 턴 진입 시 저장한 방향과 각도 차이에 `C_TurnInPlaceMap`을 적용해 캡슐 회전
+- 액션 실행 중(`MainABP.bActionRunning`)에는 회전을 취소하고, 정상 재생 시 정규화 시간이 1에 도달한 프레임에 최종 회전 적용 후 종료
+- `ResetTurnInPlace`는 회전 실행·진입 플래그와 두 누적 시간을 초기화. 턴 상태 이탈과 Idle 진입에서도 호출해 몽타주 종료 후 이전 방향 재적용 방지
 
 ## Cycle 방향 폴백
 
