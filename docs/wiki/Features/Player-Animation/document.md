@@ -51,7 +51,7 @@ flowchart LR
 | 일반 정지 | 같은 레이어 → `AnimLayer_Stop` → `Stop State` → `NormalStop` | Sequence Player의 Sequence |
 | 착지 | 같은 레이어 → `AnimLayer_FullBodyAdditive` → `FullBodyAdditive` → `Land` | 가산 착지 Sequence Player |
 
-레이어별 스탠스: 베이스·DualWield `001`, OneHand `081`, Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
+레이어별 스탠스: 베이스·DualWield `001`, OneHand 비교 후보 `004`(기존 `081` 보존), Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
 `ABP_Base → BaseLayer → Locomotion States → Stop`은 Linked Anim Layer의 `AnimLayer_Stop`으로 정지 자세 평가
 현재 Cycle의 실제 재생은 `State_Cycle_Update`가 선택하는 `WalkCycle/RunCycle/SprintCycle`이며 BlendSpace 기본값만 바꿔서는 교체되지 않음
 
