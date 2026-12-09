@@ -10,6 +10,7 @@
 #include "Character/PC/InteractionDetector/MVPlayerInteractionDetector.h"
 #include "Components/MVActionComponent.h"
 #include "Components/MVCombatComponent.h"
+#include "Components/MVCombatSpacingComponent.h"
 #include "Components/MVStatComponent.h"
 #include "Engine/GameInstance.h"
 #include "Engine/LocalPlayer.h"
@@ -25,6 +26,11 @@
 #include "Progression/MVPlayerProgression.h"
 #include "UI/System/MVUISettings.h"
 #include "UI/System/MVUISubsystem.h"
+#include "Character/NPC/Enemy/MVEnemy.h"
+#include "EngineUtils.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/CapsuleComponent.h"
 
 namespace
 {
@@ -103,6 +109,15 @@ void AMVPlayerCharacter::BeginPlay()
 	if (Dodge)
 	{
 		Dodge->Initialize(*this);
+	}
+
+	if (UCharacterMovementComponent* Movement = GetCharacterMovement())
+	{
+		// 적 결계에 비스듬히 부딪힌 루트 모션(대각 회피 등)이 감속되지 않고 결계 둘레를 따라 돌게 한다
+		Movement->ProcessRootMotionPostConvertToWorld.BindWeakLambda(this, [this](const FTransform& RootMotion, UCharacterMovementComponent*, float)
+		{
+			return UMVCombatSpacingComponent::RedirectRootMotionAroundBarriers(*this, RootMotion);
+		});
 	}
 
 	if (InteractionDetector)
@@ -444,6 +459,45 @@ void AMVPlayerCharacter::Tick(float DeltaTime)
 	}
 
 	RefreshLockOnPawnRotationExtension();
+
+	// TEMP [DodgeBlockTrace]
+	if (const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr)
+	{
+		if (Anim->GetCurrentActiveMontage())
+		{
+			TraceDodgeBlock(TEXT("Tick"), nullptr, nullptr, FVector::ZeroVector);
+		}
+	}
+}
+
+void AMVPlayerCharacter::NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitiveComponent* OtherComp, bool bSelfMoved, FVector HitLocation, FVector HitNormal, FVector NormalImpulse, const FHitResult& Hit)
+{
+	Super::NotifyHit(MyComp, Other, OtherComp, bSelfMoved, HitLocation, HitNormal, NormalImpulse, Hit);
+	if (Cast<AMVEnemy>(Other))
+	{
+		TraceDodgeBlock(TEXT("Hit"), Other, OtherComp, HitNormal);
+	}
+}
+
+void AMVPlayerCharacter::TraceDodgeBlock(const TCHAR* Tag, const AActor* Other, const UPrimitiveComponent* OtherComp, const FVector& Normal) const
+{
+	const AMVEnemy* Nearest = nullptr;
+	float NearestDist = 400.0f;
+	for (TActorIterator<AMVEnemy> It(GetWorld()); It; ++It)
+	{
+		const float D = FVector::Dist2D(It->GetActorLocation(), GetActorLocation());
+		if (D < NearestDist) { NearestDist = D; Nearest = *It; }
+	}
+	if (!Nearest) { return; }
+	const UAnimInstance* Anim = GetMesh() ? GetMesh()->GetAnimInstance() : nullptr;
+	const UAnimMontage* M = Anim ? Anim->GetCurrentActiveMontage() : nullptr;
+	const FVector ToEnemy = (Nearest->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	const FVector Vel = GetVelocity();
+	const float Radial = FVector::DotProduct(Vel, ToEnemy);
+	UE_LOG(LogTemp, Log, TEXT("[DodgeBlockTrace] F=%llu %s Montage=%s T=%.2f Dist=%.1f Loc=%s Yaw=%.1f EnemyYaw=%.1f Vel2D=%.0f Radial=%.0f RM=%d Other=%s Comp=%s Normal=%s"),
+		GFrameCounter, Tag, *GetNameSafe(M), (Anim && M) ? Anim->Montage_GetPosition(M) : -1.0f, NearestDist,
+		*GetActorLocation().ToCompactString(), GetActorRotation().Yaw, Nearest->GetActorRotation().Yaw, Vel.Size2D(), Radial,
+		GetCharacterMovement() ? GetCharacterMovement()->HasAnimRootMotion() : 0, *GetNameSafe(Other), *GetNameSafe(OtherComp), *Normal.ToCompactString());
 }
 
 bool AMVPlayerCharacter::TryInteract()

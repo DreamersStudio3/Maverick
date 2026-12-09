@@ -4,10 +4,12 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataTable.h"
+#include "GameplayTagContainer.h"
 #include "Public/Struct/MVStatusEffectTypes.h"
 #include "Public/Enum/MVChainAdvancePolicy.h"
 #include "Public/Enum/MVSkillImplementationState.h"
 #include "Public/Tables/MVActionRowTableTypes.h"
+#include "Public/Tables/MVActionTableTypes.h"
 
 #include "MVSkillDataTableColumn.generated.h"
 
@@ -111,6 +113,15 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Poise")
 	float PoiseAmountMultiplier = 0.0f;
+
+	// 적 공격의 피격 분류. 강인도 파괴 시 이 분류의 몸 반응, 미파괴 시 Flinch additive.
+	// 행 값을 읽는 적 Ability(박스 판정·Duelist 사슬·튜토리얼 보스)만 사용. 판정별로 분류가 다른 Ability(플레이어 무기 스킬·전기뱀장어)는 무시
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Hit")
+	EMVActionHitReactionType HitReactionType = EMVActionHitReactionType::None;
+
+	// 적 공격이 주는 강인도 피해. 무기 공격은 무기 강인도 × PoiseAmountMultiplier를 쓰고 이 값은 읽지 않는다
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Attack|Hit", meta = (ClampMin = "0.0"))
+	float PoiseDamage = 0.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Skill|Chain|Skill")
 	float InterStageCooldown;

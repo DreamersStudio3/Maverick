@@ -121,6 +121,7 @@ void AMVDuelistChainProjectile::HitPlayer(AMVCharacterBase* Player, const FHitRe
 	Request.FeedbackTag = Skill->GetFeedbackTag();
 	Request.DamageMultiplier = Skill->AbilityData.DamageMultiplier;
 	Request.GroggyDamageMultiplier = Skill->AbilityData.GroggyDamageMultiplier;
+	Skill->ApplyRowHitToResolveRequest(Request);
 	Request.HitLocation = Hit.ImpactPoint;
 	Request.ImpactNormal = Hit.ImpactNormal;
 	FMVResolvedHitData Resolved;

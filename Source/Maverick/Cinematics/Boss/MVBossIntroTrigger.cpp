@@ -15,6 +15,7 @@
 #include "LevelSequencePlayer.h"
 #include "MovieSceneObjectBindingID.h"
 #include "MovieSceneSequencePlaybackSettings.h"
+#include "System/MVWorldStateSubsystem.h"
 #include "TimerManager.h"
 
 AMVBossIntroTrigger::AMVBossIntroTrigger()
@@ -114,8 +115,30 @@ bool AMVBossIntroTrigger::TryStartIntro(APawn* PlayerPawn)
 	State = EMVBossIntroState::Playing;
 	SetActorTickEnabled(true);
 	OnIntroStarted.Broadcast();
-	if (IsIntroPlaying() && SequencePlayer) SequencePlayer->Play();
+	const UMVWorldStateSubsystem* WorldState = UMVWorldStateSubsystem::Get(this);
+	bSkippingWatchedIntro = WorldState && WorldState->HasWatchedBossIntro(ResolveIntroKey());
+	UE_LOG(LogTemp, Log, TEXT("[BossIntroTrace] Start Key=%s Skip=%d Duration=%.2f Time=%.2f"),
+		*ResolveIntroKey().ToString(), bSkippingWatchedIntro ? 1 : 0, SequencePlayer ? SequencePlayer->GetDuration().AsSeconds() : 0.0,
+		GetWorld()->GetTimeSeconds());
+	if (IsIntroPlaying() && SequencePlayer)
+	{
+		if (bSkippingWatchedIntro)
+		{
+			// 이미 본 연출은 마지막 프레임을 한 번 평가해 보스 최종 위치만 반영하고 바로 끝낸다
+			const FFrameTime LastFrame = SequencePlayer->GetEndTime().Time - FFrameTime(1);
+			SequencePlayer->SetPlaybackPosition(FMovieSceneSequencePlaybackParams(LastFrame, EUpdatePositionMethod::Jump));
+			FinishIntro(true);
+			return true;
+		}
+		SequencePlayer->Play();
+	}
 	return IsIntroPlaying();
+}
+
+FName AMVBossIntroTrigger::ResolveIntroKey() const
+{
+	if (!IntroId.IsNone()) return IntroId;
+	return IntroSequence ? FName(*IntroSequence->GetPathName()) : NAME_None;
 }
 
 void AMVBossIntroTrigger::AcquirePlayerControl(APawn* PlayerPawn, APlayerController* Controller)
@@ -220,6 +243,13 @@ void AMVBossIntroTrigger::FinishIntro(const bool bCompleted)
 	}
 	RestorePlayerControl();
 	if (BossController.IsValid()) BossController->SetBossIntroBlocked(false);
+	if (bSuccess && !bSkippingWatchedIntro)
+	{
+		if (UMVWorldStateSubsystem* WorldState = UMVWorldStateSubsystem::Get(this)) WorldState->MarkBossIntroWatched(ResolveIntroKey());
+	}
+	UE_LOG(LogTemp, Log, TEXT("[BossIntroTrace] Finish Completed=%d Success=%d Skipped=%d Time=%.2f"),
+		bCompleted ? 1 : 0, bSuccess ? 1 : 0, bSkippingWatchedIntro ? 1 : 0, GetWorld()->GetTimeSeconds());
+	bSkippingWatchedIntro = false;
 	if (bSuccess) ActivateCombat(ControlledPawn.Get());
 	ControlledPawn.Reset();
 	LocalPlayer.Reset();

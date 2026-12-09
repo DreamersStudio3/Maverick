@@ -26,10 +26,13 @@ bool HitReactionEnterIsStateTreeHandledType(const EMVActionHitReactionType HitRe
 {
 	switch (HitReactionType)
 	{
-	case EMVActionHitReactionType::Flinch:
+	case EMVActionHitReactionType::Medium:
+	case EMVActionHitReactionType::Heavy:
 	case EMVActionHitReactionType::Stagger:
-	case EMVActionHitReactionType::Knockback:
+	case EMVActionHitReactionType::Stumble:
 	case EMVActionHitReactionType::KnockDown:
+	case EMVActionHitReactionType::Slamdown:
+	case EMVActionHitReactionType::Trip:
 	case EMVActionHitReactionType::Airborne:
 	case EMVActionHitReactionType::Groggy:
 		return true;

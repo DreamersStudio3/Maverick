@@ -332,7 +332,7 @@ void UMVWeaponSkillAreaWindow::CheckArea()
 
 		Request.Victim = Victim;
 		Request.HitReactionType = DistanceSquared >= AirborneDistanceSquared
-			? EMVActionHitReactionType::Airborne : EMVActionHitReactionType::Flinch;
+			? EMVActionHitReactionType::Airborne : EMVActionHitReactionType::Medium;
 		Request.HitLocation = Center;
 		HitCharacters.Add(Victim);
 		FMVResolvedHitData ResolvedHit;

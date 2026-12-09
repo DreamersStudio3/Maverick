@@ -73,5 +73,5 @@ protected:
     EMVAttackTypes ProjectileAttackType = EMVAttackTypes::NormalAttack;
 
     UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Maverick|Projectile|Hit")
-    EMVActionHitReactionType ProjectileHitReaction = EMVActionHitReactionType::Flinch;
+    EMVActionHitReactionType ProjectileHitReaction = EMVActionHitReactionType::Medium;
 };

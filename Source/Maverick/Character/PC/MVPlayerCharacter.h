@@ -76,6 +76,9 @@ protected:
 	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void SetupPlayerInputComponent(UInputComponent* PlayerInputComponent) override;
 	virtual void UpdateRecoverableStats(float DeltaTime) override;
+	// TEMP [DodgeBlockTrace]
+	virtual void NotifyHit(UPrimitiveComponent* MyComp, AActor* Other, UPrimitiveComponent* OtherComp, bool bSelfMoved, FVector HitLocation, FVector HitNormal, FVector NormalImpulse, const FHitResult& Hit) override;
+	void TraceDodgeBlock(const TCHAR* Tag, const AActor* Other, const UPrimitiveComponent* OtherComp, const FVector& Normal) const;
 	virtual bool CanRecoverStamina() const override;
 	virtual bool CanUseSprint() const override;
 	virtual bool ShouldForceWalkGait() const override;

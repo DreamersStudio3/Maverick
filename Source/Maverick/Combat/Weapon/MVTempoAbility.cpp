@@ -216,7 +216,7 @@ void UMVTempoAbility::CheckImpact(const FMVTempoImpactArea& Area, USoundCue* Cue
 			auto Request = UMVWeaponSkillSupport::MakeAreaHitRequest(*this, *Owner);
 			Request.Victim = Victim;
 			Request.HitLocation = Location;
-			Request.HitReactionType = bSweet ? EMVActionHitReactionType::Airborne : EMVActionHitReactionType::Flinch;
+			Request.HitReactionType = bSweet ? EMVActionHitReactionType::Airborne : EMVActionHitReactionType::Medium;
 			FMVResolvedHitData Result;
 			HitActors.Add(Actor);
 			if (!Resolver->ResolveAttackHit(Request, Result))

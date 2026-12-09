@@ -69,6 +69,17 @@ void UMVAbilityBase::ApplyHitLaunchDataToResolveRequest(FMVHitResolveRequest& Re
 	Request.HitLaunchData = GetHitLaunchData();
 }
 
+void UMVAbilityBase::ApplyRowHitToResolveRequest(FMVHitResolveRequest& Request) const
+{
+	Request.HitReactionType = AbilityData.HitReactionType;
+	Request.PoiseDamage = AbilityData.PoiseDamage;
+	if (AbilityData.HitReactionType == EMVActionHitReactionType::None)
+	{
+		UE_LOG(LogMVAbilityBase, Warning, TEXT("Attack row HitReactionType is None. Ability=%s Owner=%s"),
+			*GetNameSafe(GetClass()), *GetNameSafe(Request.Attacker));
+	}
+}
+
 void UMVAbilityBase::ApplyOnHitStatusEffect(const FMVResolvedHitData& HitData)
 {
 	if (HitData.bBlocked || AbilityData.OnHitStatusEffects.IsEmpty())

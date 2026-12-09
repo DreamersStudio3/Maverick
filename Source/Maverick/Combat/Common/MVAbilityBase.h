@@ -16,7 +16,7 @@
  *
  * 책임:
  *   - 소유 CombatComponent와 스킬 row 데이터를 보관하고, 선택한 피해 배율에 Ability 기본값을 적용한다.
- *   - 공격별 HitReaction Launch 값을 Ability 기본값 또는 Blueprint override로 제공한다.
+ *   - 공격별 HitReaction Launch 값을 Ability 기본값 또는 Blueprint override로 제공하고, 스킬 row의 피격 분류·강인도 피해를 HitRequest에 복사한다.
  *   - 공격별 전투 피드백 태그를 스킬 row 값 또는 Ability 기본값으로 제공한다. 셰이크·히트스탑 실행은 CombatFeedbackSubsystem 소유다.
  *   - 액션 실행 중 첫 StartAbility 시점에 Ability 비용을 한 번 소모하고 활성 상태로 전환한다.
  *   - EndAbility 시점에 현재 Notify 구간의 활성 상태를 닫고 체인/쿨다운 타이밍 갱신을 알린다.
@@ -73,6 +73,10 @@ public:
 	// Ability에 설정한 Launch 값을 HitRequest에 복사한다. HitReaction row에서 bUseLaunch를 켜면 이 값으로 밀림이 걸린다.
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Ability|Hit")
 	void ApplyHitLaunchDataToResolveRequest(UPARAM(ref) FMVHitResolveRequest& Request) const;
+
+	// 스킬 row의 적 공격 피격 분류·강인도 피해를 HitRequest에 복사한다. 분류가 None이면 데이터 누락으로 보고 경고를 남긴다.
+	UFUNCTION(BlueprintCallable, Category = "Maverick|Ability|Hit")
+	void ApplyRowHitToResolveRequest(UPARAM(ref) FMVHitResolveRequest& Request) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Ability|Status Effect")
 	void ApplyOnHitStatusEffect(const FMVResolvedHitData& HitData);

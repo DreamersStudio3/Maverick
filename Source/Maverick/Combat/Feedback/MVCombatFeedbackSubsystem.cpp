@@ -116,14 +116,18 @@ FGameplayTag UMVCombatFeedbackSubsystem::ResolveAttackFeedbackTag(const FMVResol
 
 	switch (HitData.HitReactionType)
 	{
+	// 셰이크는 공격이 지정한 분류로만 고른다. 강인도 파괴 여부는 피격자 몸 반응 기준이라 쓰지 않는다.
+	case EMVActionHitReactionType::Heavy:
 	case EMVActionHitReactionType::Stagger:
-	case EMVActionHitReactionType::Knockback:
+	case EMVActionHitReactionType::Stumble:
 	case EMVActionHitReactionType::KnockDown:
+	case EMVActionHitReactionType::Slamdown:
+	case EMVActionHitReactionType::Trip:
 	case EMVActionHitReactionType::Airborne:
 	case EMVActionHitReactionType::Groggy:
 		return MVGameplayTags::Feedback_Hit_Heavy;
 	default:
-		return HitData.PoiseBreak ? MVGameplayTags::Feedback_Hit_Heavy.GetTag() : MVGameplayTags::Feedback_Hit_Light.GetTag();
+		return MVGameplayTags::Feedback_Hit_Light;
 	}
 }
 

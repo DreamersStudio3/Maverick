@@ -53,13 +53,18 @@ enum class EMVActionResourceCostType : uint8
 UENUM(BlueprintType)
 enum class EMVActionHitReactionType : uint8
 {
+	// 강인도 파괴 시 재생할 피격 분류(Hitreact_Content 기준). 미파괴 피격은 분류와 무관하게 부위별 Flinch additive.
+	// 기존 에셋·Chooser의 숫자 값을 지키려고 1~6은 자리를 유지하고 새 분류는 뒤에 붙인다.
 	None,
-	Flinch, // 짧은 약피격. HitReaction row에서 bUseLaunch를 켜면 Ability Launch 값으로 밀린다.
-	Stagger, // 서서 크게 휘청이는 중간 경직. Launch를 쓰려면 row에서 bUseLaunch를 켠다.
-	Knockback, // 크게 밀려나지만 넘어지지는 않는 피격. Root Motion만 쓸지 Launch를 섞을지는 row가 정한다.
-	KnockDown, // 넘어지는 피격. Intro/Fall/Land 흐름에서 Launch를 쓸지는 row의 bUseLaunch가 정한다.
-	Airborne, // 공중에 뜨는 피격. VerticalSpeed와 Duration을 넣으면 위로 뜬 뒤 낙하한다.
-	Groggy
+	Medium, // 부위별 중간 피격. 서 있는 자세 유지
+	Stagger, // 휘청이다 땅을 짚는 피격. Downed 자세로 끝난다
+	Stumble, // 발을 구르며 밀려나는 피격. 서 있는 자세 유지
+	KnockDown, // 넘어지는 피격. 엎드림·누움 자세로 끝난다
+	Airborne, // 공중에 뜨는 피격. 기존 Start·Loop·End 섹션 몽타주 사용
+	Groggy,
+	Heavy, // 부위별 강한 피격. 서 있는 자세 유지
+	Slamdown, // 제자리에서 바닥에 내리꽂히는 피격
+	Trip // 다리가 걸려 넘어지는 피격
 };
 
 UENUM(BlueprintType)

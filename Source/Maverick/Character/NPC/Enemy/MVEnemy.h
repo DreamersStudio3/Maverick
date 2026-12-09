@@ -9,6 +9,7 @@
 
 class UMVMainHUDWidget;
 class UWidgetComponent;
+class UMVCombatSpacingComponent;
 class AActor;
 struct FMVAIDodgeRequest;
 
@@ -16,6 +17,7 @@ struct FMVAIDodgeRequest;
  * 적 공통 대상·순찰 경로·피해 이벤트의 캐릭터 브리지
  * 생존 중 메인 보스는 HUD에 연결하고 일반 적은 전투·락온 중 머리 위에 체력을 표시
  * 대상 방향 계산은 C++, 회전 실행·구간 제어는 StateTree Task·Notify 책임
+ * 대상과의 최소 간격(결계·공격 루트 모션 제한)은 CombatSpacing 컴포넌트가 유지
  */
 UCLASS()
 class MAVERICK_API AMVEnemy : public AMVCharacterBase
@@ -44,6 +46,9 @@ public:
 	 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "AI|Target")
 	TObjectPtr<AActor> AttackTarget = nullptr;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Maverick|Components")
+	TObjectPtr<UMVCombatSpacingComponent> CombatSpacing;
 
 	/** 레벨에 배치한 Spline 경로 Actor, 이동·회전 정책은 Patrol Task 소유 */
 	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "AI|Patrol")

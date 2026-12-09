@@ -4,6 +4,7 @@
 #include "Character/NPC/Enemy/MVEnemy.h"
 
 #include "AI/Controller/MVAIController.h"
+#include "Components/MVCombatSpacingComponent.h"
 #include "Components/MVStatComponent.h"
 #include "Components/WidgetComponent.h"
 #include "GameFramework/PlayerController.h"
@@ -18,6 +19,7 @@
 AMVEnemy::AMVEnemy()
 {
 	CharacterIndexCode = MVGameplayTags::Character_NPC_Enemy_E1;
+	CombatSpacing = CreateDefaultSubobject<UMVCombatSpacingComponent>(TEXT("CombatSpacing"));
 }
 
 void AMVEnemy::BeginPlay()

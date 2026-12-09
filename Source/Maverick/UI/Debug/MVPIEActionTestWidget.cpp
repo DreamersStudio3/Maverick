@@ -34,9 +34,9 @@ const FMVPIEActionTestSpec& GetPIEActionTestSpec(const int32 Index)
 {
 	static const FMVPIEActionTestSpec Specs[] =
 	{
-		{ TEXT("Flinch F / HP -5 / Groggy +10"), EMVActionHitReactionType::Flinch, 5.0f, 10.0f },
+		{ TEXT("Medium F / HP -5 / Groggy +10"), EMVActionHitReactionType::Medium, 5.0f, 10.0f },
 		{ TEXT("Stagger F / HP -10 / Groggy +35"), EMVActionHitReactionType::Stagger, 10.0f, 35.0f },
-		{ TEXT("Knockback F / HP -12 / Groggy +50"), EMVActionHitReactionType::Knockback, 12.0f, 50.0f },
+		{ TEXT("Stumble F / HP -12 / Groggy +50"), EMVActionHitReactionType::Stumble, 12.0f, 50.0f },
 		{ TEXT("KnockDown F / HP -15 / Groggy +75"), EMVActionHitReactionType::KnockDown, 15.0f, 75.0f },
 		{ TEXT("Airborne F / HP -20 / Groggy +0"), EMVActionHitReactionType::Airborne, 20.0f, 0.0f },
 	};
@@ -410,7 +410,7 @@ void UMVPIEActionTestWidget::ExecuteDirectionalFlinchTest(const int32 DirectionI
 	HitData.Victim = Target;
 	HitData.AttackerCharacterIndexCode = Attacker->GetCharacterIndexCode();
 	HitData.VictimCharacterIndexCode = Target->GetCharacterIndexCode();
-	HitData.HitReactionType = EMVActionHitReactionType::Flinch;
+	HitData.HitReactionType = EMVActionHitReactionType::Medium;
 	HitData.HitLocation = Target->GetActorLocation();
 	HitData.ImpactNormal = -HitDirection;
 	HitData.HitDirection = HitDirection;

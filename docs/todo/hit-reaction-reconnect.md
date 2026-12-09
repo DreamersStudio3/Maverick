@@ -1,0 +1,66 @@
+# 피격 리액션 재설계
+
+- 목표: 지현님 Poise·HitReaction 구조를 유지하고 플레이어 피격 애니메이션을 마켓 `Hitreact_Content`로 교체. 마켓의 부위·자세 필터를 Chooser 입력에 추가
+- 범위: 플레이어만. 적·보스 ABP와 피격 연결은 지현님이 AI StateTree 이후 직접 진행
+- 브랜치: `feature/hit-reaction-reconnect` (develop 8c5505ad 기준)
+- 확정 (2026-12-08):
+  - 재생 경로 변경 없음. Flinch 포함 전부 몽타주 에셋으로 미리 생성
+  - 피격 분류: `Flinch→Medium`, `Knockback→Stumble` 리다이렉트. `Stagger` 이름 유지(의미가 마켓 Stagger로 바뀜, 문제 생기면 추적). 새 값 `Heavy`·`Slamdown`·`Trip`. Airborne은 기존 몽타주 유지
+  - 부위 판정: 맞은 위치에서 가장 가까운 물리 바디 본 → 부위 맵, 판정 불가 시 Chest
+  - 방향: 공격자 위치 4구역(-45~45 Front, 45~135 Right, 135~225 Back, 225~315 Left). 마켓 `_F`와 같은 "맞은 쪽" 기준. 파괴 시 공격자가 구역 정중앙에 오도록 Yaw 보정
+  - 적 공격 피격 분류·강인도 피해는 공격 row(`FMVSkillDataTableColumn`)의 `HitReactionType`·`PoiseDamage`로 지정. Resolver 기본값 없음, row 분류가 None이면 경고 로그. HP만 깎는 공격 없음(사용자 확정)
+  - 폐기: Endure, RunStop 임시 additive
+- 완료 (C++, 컴파일 통과·링크는 Editor 종료 후):
+  - [x] enum 개편·CoreRedirects·참조 치환(보스·AI·무기·디버그 위젯 이름만)
+  - [x] `EMVHitBodyPart`·`EMVHitPosture`, Chooser 입력 `HitBodyPart`·`CurrentPosture`, row `ResultPosture`
+  - [x] 누움 판정을 row `ResultPosture`로 교체, 지상 누움은 Land 섹션 시작까지 대기 후 누운 상태
+  - [x] 방향 계산·Yaw 보정 교체, `HitReactionTrace` 로그
+  - [x] 적 Ability(박스 판정·Duelist 사슬·TutorialBoss)가 row 분류·강인도 사용(`ApplyRowHitToResolveRequest`). 박스 판정 BP의 `HitReactionType` 속성과 None=HP만 분기 제거. EelMan은 판정별 분류 유지, 강인도만 row×배율
+  - [x] BoxDamage 맞은 위치를 판정 박스 안 최근접점으로
+  - [x] Feedback 셰이크 기본값에서 `PoiseBreak` 제거
+- 완료 (에셋):
+  - [x] 플레이어 스켈레톤(`Shared/Mannequins/SK_Mannequin`) 호환 스켈레톤에 마켓 템플릿 스켈레톤 추가 (마켓 애님은 `Shared/MannequinsTemplate` 스켈레톤)
+  - [x] 서 있는 몽타주 89개 `PC/HitReaction/Animations/Hitreact/`: Flinch 28 + Downed Flinch 1(슬롯 `AdditiveHitReact`), Medium 28, Heavy 28, Stumble 4
+  - [x] 누움 몽타주 21개: [피격][누움 루프×N] 2세그먼트. 끝 포즈로 자세 판정 — Stagger 전부 Downed, KnockDown F Supine·BLR Prone, Slamdown F·R Supine·B·L Prone, Trip LegL_B·L·LegR_R Supine, LegL_F·LegR_F Prone
+  - [x] `DT_PC_HitReaction`(119 row, `FMVHitReactionActionRow`)·`CHT_PC_HitReaction` 생성, `BP_ThirdPersonCharacter` HitReaction 컴포넌트 연결. 기상 row 출력 열 추가(구 Chooser에는 없었음)
+  - [x] 방향 키는 "맞은 쪽" 기준. Stagger L·R은 F 사용, 팔 부위는 Chest, 다리는 Legs. Airborne L·R은 F. 누운 상태 additive는 `Flinch_Downed`
+  - [x] 플레이어 초기 강인도 100 → 20 (`DT_CharacterStat`)
+- 남은 작업:
+  - [x] (사용자) 누움 몽타주 `Land` 섹션 추가 — `Trip_LegR_R`만 누락, 추가 필요
+  - [x] Prone 몽타주 7개 루프 구간을 `Prone_loop` 2.2초~끝 ×10으로 변경(앞부분 팔다리 휘젓는 전환 구간 제외, 루프 이음새 0.3cm)
+  - [ ] 남은 이음새 튐: Trip F→Prone 약 37cm, Stagger F·KnockDown F·Trip 좌우 약 6~7cm(세그먼트 간 블렌드 없음). PIE에서 체감 확인
+  - [x] 공격 row 초안값: Duelist Basic Heavy/20(루트 모션 100cm 밀림), MannequinBoss Basic Medium/20, SkillQ KnockDown/40, SkillW Stumble/30. TutorialBoss 전부 Medium/20. EelMan 강인도 30(Basic Medium). E1 HeavyAttack5·6 Airborne/30
+  - [ ] E1 `BP_DualWeapon_*`는 그래프에 분류 고정, 강인도 피해 0 그대로(배치된 맵 없음)
+  - [x] PIE 1차: 방향 4구역·Yaw 보정 8회 정확, 경고 없음. 박스 판정 부위가 대부분 Gut(pelvis) — 맞은 위치가 피격자 중심으로 잡히는 한계
+  - [x] 서 있는 몽타주 60개(Medium·Heavy·Stumble)에 `MV Recovery Escape Window` 자동 배치: 동작 속도(0.2초 평균)가 160cm/s 아래로 내려간 시점~끝, 길이 50~85%로 제한. 해당 row `bCanBeInterrupted` true(window가 열려야 끊김)
+  - [ ] PIE: 후딜 탈출 체감 조정, 누움/기상
+  - [ ] 적 공격 중 보스가 플레이어 캡슐에 파고들며 회전(보스 컨트롤러 Yaw 추적 + 루트모션 전진), 락온 카메라 급회전. 두 캡슐 모두 반경 34·Pawn Block. `[ContactTrace]` 재현: Duelist Q 중 거리 68.4(캡슐 맞닿음)에서 초당 900~2300cm 루트모션이 옆으로 미끄러지며 55프레임에 보스 257°·락온 카메라 322° 회전
+  - [x] `UMVCombatSpacingComponent`(구 RootMotionSpacing, 모든 AMVEnemy): 루트모션 중 AttackTarget 쪽 수평 성분을 캡슐 반경 합+20cm에서 멈춤(PIE 2차 공전 사라짐, 사용자 확인) + 결계 캡슐(반경+20cm, WorldDynamic·Pawn만 Block, 사망 시 해제)로 플레이어 접근도 88cm에서 멈춤(PIE 89cm 확인). `[ContactTrace]` 제거 완료
+  - [x] 누움: 마지막 섹션(Land/Lying)을 런타임 `Montage_SetNextSection`으로 반복, `AM_PC_HR_*` 누움 루프 세그먼트 LoopingCount 1(길이 32~36초→3.4~19.6초). 입력 기상 1초(CanGetupDelay) 그대로, 입력 없으면 `AutoGetupDelay` 2초 뒤 자동 기상. PIE에서 Land 반복·자동 기상 확인
+  - [x] 탈출 회피: 넘어지는 중 누른 회피를 누운 순간 버퍼에서 다시 보냄. 방향 입력 없이 누운 상태에서 회피하면 서 있는 기본 회피(Backstep)로 바뀌던 버그 수정 → `EscapeDodge` 재생 확인(`[LyingTrace]`)
+  - [x] 회피 중 피격: 재현 로그 2건 모두 Heavy 피격 → 회피 입력은 후딜 window(피격 약 1초 뒤)가 열릴 때까지 거절·버퍼 → window 열린 순간 회피 시작 → 0.11초 뒤 보스 2타 적중. 회피 무적이 0.17~0.23초부터 시작해 아직 무적 전이었음
+  - [x] 서 있는 회피 몽타주 34개 Invincible 시작을 0초로(끝 유지, 0.23~0.40초 무적). PIE에서 회피 시작 다음 프레임 무적 시작 확인
+  - [x] (재확인 피드백) 결계 `ExtraGap` 20→50cm: Duelist 다리(무릎 치마 중심 67cm)에 막혀 옆 회피로 못 빠져나가던 문제. PIE 결계 반경 84·정지 거리 119cm(Duelist·Eelman). 박스 공격 도달 약 250cm라 헛침 없음
+  - [x] 50cm로도 옆 회피가 막힘: `[DodgeBlockTrace]` 재현에서 보스 루트모션 제한이 결계 정확히 맞닿는 118.0cm에 보스를 세움 → 플레이어 캡슐이 결계와 맞닿은 채 시작해 어느 방향 스윕도 0cm(PIE 실측 118.0 이동 0, 118.05 이동 30). 수정: 제한 거리 +2cm(`ContactMargin`), 매 Tick 결계가 대상을 파고들면 보스를 접촉 직전까지 물림(결계는 스윕 없이 따라다님). PIE에서 110cm에 넣어도 다음 프레임 121cm·접선 이동 30cm 확인
+  - [x] 좌우 회피 탈출 사용자 확인
+  - [x] 대각 회피 급감속: 로그상 루트모션 1000cm/s 중 약 650이 결계 안쪽 → 미끄러지며 실제 이동 약 1/4. 플레이어 `ProcessRootMotionPostConvertToWorld`에 `UMVCombatSpacingComponent::RedirectRootMotionAroundBarriers` 연결: 결계 접촉 직전까지만 들어가고 남는 양을 둘레 방향으로 돌려 크기 유지(정면이면 멈춤만). PIE 40° 대각 구르기 결계 둘레 120cm 따라 780cm/s 유지·총 386cm
+  - [x] 서 있는 회피 몽타주 34개 무적 0~0.4초로 통일(기존 0.23~0.40초). 탈출 회피는 이미 0.58초 이상이라 유지
+  - [x] 누움 몽타주 21개 섹션 재배치: `Land`를 골반이 누운 높이+6cm에 처음 닿는 실제 착지(0.10~0.67초)로, 루프 세그먼트 시작에 `Lying` 추가(Default→Land→Lying, 런타임 반복은 마지막 섹션 Lying). 탈출 회피 조건은 window가 아니라 누운 상태(Land 시작)라 별도 window 불필요. PIE KnockDown_F 누움 2.27→0.50초, 넘어지는 중 누른 회피가 0.52초에 EscapeDodge
+  - [x] 섹션 편집용 에디터 함수 `UMVMontageSectionEditorLibrary`(엔진 Python이 CompositeSections 미노출). `MVSkillDataTableColumn.h`에 GameplayTag include 누락(unity 묶음 변경으로 드러남) 보완
+  - [x] 적 공격 판정 지속: Duelist 박스 판정은 Ability NotifyState 구간 내내 보스 앞 200cm 상자라 회피 무적 0.4초 뒤 다시 들어가면 늦게 맞음. 해머(`R_/L_TwinHammer`) 속도·위치로 휘두름~충돌 프레임 측정 후 시작은 유지(Q 1타만 해머가 앞에 오는 1.93초로 늦춤)하고 끝을 충돌 직후로: BaseAttack 0.93+0.39→0.24, 2.04+0.20→0.14, Q 1.77+0.99→1.93+0.30, 4.31+0.40→0.13. `UMVMontageSectionEditorLibrary::SetMontageNotifyStateRange`로 노티파이 설정 유지. PIE 25초 정지 피격 4개 구간 모두 적중 확인. `[DodgeHitTrace] Hit`에 공격자 몽타주·위치 추가
+  - (사용자) 피격 몽타주 Land·Lying·탈출 window 직접 재조정
+  - [x] 락온 회피 방향 틀어짐: 회피는 카메라 기준 45°·90°로 정확했으나 근거리 락온 카메라 축이 플레이어→대상 방향과 11~32° 어긋나 대상 기준으로 FR 72°, R 120°까지 벌어짐(`[DodgeHitTrace] DodgeStarted` 기준 축 로그). 결계 접촉 시 우회가 최대 27° 추가. `MVPlayerDodge`의 `ResolveStrafeReferenceRotation`을 락온 중 대상 방향으로 변경(락온 아닐 때 카메라 유지, 이동 입력 역변환은 카메라 기준 유지). PIE 160·300cm, 카메라 오차 14~29°에서 FR·FL·R·L 모두 대상 기준 ±45°·±90° 확인
+  - [x] (팀 PIE) 기상 튐: `GetUpCharacter`가 누운 몽타주를 먼저 멈추고 기상 몽타주를 시작해 블렌드 사이에 로코모션 포즈가 섞임 → `TryTransitionActionFromRowHandle` 교차 블렌드로 변경, `[LyingTrace] GetUp` 슬롯 그룹·BlendIn 로그 추가. 빌드만 통과, PIE 미확인
+  - [x] (팀 PIE) 탈출 구르기 좌우 반전: 누운 동안 액터를 돌리지 않는데 행 방향은 락온/카메라 기준. 로그상 입력 L이 액터 기준 오른쪽(+95°·+76°)인데 L 행 선택. 누운 상태는 입력 월드 방향을 액터 기준으로 다시 분류. 빌드만 통과, PIE 미확인
+  - [ ] 사용자 재확인 후 `[DodgeBlockTrace]`(MVPlayerCharacter) 제거
+  - [x] Heavy 몽타주 28개 `RecoveryEscape` window를 방향별 자동 배치(1.0~1.5초 시작) 대신 30프레임(1.0초)~끝으로 통일
+  - [ ] 사용자 재확인 후 `[DodgeHitTrace]`(MVCharacterBase·MVBoxDamageAbility·MVPlayerDodge)·`[LyingTrace]` 로그 제거
+  - [x] (요청 추가) Duelist 인트로: `MasterLS` 재생 끝 16.47→10.8초(샷 끝 이후 빈 구간이 멈춤 원인). 끝까지 본 인트로는 월드 플래그 `BossIntroWatched.<IntroId>`로 활성 슬롯에 바로 저장(아이템 획득과 같은 방식), 다음 진입부터 마지막 프레임으로 건너뜀. 자동화 테스트 `Maverick.Cinematics.BossIntro` 통과, PIE 재실행 Skip=1 확인. 다시 보려면 세이브 슬롯 삭제
+  - [x] 인트로 종료 시 FOV 37.5°→90° 즉시 전환(광각처럼 보임): `LS_Duelist2` 카메라 컷 트랙 Can Blend + 마지막 컷 Ease Out 1초로 시퀀스가 플레이 카메라로 블렌드. C++ SetViewTargetWithBlend는 컷 범위 종료 시 시퀀스가 카메라를 먼저 반환해 무효라 쓰지 않음. PIE 측정 0.95초 37.5→90 부드럽게, 건너뛴 인트로는 블렌드 없음
+  - 메모: Medium은 루트 이동 0, Heavy는 전부 100cm. 엘든링식 짧은(30~50cm) ease-out 밀림이 필요하면 Launch 커브로 별도 구현
+  - [ ] PIE: 방향 4구역·Yaw 보정·부위·누움/기상·셰이크, `[HitReactionTrace]` 로그 확인
+  - [ ] 적 `AttackPoiseDamage` 조정, 부위 맵 clavicle·spine 분류를 마켓 Body Part Map과 대조
+  - [ ] 구 에셋 정리 승인 후 삭제: Endure, RunStop additive(`Additive/`), `DT_HitTest`·`CHT_HitTest`(`TEST_FinisherTest`도 참조)
+- 메모: 회피 Chooser(`CHT_Dodge_Player`)의 `LyingFaceDirection`은 구 기준(밀려난 방향)이라 반대 방향으로 넘김. `bUseLaunch` 미사용 그대로
+- 위키 검토: 갱신: `docs/wiki/Features/Hit-Stat-HitReaction/document.md`, `docs/wiki/Features/Boss-Intro/document.md`, 신규 `docs/wiki/Features/Combat/Combat-Spacing/document.md`
+- 검증: 항목별 PIE 기록 참조. 기상 교차 블렌드·누운 탈출 회피 방향은 빌드만 통과(팀 PIE 재확인 필요)
