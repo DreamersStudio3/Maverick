@@ -30,6 +30,8 @@ class UCharacterMovementComponent;
  *     8방향 슬롯 우선, 빈 슬롯은 4방향 슬롯으로 대체하며 실제 이동 각도와의 차이는
  *     GetLayerMovingDirection을 입력받는 레이어의 Orientation Warping이 보정한다.
  *
+ * 정지 선택: 마지막 지상 이동 상태를 유지하고 공중·액션 진입과 초기화 때 폐기. 레이어별 선택 함수로 전달한다.
+ *
  * 질주 반전: 몽타주 재생(PivotCheck·IsPivot 동시 충족)과 재진입 잠금(PlayOn)은 ABP_Base.Pivot_Sprint가 소유한다.
  * UpdateSprintPivotMontage는 회전 완료 후 남은 정지 구간을 끊고, 다음 애님 갱신부터 0.35초 램프로 CharacterMovement 속도를
  * 질주 최고 속도까지 올려 Cycle로 복귀시키며(같은 프레임은 몽타주 루트 모션이 속도를 덮어씀), 잠금은 몽타주 종료 시 ABP EventGraph가 PivotEnd로 해제한다.
@@ -50,10 +52,30 @@ private:
 	void GetRotationData(float DeltaTime);
 	void GetAccelerationData(float DeltaTime);
 	void GetCharacterStateData();
+	void UpdateStopSelection();
+	void ResetStopSelection();
 	void CalculatePivotState();
 	void UpdateCycleCardinalDirection();
 
 	static const UMVAnimInstanceBase* ResolveMainAnimInstance(const UAnimInstance* LayerInstance);
+
+public:
+	/** 새 정지 규칙을 켠 레이어만 직전 이동 상태 사용. 나머지는 기존 전이 결과를 그대로 반환 */
+	UFUNCTION(BlueprintPure, Category = "AnimBPData_Stop", meta = (BlueprintThreadSafe, DefaultToSelf = "LayerInstance", HidePin = "LayerInstance"))
+	static bool SelectLayerStopRule(const UAnimInstance* LayerInstance, bool bUseGaitBasedStopSelection, bool bSprintStop, bool bLegacyRule);
+
+	/** 입력이 유효했던 마지막 지상 이동 상태. 정지·감속 중에는 유지 */
+	UPROPERTY(BlueprintReadOnly, Category = "AnimBPData_Stop")
+	EGait LastMovingGait = EGait::Running;
+
+	UPROPERTY(BlueprintReadOnly, Category = "AnimBPData_Stop")
+	bool bHasValidMovingGait = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "AnimBPData_Stop")
+	bool bUseSprintStop = false;
+
+private:
+	bool bWasMovingForStop = false;
 
 public:
 	/**

@@ -76,6 +76,7 @@ namespace MVAnimInstanceCycle
 void UMVAnimInstanceBase::NativeInitializeAnimation()
 {
 	Super::NativeInitializeAnimation();
+	ResetStopSelection();
 	APawn* Owner = TryGetPawnOwner();
 
 	if (!Owner)
@@ -113,6 +114,7 @@ void UMVAnimInstanceBase::NativeUpdateAnimation(float DeltaSeconds)
 	GetRotationData(DeltaSeconds);
 	GetAccelerationData(DeltaSeconds);
 	GetCharacterStateData();
+	UpdateStopSelection();
 	CalculatePivotState();
 	UpdateCycleCardinalDirection();
 }
@@ -390,3 +392,49 @@ void UMVAnimInstanceBase::ApplyPendingSprintPivotVelocity(const float DeltaSecon
 	}
 }
 
+
+void UMVAnimInstanceBase::ResetStopSelection()
+{
+	LastMovingGait = EGait::Running;
+	bHasValidMovingGait = false;
+	bUseSprintStop = false;
+	bWasMovingForStop = false;
+}
+
+void UMVAnimInstanceBase::UpdateStopSelection()
+{
+	if (bIsFalling || bActionRunning)
+	{
+		ResetStopSelection();
+		return;
+	}
+
+	const bool bMovingWithInput = IsAccelerating && bHasVelocity2D;
+	if (bMovingWithInput)
+	{
+		LastMovingGait = CurrentGait;
+		bHasValidMovingGait = true;
+	}
+
+	// 이동 중에는 다음 정지에 대비하고, 정지 시작에 한 번 확정해 감속 중 유지한다.
+	if (bMovingWithInput || bWasMovingForStop)
+	{
+		bUseSprintStop = bHasValidMovingGait && LastMovingGait == EGait::Sprinting
+			&& !CharacterInputState.WantsToStrafe && !CharacterInputState.WantsToAim;
+	}
+	bWasMovingForStop = bMovingWithInput;
+}
+
+bool UMVAnimInstanceBase::SelectLayerStopRule(const UAnimInstance* LayerInstance,
+	bool bUseGaitBasedStopSelection, bool bSprintStop, bool bLegacyRule)
+{
+	if (!bUseGaitBasedStopSelection)
+	{
+		return bLegacyRule;
+	}
+	const UMVAnimInstanceBase* MainInstance = ResolveMainAnimInstance(LayerInstance);
+	const bool bSelectSprint = MainInstance && MainInstance->bUseSprintStop
+		&& !MainInstance->bIsFalling && !MainInstance->bActionRunning
+		&& !MainInstance->CharacterInputState.WantsToStrafe && !MainInstance->CharacterInputState.WantsToAim;
+	return bSprintStop ? bSelectSprint : !bSelectSprint;
+}
