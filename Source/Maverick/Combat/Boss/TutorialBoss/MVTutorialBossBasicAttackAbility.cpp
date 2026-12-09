@@ -106,7 +106,7 @@ void UMVTutorialBossBasicAttackAbility::TraceAttack()
 		Request.FeedbackTag = GetFeedbackTag();
 		Request.DamageMultiplier = AbilityData.DamageMultiplier;
 		Request.GroggyDamageMultiplier = AbilityData.GroggyDamageMultiplier;
-		Request.HitReactionType = EMVActionHitReactionType::Flinch;
+		ApplyRowHitToResolveRequest(Request);
 		Request.HitLocation = Hit.ImpactPoint;
 		Request.ImpactNormal = Hit.ImpactNormal;
 		Request.HitLaunchData = HitLaunchData;

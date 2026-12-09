@@ -536,6 +536,21 @@ bool UMVWorldStateSubsystem::TryGetBossIntroCompleted(const FName IntroId, FMVBo
 	return true;
 }
 
+bool UMVWorldStateSubsystem::MarkBossIntroWatched(const FName IntroKey)
+{
+	if (IntroKey.IsNone()) return false;
+	const FName FlagId(*FString::Printf(TEXT("BossIntroWatched.%s"), *IntroKey.ToString()));
+	if (GetWorldFlag(FlagId, false)) return true;
+	SetWorldFlag(FlagId, true);
+	return SaveActiveSlot();
+}
+
+bool UMVWorldStateSubsystem::HasWatchedBossIntro(const FName IntroKey) const
+{
+	return !IntroKey.IsNone()
+		&& GetWorldFlag(FName(*FString::Printf(TEXT("BossIntroWatched.%s"), *IntroKey.ToString())), false);
+}
+
 void UMVWorldStateSubsystem::UpgradeSaveData()
 {
 	if (CurrentSaveData.SaveVersion < 4)

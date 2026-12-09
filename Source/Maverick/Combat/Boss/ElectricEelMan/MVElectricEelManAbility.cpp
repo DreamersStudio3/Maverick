@@ -53,6 +53,8 @@ bool UMVElectricEelManAbility::HitPlayer(AMVCharacterBase* Player, float Multipl
 	Request.FeedbackTag = GetFeedbackTag();
 	Request.DamageMultiplier = AbilityData.DamageMultiplier * Multiplier;
 	Request.GroggyDamageMultiplier = AbilityData.GroggyDamageMultiplier * Multiplier;
+	// 판정별로 분류가 달라 row 분류는 쓰지 않고, 강인도 피해만 row 값에 판정 배율을 곱한다
+	Request.PoiseDamage = AbilityData.PoiseDamage * Multiplier;
 	Request.HitReactionType = Reaction;
 	Request.HitLocation = Player->GetActorLocation();
 	Request.HitLaunchData = GetHitLaunchData();

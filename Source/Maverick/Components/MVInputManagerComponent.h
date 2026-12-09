@@ -85,6 +85,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Input|Action")
 	void ClearBufferedActionInput();
 
+	// 누운 뒤 착지처럼 행동 가능 상태로 바뀐 순간에 남은 행동 입력 버퍼를 한 번 다시 보낸다
+	bool TryReplayBufferedActionInput() { return TryRouteBufferedActionInput(); }
+
 	void BeginGameplayInputBlock();
 	void EndGameplayInputBlock();
 	bool IsGameplayInputBlocked() const { return GameplayInputBlockCount > 0; }

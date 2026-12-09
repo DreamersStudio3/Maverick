@@ -25,6 +25,6 @@ void UMVElectricEelManWAbility::TickSkill(float Elapsed)
 	TSet<TWeakObjectPtr<AActor>> HitActors;
 	const FVector Center = Character->GetActorLocation() + Character->GetActorQuat().RotateVector(ImpactOffset);
 	HitSphere(Center, FistRadius, 1.0f, EMVActionHitReactionType::Stagger, HitActors);
-	HitSphere(Center, ShockwaveRadius, 0.5f, EMVActionHitReactionType::Flinch, HitActors);
+	HitSphere(Center, ShockwaveRadius, 0.5f, EMVActionHitReactionType::Medium, HitActors);
 	EndAbility_Implementation();
 }

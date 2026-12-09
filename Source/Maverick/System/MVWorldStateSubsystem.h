@@ -13,7 +13,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMVOnPlayerProgressionChanged, const
  * 저장되어야 하는 전체 게임 상태를 소유하는 GameInstance 서브시스템.
  *
  * 마지막 체크포인트, 필드 소비·월드 플래그·퀘스트·보스 등장 완료 위치를
- * `FMVWorldSaveData`로 모아 `UMVWorldSaveGame` 슬롯에 저장/로드한다. 퀘스트나 부활 흐름 같은
+ * `FMVWorldSaveData`로 모아 `UMVWorldSaveGame` 슬롯에 저장/로드한다. 끝까지 본 보스 등장 연출은 월드 플래그로 즉시 저장한다. 퀘스트나 부활 흐름 같은
  * 도메인 시스템은 SaveGame을 직접 수정하지 않고 이 서브시스템에 변경을 요청한다.
  *
  * 라이프사이클:
@@ -134,6 +134,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|WorldState|BossIntro")
 	bool TryGetBossIntroCompleted(FName IntroId, FMVBossIntroSaveData& OutRecord) const;
+
+	// 끝까지 본 보스 등장 연출. 아이템 획득처럼 활성 슬롯에 바로 저장해 다음 실행에서도 건너뛴다
+	bool MarkBossIntroWatched(FName IntroKey);
+	bool HasWatchedBossIntro(FName IntroKey) const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Maverick|WorldState|Event")
 	FMVOnWorldStateChanged OnWorldStateChanged;

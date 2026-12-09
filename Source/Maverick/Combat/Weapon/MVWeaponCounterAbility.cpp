@@ -157,7 +157,7 @@ void UMVWeaponCounterAbility::CheckCounterBox()
 	const EMVProjectileTeam Team = Character->IsA<AMVPlayerCharacter>() ? EMVProjectileTeam::Player : EMVProjectileTeam::Enemy;
 	const int32 AttackId = CounterAttackId;
 	FMVHitResolveRequest Request = UMVWeaponSkillSupport::MakeAreaHitRequest(*this, *Character);
-	Request.HitReactionType = EMVActionHitReactionType::Knockback;
+	Request.HitReactionType = EMVActionHitReactionType::Stumble;
 	for (const FOverlapResult& Overlap : Overlaps)
 	{
 		if (!Combat->IsAbilityFollowUpActive(this, AttackId))

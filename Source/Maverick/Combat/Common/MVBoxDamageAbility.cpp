@@ -3,6 +3,10 @@
 #include "Character/MVCharacterBase.h"
 #include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Components/MVStatComponent.h"
+#include "Components/MVActionComponent.h"
+#include "Animation/AnimInstance.h"
+#include "Animation/AnimMontage.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "DrawDebugHelpers.h"
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
@@ -66,6 +70,8 @@ void UMVBoxDamageAbility::CheckBoxDamage()
 	GetBoxOffsets(Offsets);
 
 	TArray<FOverlapResult> Overlaps;
+	// Overlaps와 같은 순서로 각 결과를 낸 판정 박스 중심
+	TArray<FVector> OverlapCenters;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(MVBoxDamage), false, Character);
 	for (const FVector& Offset : Offsets)
 	{
@@ -74,12 +80,15 @@ void UMVBoxDamageAbility::CheckBoxDamage()
 		World->OverlapMultiByObjectType(BoxOverlaps, Center, Rotation,
 			FCollisionObjectQueryParams(ECC_Pawn), FCollisionShape::MakeBox(HalfExtent), Params);
 		Overlaps.Append(BoxOverlaps);
+		OverlapCenters.Reserve(OverlapCenters.Num() + BoxOverlaps.Num());
+		for (int32 BoxOverlapIndex = 0; BoxOverlapIndex < BoxOverlaps.Num(); ++BoxOverlapIndex) OverlapCenters.Add(Center);
 	}
 	UMVHitResolverSubsystem* Resolver = UMVHitResolverSubsystem::Get(World);
 	bool bHit = false;
 
-	for (const FOverlapResult& Overlap : Overlaps)
+	for (int32 OverlapIndex = 0; OverlapIndex < Overlaps.Num(); ++OverlapIndex)
 	{
+		const FOverlapResult& Overlap = Overlaps[OverlapIndex];
 		if (!bAbilityActive) break;
 		AMVCharacterBase* Victim = Cast<AMVCharacterBase>(Overlap.GetActor());
 		if (!Resolver || !IsValid(Victim) || Victim == Character || Victim->IsActorBeingDestroyed()
@@ -91,15 +100,25 @@ void UMVBoxDamageAbility::CheckBoxDamage()
 		Request.AttackInstanceId = GetAttackInstanceId();
 		Request.FeedbackTag = GetFeedbackTag();
 		Request.DamageMultiplier = AbilityData.DamageMultiplier;
-		Request.GroggyDamageMultiplier = 0.0f;
-		Request.HitReactionType = HitReactionType;
-		if (HitReactionType != EMVActionHitReactionType::None)
-		{
-			Request.GroggyDamageMultiplier = AbilityData.GroggyDamageMultiplier;
-			Request.HitLaunchData = GetHitLaunchData();
-		}
-		Request.HitLocation = Victim->GetActorLocation();
+		Request.GroggyDamageMultiplier = AbilityData.GroggyDamageMultiplier;
+		Request.HitLaunchData = GetHitLaunchData();
+		ApplyRowHitToResolveRequest(Request);
+		// 맞은 부위 판정용. 판정 박스 안에서 피해자 중심에 가장 가까운 점
+		const FVector& BoxCenter = OverlapCenters[OverlapIndex];
+		const FVector VictimLocal = Rotation.UnrotateVector(Victim->GetActorLocation() - BoxCenter);
+		Request.HitLocation = BoxCenter + Rotation.RotateVector(VictimLocal.BoundToBox(-HalfExtent, HalfExtent));
 		HitActors.Add(Victim);
+		// TODO(DodgeHitTrace): 회피 중 피격 조사용 임시 로그
+		{
+			const UAnimMontage* VictimMontage = Victim->ActionComponent ? Victim->ActionComponent->GetActiveActionMontage() : nullptr;
+			const UAnimInstance* VictimAnim = Victim->GetMesh() ? Victim->GetMesh()->GetAnimInstance() : nullptr;
+			const UAnimInstance* AttackerAnim = Character->GetMesh() ? Character->GetMesh()->GetAnimInstance() : nullptr;
+			const UAnimMontage* AttackerMontage = AttackerAnim ? AttackerAnim->GetCurrentActiveMontage() : nullptr;
+			UE_LOG(LogTemp, Warning, TEXT("[DodgeHitTrace] F=%llu T=%.3f Hit Attacker=%s Ability=%s AttackerMontage=%s AttackerPos=%.3f VictimMontage=%s Pos=%.3f Lying=%d"),
+				GFrameCounter, World->GetTimeSeconds(), *GetNameSafe(Character), *GetNameSafe(GetClass()),
+				*GetNameSafe(AttackerMontage), AttackerMontage ? AttackerAnim->Montage_GetPosition(AttackerMontage) : -1.0f, *GetNameSafe(VictimMontage),
+				VictimAnim && VictimMontage ? VictimAnim->Montage_GetPosition(VictimMontage) : -1.0f, Victim->GetCharacterIsLying() ? 1 : 0);
+		}
 		FMVResolvedHitData Resolved;
 		if (Resolver->ResolveAttackHit(Request, Resolved)) bHit = true;
 		else if (!Resolved.bBlocked) HitActors.Remove(Victim);

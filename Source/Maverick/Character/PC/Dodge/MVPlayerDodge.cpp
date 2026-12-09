@@ -11,6 +11,9 @@
 #include "Components/MVStatComponent.h"
 #include "DataAsset/MVLocomotionStanceData.h"
 #include "Engine/DataTable.h"
+#include "EngineUtils.h"
+#include "LockOnTargetComponent.h"
+#include "Character/NPC/Enemy/MVEnemy.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Tables/MVTableManager.h"
 #include "Tags/MVGameplayTags.h"
@@ -252,6 +255,17 @@ FVector2D DodgeResolveControllerSpaceInputFromWorldDirection(
 
 FRotator ResolveStrafeReferenceRotation(const AMVCharacterBase& OwnerCharacter)
 {
+	// 락온 중에는 카메라 대신 대상 방향을 앞으로 삼는다. 근거리에서 카메라 축과 대상 방향이 최대 30° 벌어져 대각·좌우 회피가 대상 기준으로 틀어지기 때문
+	const ULockOnTargetComponent* LockOn = OwnerCharacter.FindComponentByClass<ULockOnTargetComponent>();
+	const AActor* Target = LockOn && LockOn->IsTargetLocked() ? LockOn->GetTargetActor() : nullptr;
+	if (Target)
+	{
+		const FVector ToTarget = (Target->GetActorLocation() - OwnerCharacter.GetActorLocation()).GetSafeNormal2D();
+		if (!ToTarget.IsNearlyZero())
+		{
+			return FRotator(0.0f, ToTarget.Rotation().Yaw, 0.0f);
+		}
+	}
 	return OwnerCharacter.ResolveMovementInputReferenceRotation();
 }
 
@@ -411,11 +425,22 @@ UMVPlayerDodge::FMVDodgeInputContext UMVPlayerDodge::MakeDodgeInputContext(
 	DodgeInput.InputDirection = DodgeInput.bHasMovementInput
 		? DodgeResolveDirectionFromControllerSpaceInput(DodgeInput.ControllerSpaceInput)
 		: ELocomotionDirection::B;
+	// 누운 상태는 액터를 입력 방향으로 돌리지 않으므로 탈출 행 방향을 현재 액터 기준으로 다시 잡는다
+	if (DodgeInput.bHasMovementInput && OwnerCharacter->GetCharacterIsLying())
+	{
+		const FVector2D ActorSpaceInput = DodgeResolveControllerSpaceInputFromWorldDirection(
+			RawMovementDirection,
+			FRotator(0.0f, OwnerCharacter->GetActorRotation().Yaw, 0.0f));
+		if (!ActorSpaceInput.IsNearlyZero())
+		{
+			DodgeInput.InputDirection = DodgeResolveDirectionFromControllerSpaceInput(ActorSpaceInput);
+		}
+	}
 	DodgeInput.RowDirection = ResolveDodgeChooserDirection(
 		DodgeInput.bHasMovementInput,
 		DodgeInput.InputDirection);
 	DodgeInput.bUsesStep = DodgeInput.bHasMovementInput && bStrafeDodge;
-	DodgeInput.MovementDirection = DodgeInput.bUsesStep
+	DodgeInput.MovementDirection = DodgeInput.bUsesStep && !OwnerCharacter->GetCharacterIsLying()
 		? ResolveDirectionVectorFromReferenceRotation(DodgeInput.InputDirection, StrafeReferenceRotation)
 		: RawMovementDirection;
 
@@ -489,9 +514,10 @@ void UMVPlayerDodge::HandleOwnerMovementInput(const FVector& MovementInputDirect
 	{
 		if (!OwnerCharacter->TryGetControllerSpaceMovementInput(ControllerSpaceMovementInput, 0))
 		{
+			// 이동 입력 월드 방향은 카메라 기준으로 만들어졌으므로 카메라 기준으로 되돌려 원래 입력을 얻는다
 			ControllerSpaceMovementInput = DodgeResolveControllerSpaceInputFromWorldDirection(
 				MovementInputDirection,
-				ResolveStrafeReferenceRotation(*OwnerCharacter));
+				OwnerCharacter->ResolveMovementInputReferenceRotation());
 		}
 	}
 
@@ -574,6 +600,11 @@ bool UMVPlayerDodge::TryStartDodgeAction(const FMVDodgeInputContext& DodgeInput)
 
 	// bIsLying == true 이면 Escape Dodge 상황 -> 누워있는 상태는 Montage가 실행되고 있는 상태이므로 뒷 조건을 무시해야 Escape Dodge가 실행될 수 있음
 	// bIsLying == false 이면 일반 Dodge 상황 -> Montage가 실행되고 있는 상태이면 Dodge를 실행할 수 없음
+	// TODO(DodgeHitTrace): temporary dodge hit investigation log
+	UE_LOG(LogTemp, Warning, TEXT("[DodgeHitTrace] F=%llu T=%.3f DodgeRequest Running=%d Lying=%d WindowOpen=%d Interruptible=%d ActiveRow=%s"),
+		GFrameCounter, OwnerCharacter->GetWorld()->GetTimeSeconds(), bActionRunning ? 1 : 0, bIsLying ? 1 : 0,
+		InputManager->IsRecoveryEscapeWindowOpen() ? 1 : 0, ActionComponent->CanInterruptActiveAction() ? 1 : 0,
+		*ActionComponent->GetActiveActionRowName().ToString());
 	if (bActionRunning && !bCanTransitionCurrentAction)
 	{
 		return false;
@@ -650,6 +681,22 @@ bool UMVPlayerDodge::TryStartDodgeAction(const FMVDodgeInputContext& DodgeInput)
 
 	ActiveDodgeActionTableName = ActionTableName;
 	ActiveDodgeActionRowName = ActionRowName;
+	// TODO(DodgeHitTrace): temporary dodge hit investigation log
+	{
+		float ToEnemyYaw = 0.0f;
+		float EnemyDist = -1.0f;
+		for (TActorIterator<AMVEnemy> It(OwnerCharacter->GetWorld()); It; ++It)
+		{
+			const FVector To = It->GetActorLocation() - OwnerCharacter->GetActorLocation();
+			if (EnemyDist < 0.0f || To.Size2D() < EnemyDist) { EnemyDist = To.Size2D(); ToEnemyYaw = To.Rotation().Yaw; }
+		}
+		const float ControlYaw = OwnerCharacter->ResolveMovementInputReferenceRotation().Yaw;
+		UE_LOG(LogTemp, Warning, TEXT("[DodgeHitTrace] F=%llu T=%.3f DodgeStarted Row=%s Section=%s Montage=%s Input=%s Input2D=(%.2f,%.2f) Strafe=%d ControlYaw=%.1f ToEnemyYaw=%.1f EnemyDist=%.0f ActorYaw=%.1f MoveDir=%s"),
+			GFrameCounter, OwnerCharacter->GetWorld()->GetTimeSeconds(), *ActionRowName.ToString(), *StartSection.ToString(),
+			*GetNameSafe(ActionComponent->GetActiveActionMontage()), *UEnum::GetValueAsString(DodgeInput.InputDirection),
+			DodgeInput.ControllerSpaceInput.X, DodgeInput.ControllerSpaceInput.Y, DodgeInput.bUsesStep ? 1 : 0,
+			ControlYaw, ToEnemyYaw, EnemyDist, OwnerCharacter->GetActorRotation().Yaw, *DodgeInput.MovementDirection.ToCompactString());
+	}
 	if (OwnerCharacter->CombatComponent)
 	{
 		OwnerCharacter->CombatComponent->NotifyDodgeStarted(
@@ -819,7 +866,8 @@ bool UMVPlayerDodge::EvaluateDodgeChooserActionRowHandle(
 	if (ChooserDodgeActionRowHandle.IsValid())
 	{
 		OutActionRowHandle = ChooserDodgeActionRowHandle;
-		if (!DodgeInput.bHasMovementInput)
+		// 누운 상태의 탈출 회피는 방향 입력이 없어도 Chooser가 고른 탈출 행을 그대로 쓴다
+		if (!DodgeInput.bHasMovementInput && !OwnerCharacter->GetCharacterIsLying())
 		{
 			OutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(*OwnerCharacter, DodgeInput, DefaultDodgeRowIndex);
 			OutActionRowHandle.StartSection = NAME_None;

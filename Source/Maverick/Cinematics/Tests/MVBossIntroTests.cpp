@@ -239,7 +239,8 @@ bool FMVBossIntroTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Completion releases action block"), Pawn->InputManagerComponent->IsGameplayInputBlocked());
 	TestTrue(TEXT("Camera target restored"), PC->GetViewTarget() == Pawn);
 	TestFalse(TEXT("Completed intro never replays in same encounter"), Trigger->TryStartIntro(Pawn));
-	TestFalse(TEXT("Intro does not dirty saved progression"), State->IsSaveDataDirty());
+	TestTrue(TEXT("Completed intro is recorded as watched"), State->HasWatchedBossIntro(TEXT("Boss_A")));
+	TestFalse(TEXT("Watched intro is written to the active slot immediately"), State->IsSaveDataDirty());
 	Trigger->Destroy();
 	State->ResetSaveData();
 	TestTrue(TEXT("Slot reload preserves legacy record"), State->LoadFromSlot(Slot, 0));
@@ -250,9 +251,12 @@ bool FMVBossIntroTest::RunTest(const FString& Parameters)
 	TestFalse(TEXT("Waiting for entry permits debug/test activation"), AI->bBossIntroBlocked);
 	TestFalse(TEXT("Missing sequence cannot be bypassed by legacy completion"), Revisit->TryStartIntro(Pawn));
 	Revisit->IntroSequence = Sequence;
-	TestTrue(TEXT("New encounter plays after save reload"), Revisit->TryStartIntro(Pawn));
-	TestTrue(TEXT("Replayed intro locks actions"), Pawn->InputManagerComponent->IsGameplayInputBlocked());
-	Revisit->CancelIntro();
+	AI->SetBossCombatEnabled(false, nullptr);
+	TestTrue(TEXT("Watched intro survives save reload"), State->HasWatchedBossIntro(TEXT("Boss_A")));
+	TestTrue(TEXT("Watched intro is skipped on entry"), Revisit->TryStartIntro(Pawn));
+	TestEqual(TEXT("Skipped intro completes encounter at once"), Revisit->State, EMVBossIntroState::Completed);
+	TestFalse(TEXT("Skipped intro leaves actions unblocked"), Pawn->InputManagerComponent->IsGameplayInputBlocked());
+	TestTrue(TEXT("Skipped intro enables combat"), AI->BossPlayStart && AI->TargetActor == Pawn);
 	Revisit->Destroy();
 	Boss->SetActorLocation(FVector(300, 200, 1000));
 	AMVBossIntroTrigger* Interrupted = SpawnTrigger(NAME_None, Sequence);

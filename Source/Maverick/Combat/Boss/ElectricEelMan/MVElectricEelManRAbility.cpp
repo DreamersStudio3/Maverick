@@ -22,7 +22,7 @@ void UMVElectricEelManRAbility::TickSkill(float Elapsed)
 	{
 		++BurstCount;
 		TSet<TWeakObjectPtr<AActor>> HitActors;
-		HitSphere(GetOwnerCharacter()->GetActorLocation(), BurstRadius, 1.0f, EMVActionHitReactionType::Flinch, HitActors);
+		HitSphere(GetOwnerCharacter()->GetActorLocation(), BurstRadius, 1.0f, EMVActionHitReactionType::Medium, HitActors);
 	}
 	if (BurstCount >= 3) EndAbility_Implementation();
 }

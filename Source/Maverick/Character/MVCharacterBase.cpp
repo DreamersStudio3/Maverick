@@ -292,11 +292,15 @@ bool AMVCharacterBase::IsMovementInputBlocked() const
 void AMVCharacterBase::BeginInvincibility()
 {
 	++InvincibilityCount;
+	// TODO(DodgeHitTrace): temporary dodge hit investigation log
+	if (IsPlayerControlled()) UE_LOG(LogTemp, Warning, TEXT("[DodgeHitTrace] F=%llu T=%.3f InvincibleBegin Count=%d"), GFrameCounter, GetWorld()->GetTimeSeconds(), InvincibilityCount);
 }
 
 void AMVCharacterBase::EndInvincibility()
 {
 	InvincibilityCount = FMath::Max(0, InvincibilityCount - 1);
+	// TODO(DodgeHitTrace): temporary dodge hit investigation log
+	if (IsPlayerControlled()) UE_LOG(LogTemp, Warning, TEXT("[DodgeHitTrace] F=%llu T=%.3f InvincibleEnd Count=%d"), GFrameCounter, GetWorld()->GetTimeSeconds(), InvincibilityCount);
 }
 
 bool AMVCharacterBase::IsInvincible() const
