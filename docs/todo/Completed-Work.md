@@ -35,3 +35,5 @@
 - Content를 도메인 기반(PC·NPC·Combat·Gameplay·Shared·External)으로 재배치하고 DataTable을 도메인 `Table/`로 옮겼다. 헤드리스 묶음 이동은 AssetRegistry 미갱신으로 참조 수정이 누락되므로 에디터 단일 Rename과 이름 테이블 검사로 검증한다: [Content 폴더 구조](../wiki/Convention/Content-Folder-Structure/document.md)
 
 옛 문서의 미완료 체크박스, 임시 로그 계획, 브랜치·merge 절차, 에셋 잠금 메모는 완료된 작업의 현재 지식이 아니므로 승계하지 않았다.
+
+- 2026-12-09 한손검 004 발 접지 작업 종료. 원인 분리·원본 보정·최종 보간 뒤 관통 보정·소리 연결 점검 방법을 [플레이어 애니메이션](../wiki/Features/Player-Animation/document.md#한손검-004-접지)에 정리. 상세 실행 근거는 `Saved/StopSinkInvestigation/Stage5/result.md`에 보관

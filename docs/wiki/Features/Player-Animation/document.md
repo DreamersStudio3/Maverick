@@ -1,8 +1,8 @@
 ---
 제목: "플레이어 애니메이션 교체"
 부제목: "기본 로코모션 레이어와 액션 몽타주의 편집 위치"
-최근수정일: 2026-12-08
-최근수정자: "Codex"
+최근수정일: 2026-12-09
+최근수정자: "No-Jyun"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
 ---
@@ -52,8 +52,60 @@ flowchart LR
 | 착지 | 같은 레이어 → `AnimLayer_FullBodyAdditive` → `FullBodyAdditive` → `Land` | 가산 착지 Sequence Player |
 
 레이어별 스탠스: 베이스·DualWield `001`, OneHand `081`, Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
-`ABP_Base`의 `BaseLayer → Locomotion States → Stop → Stop States`에도 정지 시퀀스 직접 참조가 남아 있어 공통 세트 교체 시 함께 확인
+`ABP_Base → BaseLayer → Locomotion States → Stop`은 Linked Anim Layer의 `AnimLayer_Stop`으로 정지 자세 평가
 현재 Cycle의 실제 재생은 `State_Cycle_Update`가 선택하는 `WalkCycle/RunCycle/SprintCycle`이며 BlendSpace 기본값만 바꿔서는 교체되지 않음
+
+## 정지 동작 선택
+
+- 위치 `ABP_PlayerAnimLayerBase → AnimLayer_Stop → Stop State`의 `Pre-Stop` 전이
+- 설정 `bUseGaitBasedStopSelection` 기본 꺼짐, `ABP_PlayerOneHand`만 켜짐
+- 켜짐 상태는 `UMVAnimInstanceBase::SelectLayerStopRule`로 질주 정지 여부와 그 반대인 일반 정지 중 하나 선택
+- `LastMovingGait`는 지상에서 이동 입력·가속과 속도가 있을 때 갱신, `bUseSprintStop`은 정지 시작 때 확정해 감속 중 유지
+- 직전 질주이고 조준·옆걸음이 없으면 `SprintStop`, 나머지는 `NormalStop`
+- 공중·액션 진입 및 애니메이션 인스턴스 초기화 때 기록 폐기, 기록이 없으면 일반 정지
+- 꺼짐 상태는 기존 속도·조준·옆걸음 조건의 결과를 그대로 사용
+- 정지에서 대기로 복귀하는 신호는 메인 ABP의 `enable_transition`, 기준은 한손검 0.49 초과·다른 레이어 0.5 초과
+- 004의 `AS_GB_Stance004_SprintStop`은 0.90초까지 복귀 커브 0, 0.933초부터 1. 뼈 자세·루트 이동·길이 1초 유지
+
+### 한손검 004 접지
+
+발이 꺼지는 원인은 정지 동작 선택, 원본 높이, 자세 혼합, 최종 보간을 나누어 확인
+발볼 뼈의 중심과 실제 발바닥 높이는 다르므로 Manny Simple의 발 정점과 뼈 가중치로 표면 높이 측정
+
+| 확인한 원인 | 분리 방법 | 적용한 해결 방법 |
+| --- | --- | --- |
+| 달리기에서 질주 정지 선택, 정지 후 대기 복귀 신호 누락 | 속도·직전 이동 상태·선택된 클립·종료 커브를 함께 기록 | 직전 이동 상태로 정지 선택, 004 종료 커브와 한손검 전환 기준 보완 |
+| 이동 원본의 디딤 높이와 정지·대기 기준 불일치 | 원본 시퀀스의 발 표면과 혼합 후 자세를 따로 비교 | 대기·걷기·달리기 9개 보정, `bUseOriginalIdlePose=False`로 004 대기 자세 통일 |
+| 이동 기울임 보조가 보정한 하체 자세까지 변경 | 가산 기울임을 제외한 자세와 대조 | `bUseUpperBodyOnlyCycleLean` 기본 False, 한손검만 True로 `spine_01`부터 상체에만 적용 |
+| 리그 내부에서는 정상이나 최종 메시에서 다시 침하 | 같은 프레임의 리그 출력과 최종 발 표면 비교 | `CR_1H_StopSurfaceGrounding`을 최종 `Inertialization` 뒤로 이동 |
+| 정지 보정만으로는 락온 옆걸음의 이동 중 관통이 남음 | 실제 락온 상태의 옆·뒤 이동을 별도 재현 | 지상 Moving과 Stop에 같은 최소 관통 보정 적용 |
+
+```mermaid
+flowchart LR
+    A[이동·정지 자세] --> B[상체·슬롯·가산 자세 합성]
+    B --> C[Inertialization: 자세 전환 보간]
+    C --> D[한손검 조건부 발 관통 보정]
+    D --> E[최종 메시 자세]
+```
+
+- 원본 보정은 `pelvis`와 양쪽 `thigh/calf/foot` 트랙 사용. 다리 길이가 부족할 때만 골반을 낮추고, 발목의 수평 위치·회전과 루트·다른 뼈·재생 길이·프레임 수 보존
+- 걷기는 디딤에 가까운 발을 기준으로 보정, 달리기는 낮은 디딤 구간만 보정해 공중 구간 유지
+- 실시간 리그는 발 표면 대표점 34개로 관통량 계산. 두 뼈 IK(목표 발목 위치에 맞춰 허벅지·종아리 각도 계산)로 관통 때만 발목을 올리며, 공중 발을 내리거나 캡슐·메시 전체를 옮기지 않음
+- `BlueprintUpdateAnimation`의 `bStopGroundingLayerActive`로 한손검 판별. 지상·비액션이며 Moving 또는 Stop 가중치가 있을 때만 적용, 다른 무기·공중·공격 자세 제외
+- 시퀀스만 고친 뒤에도 최종 혼합을 재검사. 실제 발 표면·정지 초반·Idle 복귀를 함께 확인하고 입력 해제 시점과 실제 프레임 속도를 바꾸어 대조
+- 정지 전용 추적 코드는 검증 후 제거. 시퀀스 모델 갱신 도구는 유지하며, 이전 `CR_1H_StopGrounding`은 현재 경로에서 제외한 비교용 에셋
+
+검증 범위는 Windows·UE 5.9 Preview·TestMap의 Manny Simple 평지 이동·정지, 락온 옆·뒤 이동, 행동 연결과 소리 재생
+실제 30·60fps 및 약 100fps 조건에서 검사했으며 고정 120fps는 미확인
+
+현재 지면 기준은 메시 루트의 평면으로 경사 추적·발 회전 기능은 없음
+경사 접지와 다른 스탠스의 종료 신호 누락은 별도 한계이며, 질주 정지의 웅크림 자세 키는 유지
+
+### 에디터 시퀀스 모델 갱신
+
+- `UMVAnimationSequenceEditLibrary::FinalizeAnimationFrameRate`는 Python에 없는 컨트롤러의 모델 갱신 알림을 연결
+- 키와 프레임 속도 작성 뒤 재생 샘플링 정보를 동기화하며, 패키지 저장은 호출자가 수행
+- 에디터 전용 편집 동작. 게임 실행 환경에서는 False 반환
 
 ## 제자리 회전 중단과 종료
 
@@ -117,6 +169,16 @@ flowchart LR
 - 행이 없는 장비(GreatSword·Mage·Hammer 등)는 같은 테이블의 맨손 행으로 대체
 - Windows UE 5.8 PIE: 081 회피 3종, GreatSword 백스텝 대체, 누운 상태 탈출 회피 확인
 
+### 한손검 004 이동·구르기 소리
+
+- 스탠스 교체 시 소리 알림과 회피 슬롯의 승계도 함께 확인. 004 이동에는 081의 소리 알림이 없었고, 비어 있는 회피 슬롯으로 기본 구르기가 선택되어 소리 연결 누락
+- 004의 걷기·달리기·질주·앞/뒤/왼쪽 일반 정지·질주 정지·제자리 회전에는 길이가 같은 081 시퀀스의 유효한 소리 알림과 시점 사용
+- `Footstep_AnimNotify`는 플레이어에게 `BP_ThirdPersonCharacter.PlayFootstep` 호출. `FootstepAudio`의 `Walk` 큐에 캐릭터 `ShoeType`을 전달하며, 알림의 `Sound`는 플레이어가 아닌 메시의 경로에서 사용
+- 현재 004의 회피 슬롯은 비어 있어 구르기는 기본 `Dodge_P1_Roll_1H_01 → AM_GB_1H_Roll` 선택
+- 구르기 소리는 해당 몽타주에 배치. 081 구르기의 유효한 휘두름 소리 2개와 착지 발소리 1개 사용, 공용 구르기 원본 시퀀스에 중복 배치하지 않음
+- 뼈 키·루트 이동·재생 길이·접지 그래프·무적 및 회복 전환 알림 보존
+- 복구 확인은 알림 유무 → 실제 선택된 몽타주 → 발소리 호출 → 최종 오디오 출력 순서로 대조. 알림 배치만으로 소리 재생 성공을 판단하지 않음
+
 ### 팔꿈치 리타겟 보정
 
 - `RTG_C0000_to_Manny` 대상 포즈 `GroundedFeet_ElbowFix`: `lowerarm`·`hand` 회전 오프셋으로 원본 아래팔·손목 방향 일치
@@ -170,11 +232,10 @@ flowchart LR
 
 ### 정지 후 Idle 복귀
 
-- `ABP_Base → Locomotion States → Stop → Idle`: `LocomotionStopComplete > 0.5`로 전환
-- `AS_GB_SprintAndStop_022100_Root`·`022200_Root`의 종료 0.133초 전까지 커브 0, 0.1초 전까지 1로 상승 후 유지
-- Linked Anim Layer의 중첩 정지 상태에서 메인의 Relevant Anim Time Remaining 조건이 충족되지 않아 마지막 포즈가 유지되던 경로를 종료 커브로 교체
-- 정지 모션 교체 시 새 시퀀스에도 같은 종료 커브 필요, 모션 재생 배율에 따라 종료 신호 도달 시간도 함께 변경
-- Windows UE 5.8.4에서 락온 유무별 달리기·정지 및 걷기·질주·정지 후 Idle 포즈 움직임 복구 확인
+- 현재 `ABP_Base → Locomotion States → Stop → Idle`은 `enable_transition` 사용. 한손검 기준 0.49 초과, 다른 레이어 0.5 초과
+- 중첩된 정지 상태의 종료는 메인의 Relevant Anim Time Remaining만으로 판단하지 않고 시퀀스의 종료 커브로 전달
+- 정지 모션을 교체할 때 새 시퀀스의 커브 이름·최종값·재생 배율 확인 필요. 과거 `LocomotionStopComplete`만 있는 클립은 현재 조건을 만족하지 않음
+- 종료 신호가 없는 다른 스탠스의 걷기·질주는 현재 Stop이 유지될 수 있음. 이동 재입력 전이와 한손검 004 종료 보완은 별도 경로
 
 ## BloodBorne 테스트 세트
 
