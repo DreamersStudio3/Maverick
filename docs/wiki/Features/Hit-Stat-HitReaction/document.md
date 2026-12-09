@@ -1,13 +1,14 @@
 ---
 제목: Hit, Stat, HitReaction
 부제목: 적중 계산·수치 피해·피격 표현의 책임 분리
-최근수정일: 2026-11-18
-최근수정자: "Kwon-Nahoo-Man"
+최근수정일: 2026-12-09
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
   - "[[Features/Combat/Finisher/document|그로기 Finisher]]"
   - "[[Features/Duelist-Resonance/document|Duelist 공명 폭주]]"
+  - "[[Features/Combat/Combat-Spacing/document|전투 간격과 근접 회피]]"
 ---
 
 # Hit, Stat, HitReaction
@@ -55,7 +56,9 @@ flowchart TD
 | 입력·출력 | 현재 구현 |
 |---|---|
 | `FMHitReactionChooserInput.HitReactionType` | 전달된 피해 데이터의 반응 타입 |
-| `HitReactionDir` | 수평 `-ImpactNormal`과 캐릭터 전방·우측 내적으로 F/B/R/L 분류 |
+| `HitReactionDir` | 공격자 위치 4구역(-45~45 Front, 45~135 Right, 135~225 Back, 225~315 Left), 마켓 `_F`와 같은 "맞은 쪽" 기준 |
+| `HitBodyPart` | 맞은 위치에서 가장 가까운 물리 바디 본 → 부위 맵, 판정 불가 시 Chest |
+| `CurrentPosture` | 현재 누움 자세(Standing·Supine·Prone·Downed) |
 | `bPoiseBreak` | HitResolver가 계산한 강인도 파괴 예측값 |
 | `bIsAir` / `bIsGroggy` | 이동 컴포넌트의 `IsFalling()` / Stat의 `IsGroggy()` |
 | Struct 출력 | 피격 Row와 기상 Row의 `FDataTableRowHandle` |
@@ -83,14 +86,16 @@ flowchart TD
 
 | 처리 | 현재 계약 |
 |---|---|
-| 방향 회전 | 공격자 방향 기준, Back 0°·Right 90°·Front 180°·Left 270° 보정 |
+| 방향 회전 | 강인도 파괴 시 공격자가 해당 구역 정중앙에 오도록 Yaw 보정 |
+| 누움 판정 | 선택 row의 `ResultPosture`가 Standing이 아니면 착지 시퀀스 |
 | Launch | `HitDirection` 수평 정규화, 수평 속도 `LaunchDistance / LaunchDuration`, 수직 속도 음수 제한 |
 | KnockDown·Airborne 시작 | 기존 시퀀스 타이머·구독 정리, 기상 차단, 0.5초 뒤 낙하 상태 검사 |
 | 0.5초 후 공중 | 이동 모드·누움 상태 변경 이벤트 구독, 착지 대기 |
-| 0.5초 후 지상 또는 착지 | `Land` 섹션 전환, 실패 시 액션 취소; 누움 상태 설정과 기상 지연 시작 |
+| 0.5초 후 지상 또는 착지 | `Land` 섹션 전환, 실패 시 액션 취소; 누움 상태 설정과 기상 지연 시작. 마지막 섹션(`Lying`)을 `Montage_SetNextSection`으로 반복 |
 | 구독 중 다시 낙하 | `Fall` 섹션 전환, 실패 시 액션 취소; 기상 타이머 제거·기상 차단 |
-| 기상 입력 | 누워 있고 `bIsFalling == false`, 지연 종료 후 유효한 Dodge 이외 입력 태그로 기상 |
-| 기상 실행 | 이동·회전 활성화, 현재 액션 취소 후 저장한 기상 Row 시작, 누움 상태 해제 |
+| 기상 입력 | 누워 있고 `bIsFalling == false`, 지연 종료 후 유효한 Dodge 이외 입력 태그로 기상. 입력 없으면 `AutoGetupDelay`(2초) 뒤 자동 기상 |
+| 탈출 회피 | 누운 상태(Land 시작 이후)에서 회피 입력, 넘어지는 중 누른 회피는 누운 순간 버퍼에서 재전송 |
+| 기상 실행 | 이동·회전 활성화, `TryTransitionActionFromRowHandle`로 누운 몽타주에서 기상 Row로 같은 슬롯 교차 블렌드(먼저 멈추면 로코모션 포즈가 섞여 튐), 누움 상태 해제 |
 
 `CanGetupDelay`는 현재 `int32`, 기본값 1초이며 타이머 종료는 기상 허용만 설정
 구형 착지 감지·기상 요청 Notify 없이 컴포넌트의 타이머와 이동 모드 이벤트로 진행
@@ -105,6 +110,18 @@ flowchart TD
 ### 검증 경계
 
 현재 C++와 이벤트 바인딩 기준 계약이며, Blueprint의 Chooser Row·Montage Section·StateTree 이벤트 배선은 에디터 검증 대상
+
+## 플레이어 피격 에셋 · 2026-12
+
+- 범위: 플레이어만. 적·보스 피격 연결은 기존 구조 유지
+- 분류: `Flinch→Medium`, `Knockback→Stumble` CoreRedirects, 새 값 `Heavy`·`Slamdown`·`Trip`, `Stagger`는 마켓 Stagger 의미
+- 적 공격의 분류·강인도 피해: 공격 row(`FMVSkillDataTableColumn`)의 `HitReactionType`·`PoiseDamage`, `ApplyRowHitToResolveRequest`로 요청에 반영. None이면 경고
+- 에셋: `Content/PC/HitReaction/Animations/Hitreact/`(마켓 `Hitreact_Content` 기반 서 있는 몽타주 89개·누움 21개), `DT_PC_HitReaction`·`CHT_PC_HitReaction`
+- 누움 몽타주 섹션: Default → `Land`(실제 착지) → `Lying`(루프)
+- Medium·Stumble 후딜 `MV Recovery Escape Window`, Heavy는 30프레임~끝으로 통일
+- 플레이어 초기 강인도 20(`DT_CharacterStat`)
+- 섹션·노티파이 편집용 에디터 함수: `UMVMontageSectionEditorLibrary`(엔진 Python이 `CompositeSections` 미노출)
+- 추적 로그 `[LyingTrace]`·`[DodgeHitTrace]`·`[DodgeBlockTrace]`는 팀 PIE 확인 후 제거 예정
 
 ## 그로기 상태 계약
 

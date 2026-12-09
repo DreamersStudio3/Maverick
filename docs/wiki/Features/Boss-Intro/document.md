@@ -1,7 +1,7 @@
 ---
 제목: 보스 등장 연출
 부제목: 진입 블록·Level Sequence·플레이별 재생과 입력 복구
-최근수정일: 2026-12-07
+최근수정일: 2026-12-09
 최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick 아키텍처]]"
@@ -63,7 +63,7 @@ flowchart TD
 ## 수명과 책임
 
 - `AMVBossIntroTrigger`: 겹침·시퀀스·입력 차단·복구·AI 전투 시작 브리지 소유, 단일 로컬 플레이어 기준
-- 새 플레이·맵 재진입의 새 트리거는 `Waiting`에서 시작, 기존 관람 완료 기록과 무관하게 첫 박스 진입에서 재생
+- 새 트리거는 `Waiting`에서 시작. 끝까지 본 연출은 첫 박스 진입 때 마지막 프레임을 한 번 평가해 보스 최종 위치만 반영하고 바로 전투 시작
 - `bPauseAtEnd`로 마지막 평가 Transform 확보, `ForceRestoreState`와 `Stop` 이후 해당 Transform 재적용
 - 등장 대기에는 `SetBossCombatEnabled(false, nullptr)`로 자동 AI만 정지, K/L·준비 상태의 수동 공격 시험 허용
 - 실제 재생 구간에만 `AMVAIController.bBossIntroBlocked` 활성, K/L·수동 공격 시험 차단; 중단·완료 시 차단 해제
@@ -77,7 +77,9 @@ flowchart TD
 
 ## 저장 데이터 호환
 
-- 사용자 요청에 따른 관람 후 생략 기능 제거, 트리거의 `WorldState` 의존성·기록 조회·기록 저장·슬롯 쓰기·로드 이벤트 구독 제거
+- 관람 기록: 자연 종료 시 월드 플래그 `BossIntroWatched.<키>`를 활성 슬롯에 바로 저장(아이템 획득과 같은 방식). 키는 `IntroId`, 없으면 시퀀스 경로
+- 건너뛴 재생은 기록을 다시 쓰지 않음. 다시 보려면 세이브 슬롯 삭제
+- 2026-11-02에 제거했던 관람 후 생략을 2026-12 사용자 요청으로 플래그 방식으로 재도입, 아래 `BossIntros` 위치 기록은 여전히 미사용
 - `FMVWorldSaveData.BossIntros`와 `SaveVersion = 3` 구조는 기존 슬롯 호환용으로 유지, 기존 성장·퀘스트·체크포인트 데이터 삭제 없음
 - 기존 `IntroId`·맵 이름·최종 `FTransform` 기록이 남아 있어도 현재 트리거의 재생·배치 위치에 영향 없음
 - `Intro Id` 변경·저장 슬롯 삭제·`ResetSaveData` 없이 새 플레이에서 재관람 가능
@@ -106,6 +108,14 @@ flowchart TD
 원본 실행 관측: `Saved/BossIntroDiagnosis/`, Git 제외
 
 ## 검증
+
+### 관람 후 건너뛰기 재도입 · 2026-12-08
+
+Claude / Windows / UE 5.9 실제 실행
+
+- `MasterLS` 재생 끝 16.47→10.8초로 마지막 샷 이후 빈 구간 제거
+- 자동화 테스트 `Maverick.Cinematics.BossIntro` 통과, PIE 재실행에서 `[BossIntroTrace] Start Skip=1` 확인
+- `LS_Duelist2` 카메라 컷 트랙 Can Blend + 마지막 컷 Ease Out 1초: 종료 시 FOV 37.5→90°를 0.95초에 걸쳐 블렌드, 건너뛴 재생은 블렌드 없음
 
 ### 관람 후 생략 제거
 
