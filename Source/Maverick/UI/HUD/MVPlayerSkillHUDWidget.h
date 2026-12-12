@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "InputCoreTypes.h"
 #include "UI/Base/MVWidgetBase.h"
 #include "Enum/MVSkillSlot.h"
 #include "Struct/MVWeaponTypes.h"
@@ -8,6 +9,8 @@
 
 class UMVCombatComponent;
 class UMVSkillSlotWidget;
+class UOverlay;
+class USizeBox;
 class UTexture2D;
 class UInputAction;
 class UMVWeaponComponent;
@@ -27,8 +30,9 @@ struct FMVSkillHUDInputBinding
 };
 
 /**
- * 현재 무기의 QWER 선택과 사용 키를 표시하는 전투 HUD.
- * 선택·무기·입력 변경 때 그림과 안내를 다시 읽고, 매 프레임에는 연계·대기시간·게이지만 읽는다.
+ * 현재 무기의 패시브·QWER 선택과 사용 키를 마름모 배치로 표시하는 전투 HUD.
+ * 상하좌우 칸은 시계방향 Tempo(Q)·Spatial(W)·Ultimate(R)·Reactive(E), 중앙 작은 칸은 패시브다.
+ * 선택·무기·패시브·입력 변경 때 그림과 안내를 다시 읽고, 매 프레임에는 연계·대기시간·게이지만 읽는다.
  * Construct에서 무기·입력 알림을 구독하고 Destruct/재연결에서 이전 구독을 해제한다.
  * 선택·비용·게이지를 변경하지 않으며 미완성 선택은 그림과 준비 중 상태만 표시한다.
  */
@@ -55,6 +59,15 @@ protected:
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|Skill")
+	TObjectPtr<USizeBox> SkillDiamondBox;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|Skill")
+	TObjectPtr<UOverlay> SkillDiamondOverlay;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|Skill")
+	TObjectPtr<UMVSkillSlotWidget> PassiveSkillSlot;
+
+	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|Skill")
 	TObjectPtr<UMVSkillSlotWidget> QSkillSlot;
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|Skill")
 	TObjectPtr<UMVSkillSlotWidget> WSkillSlot;
@@ -64,20 +77,13 @@ protected:
 	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|Skill")
 	TObjectPtr<UMVSkillSlotWidget> RSkillSlot;
 
-	UPROPERTY(BlueprintReadOnly, meta = (BindWidgetOptional), Category = "Maverick|UI|Skill")
-	TObjectPtr<UMVSkillSlotWidget> QChainTimer;
-
+	/** 마름모 한 칸의 한 변 길이 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|Skill", meta = (ClampMin = "1.0"))
-	float SkillSlotSize = 72.0f;
+	float SkillSlotSize = 64.0f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|Skill", meta = (ClampMin = "0.0"))
-	float SkillSlotGap = 12.0f;
-
+	/** 중앙 패시브 칸 크기. 마름모 한 칸 대비 비율 */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|Skill", meta = (ClampMin = "0.1", ClampMax = "1.0"))
-	float ChainTimerScale = 0.5f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|Skill", meta = (ClampMin = "0.0"))
-	float ChainTimerGap = 2.0f;
+	float PassiveSlotScale = 0.6f;
 
 	/** 이전 Blueprint 직렬화 호환용. 실제 그림은 선택 행에서 읽는다. */
 	UPROPERTY(meta = (DeprecatedProperty, DeprecationMessage = "Icons now come from selected skill rows"))
@@ -87,11 +93,14 @@ protected:
 	TArray<TSoftObjectPtr<UTexture2D>> RSkillIconAssets;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|Skill")
 	TSoftObjectPtr<UTexture2D> FallbackSkillIcon;
+	UPROPERTY()
+	TMap<FKey, TSoftObjectPtr<UTexture2D>> InputGlyphs;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Maverick|UI|Skill|Input")
 	TArray<FMVSkillHUDInputBinding> SkillInputBindings;
 
 private:
 	bool BuildNativeWidgetTree();
+	void ApplyDiamondLayout();
 	void RefreshPresentation();
 	void RefreshSkillSlots();
 	void HandleSelectionChanged(const FMVSkillSelectionContext& Scope);
@@ -100,6 +109,7 @@ private:
 	UFUNCTION() void RefreshInputHints();
 	UFUNCTION() void HandleWeaponChanged(const FMVEquippedWeaponState& State);
 	UFUNCTION() void HandlePawnChanged(APawn* Previous, APawn* Next);
+	UFUNCTION() void HandleActivePassiveChanged();
 
 	UPROPERTY(Transient)
 	TWeakObjectPtr<UMVCombatComponent> BoundCombatComponent;
@@ -110,5 +120,5 @@ private:
 	UPROPERTY(Transient)
 	TWeakObjectPtr<UEnhancedInputLocalPlayerSubsystem> BoundInputSubsystem;
 	FDelegateHandle SelectionChangedHandle;
-	EMVEquippedStyle DisplayedStyle = EMVEquippedStyle::None;
+	FGameplayTag DisplayedWeaponType;
 };

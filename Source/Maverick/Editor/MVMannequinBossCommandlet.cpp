@@ -40,7 +40,7 @@
 
 static bool ConfigureMannequinEvasion(UBlueprint* BP, USkeletalMesh* Mesh, const FString& Folder, TArray<UObject*>& Assets)
 {
-	auto* Source = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/PC/Dodge/Animations/OneHand/AM_1H_Step_B"));
+	auto* Source = LoadObject<UAnimMontage>(nullptr, TEXT("/Game/PC/Dodge/Animations/Stance000/AM_GB_S000_Step_B"));
 	if (!BP || !Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return false;
 	FKismetEditorUtilities::CompileBlueprint(BP);
 	auto* Boss = Cast<AMVMannequinBoss>(BP->GeneratedClass->GetDefaultObject());
@@ -383,7 +383,7 @@ int32 UMVMannequinBossCommandlet::Main(const FString& Params)
 	TArray<UAnimMontage*> DashMontages;
 	for (const TCHAR* Direction : DashDirections)
 	{
-		const FString SourcePath = FString::Printf(TEXT("/Game/PC/Dodge/Animations/OneHand/AM_1H_Step_%s"), Direction);
+		const FString SourcePath = FString::Printf(TEXT("/Game/PC/Dodge/Animations/Stance000/AM_GB_S000_Step_%s"), Direction);
 		auto* Source = LoadObject<UAnimMontage>(nullptr, *SourcePath);
 		if (!Source || Source->GetSkeleton() != Mesh->GetSkeleton()) return 1;
 		const FString Name = FString::Printf(TEXT("AM_MannequinBoss_Dash_%s"), Direction);

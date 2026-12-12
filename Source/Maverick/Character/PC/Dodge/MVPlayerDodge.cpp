@@ -1,4 +1,4 @@
-#include "Character/PC/Dodge/MVPlayerDodge.h"
+ï»¿#include "Character/PC/Dodge/MVPlayerDodge.h"
 #include "Animation/AnimMontage.h"
 #include "Animation/NotifyStates/MVAnimNotifyState_Invincible.h"
 
@@ -9,6 +9,7 @@
 #include "Components/MVCombatComponent.h"
 #include "Components/MVInputManagerComponent.h"
 #include "Components/MVStatComponent.h"
+#include "Components/MVWeaponComponent.h"
 #include "DataAsset/MVLocomotionStanceData.h"
 #include "Engine/DataTable.h"
 #include "EngineUtils.h"
@@ -70,21 +71,8 @@ FString DodgeCharacterIndexCodeToTableToken(const FGameplayTag CharacterIndexCod
 	return Token;
 }
 
-FString DodgeEquippedStyleToRowToken(const EMVEquippedStyle EquippedStyle)
-{
-	switch (EquippedStyle)
-	{
-	case EMVEquippedStyle::OneHand:
-		return TEXT("1H");
-	case EMVEquippedStyle::BareHand:
-		return TEXT("BH");
-	case EMVEquippedStyle::TwoHand:
-		return TEXT("2H");
-	case EMVEquippedStyle::DualWield:
-		return TEXT("DW");
-	}
-	return FString();
-}
+// ì´ë¦„ ê·œì¹™ í´ë°± í–‰ì˜ ìŠ¤íƒ ìŠ¤ í† í°. Dodge_<ìºë¦­í„°>_<ì¢…ë¥˜>_S000[_ë°©í–¥]_<ë²ˆí˜¸>
+const TCHAR* const MVDodgeDefaultStanceRowToken = TEXT("S000");
 
 FString DodgeDirectionToRowToken(const ELocomotionDirection Direction)
 {
@@ -255,7 +243,7 @@ FVector2D DodgeResolveControllerSpaceInputFromWorldDirection(
 
 FRotator ResolveStrafeReferenceRotation(const AMVCharacterBase& OwnerCharacter)
 {
-	// ¶ô¿Â Áß¿¡´Â Ä«¸Ş¶ó ´ë½Å ´ë»ó ¹æÇâÀ» ¾ÕÀ¸·Î »ï´Â´Ù. ±Ù°Å¸®¿¡¼­ Ä«¸Ş¶ó Ãà°ú ´ë»ó ¹æÇâÀÌ ÃÖ´ë 30¡Æ ¹ú¾îÁ® ´ë°¢¡¤ÁÂ¿ì È¸ÇÇ°¡ ´ë»ó ±âÁØÀ¸·Î Æ²¾îÁö±â ¶§¹®
+	// ë½ì˜¨ ì¤‘ì—ëŠ” ì¹´ë©”ë¼ ëŒ€ì‹  ëŒ€ìƒ ë°©í–¥ì„ ì•ìœ¼ë¡œ ì‚¼ëŠ”ë‹¤. ê·¼ê±°ë¦¬ì—ì„œ ì¹´ë©”ë¼ ì¶•ê³¼ ëŒ€ìƒ ë°©í–¥ì´ ìµœëŒ€ 30Â° ë²Œì–´ì ¸ ëŒ€ê°Â·ì¢Œìš° íšŒí”¼ê°€ ëŒ€ìƒ ê¸°ì¤€ìœ¼ë¡œ í‹€ì–´ì§€ê¸° ë•Œë¬¸
 	const ULockOnTargetComponent* LockOn = OwnerCharacter.FindComponentByClass<ULockOnTargetComponent>();
 	const AActor* Target = LockOn && LockOn->IsTargetLocked() ? LockOn->GetTargetActor() : nullptr;
 	if (Target)
@@ -413,7 +401,7 @@ UMVPlayerDodge::FMVDodgeInputContext UMVPlayerDodge::MakeDodgeInputContext(
 
 	DodgeInput.bHasMovementInput = !DodgeInput.ControllerSpaceInput.IsNearlyZero();
 
-	// Todo: IsLyingÀ» °í·ÁÇØ¼­ StrafeMode ½Ã Dodge¿Í °°Àº DodgeInputÀ» ¸¸µé ¼ö ÀÖµµ·Ï ÇØ¾ßÇÔ. (ÇöÀç´Â IsLyingÀÏ ¶§ DodgeInputÀÌ ¸¸µé¾îÁöÁö ¾ÊÀ½)
+	// Todo: IsLyingì„ ê³ ë ¤í•´ì„œ StrafeMode ì‹œ Dodgeì™€ ê°™ì€ DodgeInputì„ ë§Œë“¤ ìˆ˜ ìˆë„ë¡ í•´ì•¼í•¨. (í˜„ì¬ëŠ” IsLyingì¼ ë•Œ DodgeInputì´ ë§Œë“¤ì–´ì§€ì§€ ì•ŠìŒ)
 	//const bool bIsLying = OwnerCharacter->GetCharacterIsLying();
 	const bool bFreeDodge = (DodgeInput.bHasMovementInput && !OwnerCharacter->CharacterInputState.WantsToStrafe && !OwnerCharacter->CharacterInputState.WantsToAim) /*|| bIsLying*/;
 	const bool bStrafeDodge = (!bFreeDodge && (OwnerCharacter->CharacterInputState.WantsToStrafe || OwnerCharacter->CharacterInputState.WantsToAim)) /*|| bIsLying*/;
@@ -425,7 +413,7 @@ UMVPlayerDodge::FMVDodgeInputContext UMVPlayerDodge::MakeDodgeInputContext(
 	DodgeInput.InputDirection = DodgeInput.bHasMovementInput
 		? DodgeResolveDirectionFromControllerSpaceInput(DodgeInput.ControllerSpaceInput)
 		: ELocomotionDirection::B;
-	// ´©¿î »óÅÂ´Â ¾×ÅÍ¸¦ ÀÔ·Â ¹æÇâÀ¸·Î µ¹¸®Áö ¾ÊÀ¸¹Ç·Î Å»Ãâ Çà ¹æÇâÀ» ÇöÀç ¾×ÅÍ ±âÁØÀ¸·Î ´Ù½Ã Àâ´Â´Ù
+	// ëˆ„ìš´ ìƒíƒœëŠ” ì•¡í„°ë¥¼ ì…ë ¥ ë°©í–¥ìœ¼ë¡œ ëŒë¦¬ì§€ ì•Šìœ¼ë¯€ë¡œ íƒˆì¶œ í–‰ ë°©í–¥ì„ í˜„ì¬ ì•¡í„° ê¸°ì¤€ìœ¼ë¡œ ë‹¤ì‹œ ì¡ëŠ”ë‹¤
 	if (DodgeInput.bHasMovementInput && OwnerCharacter->GetCharacterIsLying())
 	{
 		const FVector2D ActorSpaceInput = DodgeResolveControllerSpaceInputFromWorldDirection(
@@ -472,8 +460,8 @@ void UMVPlayerDodge::ApplyDodgeInputContext(
 	if (!DodgeInput.FacingDirection.IsNearlyZero())
 	{
 		BeginLockOnPawnRotationSuppressionForDodge(OwnerCharacter);
-		// Todo: MakeDodgeInputContext¿¡¼­ bIsLyingÀ» °í·ÁÇØ¼­ StrafeMode ½Ã Dodge¿Í °°Àº DodgeInputÀ» ¸¸µé ¼ö ÀÖµµ·Ï ÇØ¾ßÇÔ. (ÇöÀç´Â IsLyingÀÏ ¶§ DodgeInputÀÌ ¸¸µé¾îÁöÁö ¾ÊÀ½)
-		// ÇöÀç´Â ÀÓ½Ã·Î bIsLyingÀÏ ¶§´Â SetActorRotationÀ» ÇÏÁö ¾Êµµ·Ï Ã³¸®ÇÔ.
+		// Todo: MakeDodgeInputContextì—ì„œ bIsLyingì„ ê³ ë ¤í•´ì„œ StrafeMode ì‹œ Dodgeì™€ ê°™ì€ DodgeInputì„ ë§Œë“¤ ìˆ˜ ìˆë„ë¡ í•´ì•¼í•¨. (í˜„ì¬ëŠ” IsLyingì¼ ë•Œ DodgeInputì´ ë§Œë“¤ì–´ì§€ì§€ ì•ŠìŒ)
+		// í˜„ì¬ëŠ” ì„ì‹œë¡œ bIsLyingì¼ ë•ŒëŠ” SetActorRotationì„ í•˜ì§€ ì•Šë„ë¡ ì²˜ë¦¬í•¨.
 		if(!OwnerCharacter.GetCharacterIsLying())
 		{
 			OwnerCharacter.SetActorRotation(MakeYawRotationFromDirection(DodgeInput.FacingDirection));
@@ -514,7 +502,7 @@ void UMVPlayerDodge::HandleOwnerMovementInput(const FVector& MovementInputDirect
 	{
 		if (!OwnerCharacter->TryGetControllerSpaceMovementInput(ControllerSpaceMovementInput, 0))
 		{
-			// ÀÌµ¿ ÀÔ·Â ¿ùµå ¹æÇâÀº Ä«¸Ş¶ó ±âÁØÀ¸·Î ¸¸µé¾îÁ³À¸¹Ç·Î Ä«¸Ş¶ó ±âÁØÀ¸·Î µÇµ¹·Á ¿ø·¡ ÀÔ·ÂÀ» ¾ò´Â´Ù
+			// ì´ë™ ì…ë ¥ ì›”ë“œ ë°©í–¥ì€ ì¹´ë©”ë¼ ê¸°ì¤€ìœ¼ë¡œ ë§Œë“¤ì–´ì¡Œìœ¼ë¯€ë¡œ ì¹´ë©”ë¼ ê¸°ì¤€ìœ¼ë¡œ ë˜ëŒë ¤ ì›ë˜ ì…ë ¥ì„ ì–»ëŠ”ë‹¤
 			ControllerSpaceMovementInput = DodgeResolveControllerSpaceInputFromWorldDirection(
 				MovementInputDirection,
 				OwnerCharacter->ResolveMovementInputReferenceRotation());
@@ -598,8 +586,8 @@ bool UMVPlayerDodge::TryStartDodgeAction(const FMVDodgeInputContext& DodgeInput)
 	const bool bIsLying = OwnerCharacter->GetCharacterIsLying();
 	const bool bCanTransitionCurrentAction = bIsLying || (bActionRunning && CanTransitionCurrentAction(*InputManager, *ActionComponent));
 
-	// bIsLying == true ÀÌ¸é Escape Dodge »óÈ² -> ´©¿öÀÖ´Â »óÅÂ´Â Montage°¡ ½ÇÇàµÇ°í ÀÖ´Â »óÅÂÀÌ¹Ç·Î µŞ Á¶°ÇÀ» ¹«½ÃÇØ¾ß Escape Dodge°¡ ½ÇÇàµÉ ¼ö ÀÖÀ½
-	// bIsLying == false ÀÌ¸é ÀÏ¹İ Dodge »óÈ² -> Montage°¡ ½ÇÇàµÇ°í ÀÖ´Â »óÅÂÀÌ¸é Dodge¸¦ ½ÇÇàÇÒ ¼ö ¾øÀ½
+	// bIsLying == true ì´ë©´ Escape Dodge ìƒí™© -> ëˆ„ì›ŒìˆëŠ” ìƒíƒœëŠ” Montageê°€ ì‹¤í–‰ë˜ê³  ìˆëŠ” ìƒíƒœì´ë¯€ë¡œ ë’· ì¡°ê±´ì„ ë¬´ì‹œí•´ì•¼ Escape Dodgeê°€ ì‹¤í–‰ë  ìˆ˜ ìˆìŒ
+	// bIsLying == false ì´ë©´ ì¼ë°˜ Dodge ìƒí™© -> Montageê°€ ì‹¤í–‰ë˜ê³  ìˆëŠ” ìƒíƒœì´ë©´ Dodgeë¥¼ ì‹¤í–‰í•  ìˆ˜ ì—†ìŒ
 	// TODO(DodgeHitTrace): temporary dodge hit investigation log
 	UE_LOG(LogTemp, Warning, TEXT("[DodgeHitTrace] F=%llu T=%.3f DodgeRequest Running=%d Lying=%d WindowOpen=%d Interruptible=%d ActiveRow=%s"),
 		GFrameCounter, OwnerCharacter->GetWorld()->GetTimeSeconds(), bActionRunning ? 1 : 0, bIsLying ? 1 : 0,
@@ -718,11 +706,11 @@ bool UMVPlayerDodge::ResolveDodgeActionRowHandle(
 		return true;
 	}
 
-	// 2) Chooser. í–‰ì´ ì‹¤ì œë¡œ ì—†ìœ¼ë©´ ë§¨ì† í–‰ìœ¼ë¡œ ëŒ€ì²´
+	// 2) Chooser. í–‰ì´ ì‹¤ì œë¡œ ì—†ìœ¼ë©´ ê¸°ë³¸ ìŠ¤íƒ ìŠ¤(S000) í–‰ìœ¼ë¡œ ëŒ€ì²´
 	if (EvaluateDodgeChooserActionRowHandle(DodgeInput, OutActionRowHandle))
 	{
 		return IsDodgeActionRowAvailable(OutActionRowHandle)
-			|| TryResolveBareHandDodgeActionRowHandle(DodgeInput, OutActionRowHandle);
+			|| TryResolveDefaultStanceDodgeActionRowHandle(DodgeInput, OutActionRowHandle);
 	}
 
 	if (!bUseNamingConventionWhenChooserUnavailable)
@@ -762,8 +750,7 @@ bool UMVPlayerDodge::ResolveDodgeActionRowHandle(
 
 	OutActionRowHandle.ActionRow.DataTable = const_cast<UDataTable*>(ActionDataTable);
 	OutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(*OwnerCharacter, DodgeInput, DefaultDodgeRowIndex);
-	return IsDodgeActionRowAvailable(OutActionRowHandle)
-		|| TryResolveBareHandDodgeActionRowHandle(DodgeInput, OutActionRowHandle);
+	return IsDodgeActionRowAvailable(OutActionRowHandle);
 }
 
 bool UMVPlayerDodge::TryResolveStanceDodgeActionRowHandle(
@@ -771,7 +758,9 @@ bool UMVPlayerDodge::TryResolveStanceDodgeActionRowHandle(
 	FMVDodgeActionRowHandle& OutActionRowHandle) const
 {
 	const AMVPlayerCharacter* OwnerCharacter = GetPlayerCharacter();
-	const UMVLocomotionStanceData* Stance = OwnerCharacter ? OwnerCharacter->GetLocomotionStance() : nullptr;
+	const UMVLocomotionStanceData* Stance = OwnerCharacter && OwnerCharacter->WeaponComponent
+		? OwnerCharacter->WeaponComponent->GetActiveLocomotionStance()
+		: nullptr;
 	if (!Stance || OwnerCharacter->GetCharacterIsLying())
 	{
 		return false;
@@ -790,22 +779,18 @@ bool UMVPlayerDodge::TryResolveStanceDodgeActionRowHandle(
 	return true;
 }
 
-bool UMVPlayerDodge::TryResolveBareHandDodgeActionRowHandle(
+bool UMVPlayerDodge::TryResolveDefaultStanceDodgeActionRowHandle(
 	const FMVDodgeInputContext& DodgeInput,
 	FMVDodgeActionRowHandle& InOutActionRowHandle) const
 {
-	// ìŠ¤íƒ ìŠ¤ ìŠ¬ë¡¯Â·ìŠ¤íƒ€ì¼ í–‰ì´ ëª¨ë‘ ì—†ëŠ” ì¥ë¹„(MageÂ·HammerÂ·GreatSword ë“±)ëŠ” ê°™ì€ í…Œì´ë¸”ì˜ ë§¨ì† í–‰ ì‚¬ìš©
+	// Chooserê°€ í…Œì´ë¸”ì— ì—†ëŠ” í–‰ì„ ê³ ë¥¸ ê²½ìš° ê°™ì€ í…Œì´ë¸”ì˜ ê¸°ë³¸ ìŠ¤íƒ ìŠ¤ í–‰ ì‚¬ìš©
 	const AMVCharacterBase* OwnerCharacter = GetPlayerCharacter();
 	if (!OwnerCharacter || !InOutActionRowHandle.ActionRow.DataTable)
 	{
 		return false;
 	}
 
-	InOutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(
-		*OwnerCharacter,
-		DodgeInput,
-		DefaultDodgeRowIndex,
-		EMVEquippedStyle::BareHand);
+	InOutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(*OwnerCharacter, DodgeInput, DefaultDodgeRowIndex);
 	InOutActionRowHandle.StartSection = NAME_None;
 	return IsDodgeActionRowAvailable(InOutActionRowHandle);
 }
@@ -866,14 +851,14 @@ bool UMVPlayerDodge::EvaluateDodgeChooserActionRowHandle(
 	if (ChooserDodgeActionRowHandle.IsValid())
 	{
 		OutActionRowHandle = ChooserDodgeActionRowHandle;
-		// ´©¿î »óÅÂÀÇ Å»Ãâ È¸ÇÇ´Â ¹æÇâ ÀÔ·ÂÀÌ ¾ø¾îµµ Chooser°¡ °í¸¥ Å»Ãâ ÇàÀ» ±×´ë·Î ¾´´Ù
+		// ëˆ„ìš´ ìƒíƒœì˜ íƒˆì¶œ íšŒí”¼ëŠ” ë°©í–¥ ì…ë ¥ì´ ì—†ì–´ë„ Chooserê°€ ê³ ë¥¸ íƒˆì¶œ í–‰ì„ ê·¸ëŒ€ë¡œ ì“´ë‹¤
 		if (!DodgeInput.bHasMovementInput && !OwnerCharacter->GetCharacterIsLying())
 		{
 			OutActionRowHandle.ActionRow.RowName = MakeDodgeActionRowName(*OwnerCharacter, DodgeInput, DefaultDodgeRowIndex);
 			OutActionRowHandle.StartSection = NAME_None;
 		}
 
-		// ´©¿öÀÖ´Â »óÅÂ¿¡¼­ ±¸¸£±â ½Ã, Ä³¸¯ÅÍ ÀÌµ¿ Active && Ä³¸¯ÅÍ bIsLyingÀ» false
+		// ëˆ„ì›ŒìˆëŠ” ìƒíƒœì—ì„œ êµ¬ë¥´ê¸° ì‹œ, ìºë¦­í„° ì´ë™ Active && ìºë¦­í„° bIsLyingì„ false
 		OwnerCharacter->SetCharacterMovementRotationActive(true, true);
 		OwnerCharacter->SetCharacterIsLying(false);
 
@@ -923,8 +908,7 @@ FName UMVPlayerDodge::MakeDodgeActionTableName(const UDataTable* ActionDataTable
 FName UMVPlayerDodge::MakeDodgeActionRowName(
 	const AMVCharacterBase& OwnerCharacter,
 	const FMVDodgeInputContext& DodgeInput,
-	const int32 Index,
-	const EMVEquippedStyle StyleOverride) const
+	const int32 Index) const
 {
 	const FString CharacterIndexCodeToken = DodgeCharacterIndexCodeToTableToken(OwnerCharacter.GetCharacterIndexCode());
 	if (CharacterIndexCodeToken.IsEmpty())
@@ -932,21 +916,13 @@ FName UMVPlayerDodge::MakeDodgeActionRowName(
 		return NAME_None;
 	}
 
-	const FString EquippedStyleToken = DodgeEquippedStyleToRowToken(
-		StyleOverride != EMVEquippedStyle::None ? StyleOverride : OwnerCharacter.GetEquippedStyle());
-	
-	if (EquippedStyleToken.IsEmpty())
-	{
-		return NAME_None;
-	}
-	
 	const int32 ClampedIndex = FMath::Max(1, Index);
 	if (!DodgeInput.bHasMovementInput)
 	{
 		return FName(*FString::Printf(
 			TEXT("Dodge_%s_Backstep_%s_%02d"),
 			*CharacterIndexCodeToken,
-			*EquippedStyleToken,
+			MVDodgeDefaultStanceRowToken,
 			ClampedIndex));
 	}
 
@@ -956,7 +932,7 @@ FName UMVPlayerDodge::MakeDodgeActionRowName(
 		return FName(*FString::Printf(
 			TEXT("Dodge_%s_Step_%s_%s_%02d"),
 			*CharacterIndexCodeToken,
-			*EquippedStyleToken,
+			MVDodgeDefaultStanceRowToken,
 			*DirectionToken,
 			ClampedIndex));
 	}
@@ -964,7 +940,7 @@ FName UMVPlayerDodge::MakeDodgeActionRowName(
 	return FName(*FString::Printf(
 		TEXT("Dodge_%s_Roll_%s_%02d"),
 		*CharacterIndexCodeToken,
-		*EquippedStyleToken,
+		MVDodgeDefaultStanceRowToken,
 		ClampedIndex));
 }
 
@@ -1056,7 +1032,7 @@ bool UMVPlayerDodge::CanConsumeDodgeCost(
 			* StatComponent->GetDodgeStaminaCostMultiplier();
 	}
 
-	// °ø°İ¡¤½ºÅ³°ú °°Àº ±âÁØ: ºñ¿ë Àü·®ÀÌ ¾ø¾îµµ ³²Àº ½ºÅÂ¹Ì³Ê°¡ ÀÖÀ¸¸é ½ÃÀÛÇÏ°í ³²Àº ¸¸Å­ ¼ÒÁø
+	// ê³µê²©Â·ìŠ¤í‚¬ê³¼ ê°™ì€ ê¸°ì¤€: ë¹„ìš© ì „ëŸ‰ì´ ì—†ì–´ë„ ë‚¨ì€ ìŠ¤íƒœë¯¸ë„ˆê°€ ìˆìœ¼ë©´ ì‹œì‘í•˜ê³  ë‚¨ì€ ë§Œí¼ ì†Œì§„
 	return OutInstantCost <= 0.0f || StatComponent->HasAnyStamina();
 }
 

@@ -28,7 +28,7 @@ flowchart TD
     Handlers --> Combat
     Handlers --> Weapon["UMVWeaponComponent<br/>퀵슬롯·장착 검증"]
     Weapon -->|공격·장착 Skill Row / ChangeWeapon| Combat
-    Weapon --> WeaponVisual["무기 메시·장착 변경 이벤트<br/>스타일별 Anim Layer"]
+    Weapon --> WeaponVisual["무기 메시·장착 변경 이벤트<br/>무기 행 Anim Layer·스탠스"]
     Handlers --> PlayerDomains["Dodge / Consumable / Finisher"]
     Inventory["UMVInventoryComponent<br/>태그별 소유와 수량"] -->|소유 무기 확인| Weapon
     PlayerDomains -->|포션 수량 차감| Inventory
@@ -84,16 +84,16 @@ flowchart TD
 | `UMVHitReaction` | Chooser 기반 피격·Additive, 착지·기상 표현 |
 | `UMVInputManagerComponent` | 입력 Snapshot, 짧은 Buffer, 우선순위 처리기 배분 |
 | `UMVInventoryComponent` | 아이템 태그별 소유·수량·보유 한도 관리, 가방과 HUD에 변경 알림 |
-| `UMVWeaponComponent` | 교체 입력·퀵슬롯·장착 상태·무기 메시·적중 Snapshot·스타일별 공격·Skill Row 원천 |
+| `UMVWeaponComponent` | 교체 입력·퀵슬롯·장착 상태·무기 메시·적중 Snapshot·무기 종류별 공격·Skill Row 원천 |
 | `UMotionWarpingComponent` | Action·Montage 공간 보정 |
 
 ### WeaponComponent 경계
 
 - 퀵슬롯은 인벤토리가 보유한 무기 태그만 참조. NPC 기본 무기는 NPC에 지정한 무기 행 사용
 - `CurrentWeaponState`: 장착 Row에서 복사한 전투·메시 상태, HitResolver의 Snapshot 원천
-- `WeaponSkillMaps`: 에디터에서 구성하는 스타일별 `UMVWeaponSkillMap` 목록
-- `SkillBlueprint`: `BeginPlay`에서 `WeaponSkillMaps`를 `EMVEquippedStyle` key로 색인
-- `SkillTreeStates`: 스타일별 해금·장착 스킬 런타임 상태와 조회·변경 API 원천
+- `WeaponSkillMaps`: 에디터에서 구성하는 무기 종류별 `UMVWeaponSkillMap` 목록
+- `SkillBlueprint`: `BeginPlay`에서 `WeaponSkillMaps`를 각 맵의 `WeaponType`(`Weapon.Type.*`) 태그로 색인
+- `SkillTreeStates`: 무기 종류별 해금·장착 스킬 런타임 상태와 조회·변경 API 원천
 - 맨손: 소유 목록과 퀵슬롯에 포함하지 않는 내부 장착 fallback
 
 ### 플레이어 가방과 저장

@@ -7,6 +7,7 @@
 #include "Components/MVInventoryComponent.h"
 #include "Character/MVCharacterBase.h"
 #include "Components/MVCombatComponent.h"
+#include "DataAsset/MVWeaponStanceData.h"
 #include "Components/MVStatComponent.h"
 #include "Components/MeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -42,7 +43,7 @@ UMVWeaponComponent::UMVWeaponComponent()
 
 	BareHandWeapon.ItemTag = MVGameplayTags::Item_Weapon_BareHand;
 	BareHandWeapon.DisplayName = NSLOCTEXT("MaverickWeapon", "BareHandDisplayName", "Bare Hand");
-	BareHandWeapon.EquippedStyle = EMVEquippedStyle::BareHand;
+	BareHandWeapon.WeaponTypeTag = MVGameplayTags::Weapon_Type_BareHand;
 	BareHandWeapon.AttackPower = 0.0f;
 	BareHandWeapon.RangeType = EMVWeaponRangeType::Melee;
 	BareHandWeapon.AttachSocketName = TEXT("hand_r_socket");
@@ -70,25 +71,23 @@ void UMVWeaponComponent::BeginPlay()
 			continue;
 		}
 
-		if (SkillBlueprint.Contains(OneSkillMap->WeaponStyle))
+		if (!OneSkillMap->WeaponType.IsValid() || SkillBlueprint.Contains(OneSkillMap->WeaponType))
 		{
 			UE_LOG(
 				LogTemp,
 				Error,
-				TEXT("Duplicate weapon skill map style ignored. Owner=%s Style=%d SkillMap=%s."),
+				TEXT("Invalid or duplicate weapon skill map type ignored. Owner=%s WeaponType=%s SkillMap=%s."),
 				*GetNameSafe(GetOwner()),
-				static_cast<int32>(OneSkillMap->WeaponStyle),
+				*OneSkillMap->WeaponType.ToString(),
 				*GetNameSafe(OneSkillMap));
 			continue;
 		}
 
-		// Creating Search Map along with WeaponSkillMaps for each WeaponStyle
-		SkillBlueprint.Add(OneSkillMap->WeaponStyle, OneSkillMap);
+		SkillBlueprint.Add(OneSkillMap->WeaponType, OneSkillMap);
 
-		// Initialize SkillTreeStates for each WeaponStyle
 		FMVSkillTreeState NewState;
-		NewState.EquippedStyle = OneSkillMap->WeaponStyle;
-		SkillTreeStates.Add(OneSkillMap->WeaponStyle, NewState);
+		NewState.WeaponType = OneSkillMap->WeaponType;
+		SkillTreeStates.Add(OneSkillMap->WeaponType, NewState);
 	}
 
 	InitializeWeaponProgress();
@@ -364,9 +363,9 @@ float UMVWeaponComponent::GetEquippedWeaponAttackPower() const
 	return FMath::Max(0.0f, CurrentWeaponState.AttackPower);
 }
 
-EMVEquippedStyle UMVWeaponComponent::GetEquippedStyle() const
+FGameplayTag UMVWeaponComponent::GetEquippedWeaponType() const
 {
-	return CurrentWeaponState.EquippedStyle;
+	return CurrentWeaponState.WeaponTypeTag;
 }
 
 EMVWeaponRangeType UMVWeaponComponent::GetWeaponRangeType() const
@@ -374,9 +373,9 @@ EMVWeaponRangeType UMVWeaponComponent::GetWeaponRangeType() const
 	return CurrentWeaponState.RangeType;
 }
 
-bool UMVWeaponComponent::GetWeaponSkillState(EMVEquippedStyle EquippedStyle, FMVSkillTreeState& Output) const
+bool UMVWeaponComponent::GetWeaponSkillState(const FGameplayTag WeaponType, FMVSkillTreeState& Output) const
 {
-	const FMVSkillTreeState* Result = SkillTreeStates.Find(EquippedStyle);
+	const FMVSkillTreeState* Result = SkillTreeStates.Find(WeaponType);
 	if(Result)
 	{
 		Output = *Result;
@@ -387,9 +386,9 @@ bool UMVWeaponComponent::GetWeaponSkillState(EMVEquippedStyle EquippedStyle, FMV
 	return false;
 }
 
-bool UMVWeaponComponent::GetSkillTree(EMVEquippedStyle EquippedStyle, UMVWeaponSkillMap*& Output) const
+bool UMVWeaponComponent::GetSkillTree(const FGameplayTag WeaponType, UMVWeaponSkillMap*& Output) const
 {
-	const TObjectPtr<UMVWeaponSkillMap>* Result = SkillBlueprint.Find(EquippedStyle);
+	const TObjectPtr<UMVWeaponSkillMap>* Result = SkillBlueprint.Find(WeaponType);
 
 	if(Result && *Result)
 	{
@@ -402,42 +401,31 @@ bool UMVWeaponComponent::GetSkillTree(EMVEquippedStyle EquippedStyle, UMVWeaponS
 }
 
 bool UMVWeaponComponent::GetBasicAttackRow(
-	const EMVEquippedStyle EquippedStyle,
 	const EMVCombatActionTypes ActionType,
 	FDataTableRowHandle& Output) const
 {
-	const TObjectPtr<UMVWeaponSkillMap>* SkillMap = SkillBlueprint.Find(EquippedStyle);
-	if (!SkillMap || !*SkillMap)
+	if (!ActiveStance)
 	{
 		Output = FDataTableRowHandle();
 		return false;
 	}
 
-	return SkillMap->Get()->GetBasicAttackRow(ActionType, Output);
+	return ActiveStance->GetBasicAttackRow(ActionType, Output);
 }
 
 // Return Type is Copy TMap. But the number's of element is small and value is FDataTableRowHandle which is small struct. So Copying is not expensive. 
-const TMap<EMVSkillSlot, FDataTableRowHandle> UMVWeaponComponent::GetEquippedSkill(EMVEquippedStyle EquippedStyle) const
+const TMap<EMVSkillSlot, FDataTableRowHandle> UMVWeaponComponent::GetEquippedSkill(const FGameplayTag WeaponType) const
 {
 	FMVSkillTreeState State;
 	TMap<EMVSkillSlot, FDataTableRowHandle> Result;
-	EMVEquippedStyle StyleToCheck;
+	// 빈 태그는 현재 장착 무기 종류로 조회
+	const FGameplayTag TypeToCheck = WeaponType.IsValid() ? WeaponType : CurrentWeaponState.WeaponTypeTag;
 	
-	// If EquippedStyle is None, use the current weapon's equipped style to get the skill tree state.
-	if(EquippedStyle == EMVEquippedStyle::None)
-	{
-		StyleToCheck = CurrentWeaponState.EquippedStyle;
-	}
-	else
-	{
-		StyleToCheck = EquippedStyle;
-	}
-	
-	if (GetWeaponSkillState(StyleToCheck, State))
+	if (GetWeaponSkillState(TypeToCheck, State))
 	{
 		Result = State.EquippedSkill;
 		Result.Remove(EMVSkillSlot::PassiveSkill);
-		if (StyleToCheck == CurrentWeaponState.EquippedStyle)
+		if (TypeToCheck == CurrentWeaponState.WeaponTypeTag)
 		{
 			FDataTableRowHandle PassiveRow;
 			if (GetEquippedWeaponPassiveRow(PassiveRow))
@@ -452,13 +440,13 @@ const TMap<EMVSkillSlot, FDataTableRowHandle> UMVWeaponComponent::GetEquippedSki
 }
 
 bool UMVWeaponComponent::GetEquippedSkillRow(
-	const EMVEquippedStyle EquippedStyle,
+	const FGameplayTag WeaponType,
 	const EMVSkillSlot SkillSlot,
 	FDataTableRowHandle& Output) const
 {
 	if (SkillSlot == EMVSkillSlot::PassiveSkill)
 	{
-		if (EquippedStyle == CurrentWeaponState.EquippedStyle)
+		if (WeaponType == CurrentWeaponState.WeaponTypeTag)
 		{
 			return GetEquippedWeaponPassiveRow(Output);
 		}
@@ -466,7 +454,7 @@ bool UMVWeaponComponent::GetEquippedSkillRow(
 		return false;
 	}
 
-	const FMVSkillTreeState* SkillTreeState = SkillTreeStates.Find(EquippedStyle);
+	const FMVSkillTreeState* SkillTreeState = SkillTreeStates.Find(WeaponType);
 	const FDataTableRowHandle* RowHandle = SkillTreeState
 		? SkillTreeState->EquippedSkill.Find(SkillSlot)
 		: nullptr;
@@ -480,14 +468,14 @@ bool UMVWeaponComponent::GetEquippedSkillRow(
 	return true;
 }
 
-bool UMVWeaponComponent::UnlockSkill(EMVEquippedStyle EquippedStyle, FDataTableRowHandle RowHandle)
+bool UMVWeaponComponent::UnlockSkill(const FGameplayTag WeaponType, FDataTableRowHandle RowHandle)
 {
 	if (!RowHandle.DataTable || RowHandle.RowName.IsNone())
 	{
 		return false;
 	}
 
-	TObjectPtr<UMVWeaponSkillMap>* SkillMapPtr = SkillBlueprint.Find(EquippedStyle);
+	TObjectPtr<UMVWeaponSkillMap>* SkillMapPtr = SkillBlueprint.Find(WeaponType);
 	
 	// If the skill map is not found for the given equipped style, return false
 	if(SkillMapPtr == nullptr || *SkillMapPtr == nullptr)
@@ -514,7 +502,7 @@ bool UMVWeaponComponent::UnlockSkill(EMVEquippedStyle EquippedStyle, FDataTableR
 	}
 
 	// If the skill is already unlocked, return false
-	FMVSkillTreeState* SkillTreeStatePtr = SkillTreeStates.Find(EquippedStyle);
+	FMVSkillTreeState* SkillTreeStatePtr = SkillTreeStates.Find(WeaponType);
 	if (SkillTreeStatePtr == nullptr || SkillTreeStatePtr->UnlockedSkills.Contains(FMVHashDataTableRowHandle(RowHandle)))
 	{
 		return false;
@@ -538,14 +526,14 @@ bool UMVWeaponComponent::UnlockSkill(EMVEquippedStyle EquippedStyle, FDataTableR
 	return true;
 }
 
-bool UMVWeaponComponent::EquipSkill(EMVEquippedStyle EquippedStyle, FDataTableRowHandle RowHandle)
+bool UMVWeaponComponent::EquipSkill(const FGameplayTag WeaponType, FDataTableRowHandle RowHandle)
 {
 	if (!RowHandle.DataTable || RowHandle.RowName.IsNone())
 	{
 		return false;
 	}
 
-	TObjectPtr<UMVWeaponSkillMap>* SkillMapPtr = SkillBlueprint.Find(EquippedStyle);
+	TObjectPtr<UMVWeaponSkillMap>* SkillMapPtr = SkillBlueprint.Find(WeaponType);
 
 	// If the skill map is not found for the given equipped style, return false
 	if (SkillMapPtr == nullptr || *SkillMapPtr == nullptr)
@@ -562,7 +550,7 @@ bool UMVWeaponComponent::EquipSkill(EMVEquippedStyle EquippedStyle, FDataTableRo
 	}
 
 	// Check if the skill is unlocked before equipping
-	FMVSkillTreeState* SkillTreeStatePtr = SkillTreeStates.Find(EquippedStyle);
+	FMVSkillTreeState* SkillTreeStatePtr = SkillTreeStates.Find(WeaponType);
 	if (SkillTreeStatePtr == nullptr
 		|| !SkillTreeStatePtr->UnlockedSkills.Contains(FMVHashDataTableRowHandle(RowHandle)))
 	{
@@ -571,25 +559,24 @@ bool UMVWeaponComponent::EquipSkill(EMVEquippedStyle EquippedStyle, FDataTableRo
 
 	if (SkillSlot == EMVSkillSlot::PassiveSkill)
 	{
-		return EquippedStyle == CurrentWeaponState.EquippedStyle
+		return WeaponType == CurrentWeaponState.WeaponTypeTag
 			&& SelectPassive(CurrentWeaponState.WeaponTypeTag, RowHandle);
 	}
 
-	const auto Result = TryEquipActiveSkill(EquippedStyle, SkillSlot, RowHandle);
+	const auto Result = TryEquipActiveSkill(WeaponType, SkillSlot, RowHandle);
 	return Result == EMVSkillSelectionStatus::Changed || Result == EMVSkillSelectionStatus::Unchanged;
 }
 
 TArray<FMVPassiveSkillCandidate> UMVWeaponComponent::GetPassiveCandidates(const FGameplayTag WeaponTypeTag) const
 {
 	TArray<FMVPassiveSkillCandidate> Result;
-	EMVEquippedStyle WeaponStyle;
-	if (!ResolveOwnedWeaponTypeStyle(WeaponTypeTag, WeaponStyle))
+	if (!IsOwnedWeaponType(WeaponTypeTag))
 	{
 		return Result;
 	}
 
-	const TObjectPtr<UMVWeaponSkillMap>* SkillMap = SkillBlueprint.Find(WeaponStyle);
-	const FMVSkillTreeState* SkillState = SkillTreeStates.Find(WeaponStyle);
+	const TObjectPtr<UMVWeaponSkillMap>* SkillMap = SkillBlueprint.Find(WeaponTypeTag);
+	const FMVSkillTreeState* SkillState = SkillTreeStates.Find(WeaponTypeTag);
 	if (!SkillMap || !*SkillMap || !SkillState)
 	{
 		return Result;
@@ -670,8 +657,7 @@ bool UMVWeaponComponent::SelectPassive(
 				if (bChanged)
 				{
 					StoreWeaponProgress(true);
-					EMVEquippedStyle Style;
-					if (ResolveOwnedWeaponTypeStyle(WeaponTypeTag, Style)) BroadcastSkillSelectionChanged(Style, EMVSkillSlot::PassiveSkill, WeaponTypeTag);
+					BroadcastSkillSelectionChanged(WeaponTypeTag, EMVSkillSlot::PassiveSkill);
 				}
 				OnPassiveOptionsChanged.Broadcast();
 			};
@@ -709,8 +695,7 @@ bool UMVWeaponComponent::ClearSelectedPassive(const FGameplayTag WeaponTypeTag)
 	ON_SCOPE_EXIT
 	{
 		StoreWeaponProgress(true);
-		EMVEquippedStyle Style;
-		if (ResolveOwnedWeaponTypeStyle(WeaponTypeTag, Style)) BroadcastSkillSelectionChanged(Style, EMVSkillSlot::PassiveSkill, WeaponTypeTag);
+		BroadcastSkillSelectionChanged(WeaponTypeTag, EMVSkillSlot::PassiveSkill);
 		OnPassiveOptionsChanged.Broadcast();
 	};
 	if (CurrentWeaponState.bValid
@@ -721,51 +706,27 @@ bool UMVWeaponComponent::ClearSelectedPassive(const FGameplayTag WeaponTypeTag)
 	return true;
 }
 
-bool UMVWeaponComponent::ResolveOwnedWeaponTypeStyle(
-	const FGameplayTag WeaponTypeTag,
-	EMVEquippedStyle& OutputStyle) const
+bool UMVWeaponComponent::IsOwnedWeaponType(const FGameplayTag WeaponTypeTag) const
 {
 	if (!WeaponTypeTag.IsValid())
 	{
 		return false;
 	}
-
-	bool bFound = false;
-	const auto ConsiderWeapon = [&WeaponTypeTag, &OutputStyle, &bFound](
-		const FGameplayTag& CandidateType, const EMVEquippedStyle CandidateStyle)
+	if ((CurrentWeaponState.bValid && CurrentWeaponState.WeaponTypeTag.MatchesTagExact(WeaponTypeTag))
+		|| BareHandWeapon.WeaponTypeTag.MatchesTagExact(WeaponTypeTag))
 	{
-		if (!CandidateType.MatchesTagExact(WeaponTypeTag))
-		{
-			return true;
-		}
-		if (bFound && OutputStyle != CandidateStyle)
-		{
-			return false;
-		}
-		OutputStyle = CandidateStyle;
-		bFound = true;
 		return true;
-	};
-
-	if (CurrentWeaponState.bValid
-		&& !ConsiderWeapon(CurrentWeaponState.WeaponTypeTag, CurrentWeaponState.EquippedStyle))
-	{
-		return false;
-	}
-	if (!ConsiderWeapon(BareHandWeapon.WeaponTypeTag, BareHandWeapon.EquippedStyle))
-	{
-		return false;
 	}
 	for (const TPair<FGameplayTag, FDataTableRowHandle>& OwnedWeapon : GetOwnedWeapons())
 	{
 		const FMVWeaponTableRow* Row = ResolveWeaponRow(
-			OwnedWeapon.Value, TEXT("UMVWeaponComponent::ResolveOwnedWeaponTypeStyle"));
-		if (Row && !ConsiderWeapon(Row->WeaponTypeTag, Row->EquippedStyle))
+			OwnedWeapon.Value, TEXT("UMVWeaponComponent::IsOwnedWeaponType"));
+		if (Row && Row->WeaponTypeTag.MatchesTagExact(WeaponTypeTag))
 		{
-			return false;
+			return true;
 		}
 	}
-	return bFound;
+	return false;
 }
 
 bool UMVWeaponComponent::IsValidPassiveCandidateRow(const FDataTableRowHandle& RowHandle) const
@@ -905,12 +866,11 @@ void UMVWeaponComponent::ApplyEquippedWeaponState(
 {
 	const bool bShouldRefreshCombat =
 		bRefreshCombat || !CurrentWeaponState.bValid
-		|| CurrentWeaponState.EquippedStyle != NewState.EquippedStyle;
+		|| CurrentWeaponState.WeaponTypeTag != NewState.WeaponTypeTag;
 	const bool bPassiveContextChanged =
 		!CurrentWeaponState.bValid
 		|| CurrentWeaponState.ItemTag != NewState.ItemTag
-		|| CurrentWeaponState.WeaponTypeTag != NewState.WeaponTypeTag
-		|| CurrentWeaponState.EquippedStyle != NewState.EquippedStyle;
+		|| CurrentWeaponState.WeaponTypeTag != NewState.WeaponTypeTag;
 	UMVStatComponent* StatComponent = bPassiveContextChanged && GetOwner()
 		? GetOwner()->FindComponentByClass<UMVStatComponent>() : nullptr;
 	if (IsValid(StatComponent))
@@ -933,20 +893,32 @@ void UMVWeaponComponent::ApplyEquippedWeaponState(
 	CurrentWeaponState.TraceRadius = FMath::Max(0.0f, CurrentWeaponState.TraceRadius);
 	CurrentWeaponState.bValid = true;
 
-	SyncOwnerEquippedStyle();
+	// 평타 세트가 스탠스에 있으므로 전투 맵 갱신 전에 스탠스를 정한다
+	const UMVWeaponStanceData* PreviousStance = ActiveStance;
+	ResetActiveStance();
 	if (bShouldRefreshCombat)
 	{
 		RefreshOwnerCombatComponent();
 	}
-	else if (bPassiveContextChanged)
+	else
 	{
-		RefreshOwnerCombatSkillSlot(EMVSkillSlot::PassiveSkill);
+		if (ActiveStance != PreviousStance)
+		{
+			RefreshOwnerCombatBasicAttacks();
+		}
+		if (bPassiveContextChanged)
+		{
+			RefreshOwnerCombatSkillSlot(EMVSkillSlot::PassiveSkill);
+		}
 	}
 	if (IsValid(StatComponent))
 	{
 		StatComponent->EndMaxHPModifierBatch();
 	}
 	ApplyWeaponVisual();
+	// 새 레이어가 초기화 시 현재 스탠스를 읽도록 스탠스를 정한 뒤 레이어를 연결한다
+	LinkWeaponAnimLayer();
+	OnActiveStanceChanged.Broadcast(ActiveStanceTag, ActiveStance);
 	if (bBroadcast)
 	{
 		OnEquippedWeaponChanged.Broadcast(CurrentWeaponState);
@@ -958,7 +930,6 @@ FMVEquippedWeaponState UMVWeaponComponent::MakeStateFromWeaponRow(const FMVWeapo
 	FMVEquippedWeaponState State;
 	State.ItemTag = WeaponRow.ItemTag;
 	State.WeaponTypeTag = WeaponRow.WeaponTypeTag;
-	State.EquippedStyle = WeaponRow.EquippedStyle;
 	State.AttackPower = FMath::Max(0.0f, WeaponRow.AttackPower);
 	State.WeaponPoise = FMath::Max(0.0f, WeaponRow.WeaponPoise);
 	State.RangeType = WeaponRow.RangeType;
@@ -969,6 +940,8 @@ FMVEquippedWeaponState UMVWeaponComponent::MakeStateFromWeaponRow(const FMVWeapo
 	State.SecondaryAttachSocketName = WeaponRow.SecondaryAttachSocketName;
 	State.SecondaryAttachTransform = WeaponRow.SecondaryAttachTransform;
 	State.TraceRadius = FMath::Max(0.0f, WeaponRow.TraceRadius);
+	State.AnimLayerClass = WeaponRow.AnimLayerClass;
+	State.Stances = WeaponRow.Stances;
 	State.bValid = WeaponRow.ItemTag.IsValid();
 	return State;
 }
@@ -977,7 +950,7 @@ FMVWeaponHitSnapshot UMVWeaponComponent::MakeHitSnapshotFromState(const FMVEquip
 {
 	FMVWeaponHitSnapshot Snapshot;
 	Snapshot.ItemTag = WeaponState.ItemTag;
-	Snapshot.EquippedStyle = WeaponState.EquippedStyle;
+	Snapshot.WeaponTypeTag = WeaponState.WeaponTypeTag;
 	Snapshot.AttackPower = FMath::Max(0.0f, WeaponState.AttackPower);
 	Snapshot.RangeType = WeaponState.RangeType;
 	Snapshot.bValid = WeaponState.bValid;
@@ -986,7 +959,7 @@ FMVWeaponHitSnapshot UMVWeaponComponent::MakeHitSnapshotFromState(const FMVEquip
 
 bool UMVWeaponComponent::CanEquipWeaponState(const FMVEquippedWeaponState& WeaponState) const
 {
-	if (WeaponState.EquippedStyle == EMVEquippedStyle::BareHand)
+	if (WeaponState.ItemTag.MatchesTag(MVGameplayTags::Item_Weapon_BareHand))
 	{
 		return true;
 	}
@@ -1133,21 +1106,24 @@ bool UMVWeaponComponent::ValidateWeaponTraceSockets(
 	return false;
 }
 
-void UMVWeaponComponent::SyncOwnerEquippedStyle() const
-{
-	if (AMVCharacterBase* OwnerCharacter = Cast<AMVCharacterBase>(GetOwner()))
-	{
-		OwnerCharacter->SetEquippedStyle(CurrentWeaponState.EquippedStyle);
-	}
-}
-
 void UMVWeaponComponent::RefreshOwnerCombatComponent() const
 {
 	if (AActor* Owner = GetOwner())
 	{
 		if (UMVCombatComponent* CombatComponent = Owner->FindComponentByClass<UMVCombatComponent>())
 		{
-			CombatComponent->ChangeWeapon(CurrentWeaponState.EquippedStyle);
+			CombatComponent->ChangeWeapon(CurrentWeaponState.WeaponTypeTag);
+		}
+	}
+}
+
+void UMVWeaponComponent::RefreshOwnerCombatBasicAttacks() const
+{
+	if (AActor* Owner = GetOwner())
+	{
+		if (UMVCombatComponent* CombatComponent = Owner->FindComponentByClass<UMVCombatComponent>())
+		{
+			CombatComponent->RefreshBasicAttacks();
 		}
 	}
 }
@@ -1172,7 +1148,7 @@ void UMVWeaponComponent::ApplyWeaponVisual()
 
 	if (CurrentWeaponState.WeaponMesh.IsNull())
 	{
-		if (CurrentWeaponState.ItemTag.IsValid() && CurrentWeaponState.EquippedStyle != EMVEquippedStyle::BareHand)
+		if (CurrentWeaponState.ItemTag.IsValid() && !CurrentWeaponState.ItemTag.MatchesTag(MVGameplayTags::Item_Weapon_BareHand))
 		{
 			UE_LOG(
 				LogTemp,
@@ -1380,7 +1356,6 @@ void UMVWeaponComponent::InitSkillTreeStates()
 {
 	for (auto& Pair : SkillTreeStates)
 	{
-		// Find the SkillMap corresponding to the WeaponStyle of the SkillTreeState
 		TObjectPtr<UMVWeaponSkillMap>* FoundSkillMap = SkillBlueprint.Find(Pair.Key);
 		if (!FoundSkillMap || !*FoundSkillMap)
 		{
@@ -1403,7 +1378,7 @@ void UMVWeaponComponent::InitSkillSlotState(
 {
 	if (MVSkillSelectionData::IsActiveSlot(SkillSlot))
 	{
-		const auto* Map = SkillBlueprint.Find(SkillTreeState.EquippedStyle);
+		const auto* Map = SkillBlueprint.Find(SkillTreeState.WeaponType);
 		if (Map && *Map) MVSkillSelectionData::InitializeActiveSlot(**Map, SkillSlot, SkillTreeState);
 		return;
 	}
@@ -1417,9 +1392,9 @@ void UMVWeaponComponent::InitSkillSlotState(
 			UE_LOG(
 				LogTemp,
 				Warning,
-				TEXT("Invalid weapon skill row ignored. Owner=%s Style=%d Slot=%d DataTable=%s Row=%s."),
+				TEXT("Invalid weapon skill row ignored. Owner=%s WeaponType=%s Slot=%d DataTable=%s Row=%s."),
 				*GetNameSafe(GetOwner()),
-				static_cast<int32>(SkillTreeState.EquippedStyle),
+				*SkillTreeState.WeaponType.ToString(),
 				static_cast<int32>(SkillSlot),
 				*GetNameSafe(RowHandle.DataTable),
 				*RowHandle.RowName.ToString());
@@ -1446,9 +1421,9 @@ void UMVWeaponComponent::InitSkillSlotState(
 		UE_LOG(
 			LogTemp,
 			Error,
-			TEXT("Weapon skill slot has no valid auto-unlocked default. Owner=%s Style=%d Slot=%d."),
+			TEXT("Weapon skill slot has no valid auto-unlocked default. Owner=%s WeaponType=%s Slot=%d."),
 			*GetNameSafe(GetOwner()),
-			static_cast<int32>(SkillTreeState.EquippedStyle),
+			*SkillTreeState.WeaponType.ToString(),
 			static_cast<int32>(SkillSlot));
 	}
 }

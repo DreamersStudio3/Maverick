@@ -24,7 +24,7 @@ def configure_duelist_resonance():
         return mat
     warning = material('M_ResonanceWarning', (2.5, 0.015, 0.035, 1), 0.22)
     energy = material('M_ResonanceToxicEnergy', (0.35, 6, 0.8, 1), 0.6)
-    sequences = '/Game/NPC/Boss/DuelistComplete/Animations/AnimationsSequence/'
+    sequences = '/Game/Shared/Animations/NPC/Boss/DuelistComplete/AnimationsSequence/'
     def montage(name, source_name, duration):
         sequence = unreal.load_asset(sequences + source_name)
         assert sequence, source_name

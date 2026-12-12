@@ -24,5 +24,5 @@ namespace MVSkillHUDPresentation
 	MAVERICK_API FText MakeKeyLabel(const TArray<FKey>& ActionKeys, const TArray<FKey>& ModifierKeys,
 		bool bRequiresModifier, bool bGamepad, bool bTouch = false);
 	MAVERICK_API FText MakeMappedKeyLabel(TConstArrayView<const FEnhancedActionKeyMapping> Mappings,
-		const UInputAction* Action, const UInputAction* AdditionalModifier, bool bGamepad, bool bTouch = false);
+		const UInputAction* Action, const UInputAction* AdditionalModifier, bool bGamepad, bool bTouch = false, TArray<FKey>* OutKeys = nullptr);
 }

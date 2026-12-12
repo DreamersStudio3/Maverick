@@ -274,16 +274,6 @@ void AMVCharacterBase::SetLyingFaceDirection(EMVHitReactionDir HitReactionDir)
 	}
 }
 
-void AMVCharacterBase::SetEquippedStyle(const EMVEquippedStyle NewEquippedStyle)
-{
-	EquippedStyle = NewEquippedStyle;
-}
-
-EMVEquippedStyle AMVCharacterBase::GetEquippedStyle() const
-{
-	return EquippedStyle;
-}
-
 bool AMVCharacterBase::IsMovementInputBlocked() const
 {
 	return InputManagerComponent && InputManagerComponent->IsMovementInputBlocked();

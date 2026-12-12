@@ -1,0 +1,39 @@
+# 무기 스탠스 재설계 (남은 작업)
+
+- 목표: 스탠스를 무기가 소유하고(완료), 무기 종류는 `Weapon.Type` 태그로 식별(완료), 무기 스탠스 데이터가 평타 세트를 갖게 해 GreatSword 패시브(아트록스) 스탠스 전환을 구현
+- 상태: 1단계 스탠스 소유권 이동, 무기 정리(DualWield·Mage·Hammer 삭제), 2단계 EquippedStyle → `Weapon.Type` 전환 완료(`6dcba944`). 3단계 평타 세트 이동 완료(`fda7d3c9`). 4단계 GreatSword 패시브 '죽음의 검' 구현, 5단계 스킬 HUD 마름모 배치·패시브 칸·Passive 평타 몽타주 분리 구현·PIE 확인, 모두 미커밋. 남은 것: Passive 평타 애님 시퀀스 교체(개발자), 맨 마지막에 애님 레이어 통합. 브랜치 `feature/greatsword-split`, 미푸시
+- 결정:
+  - 2026-12-10 지현님 합의: 현재 구조(무기 스탠스 데이터에셋) 유지. 애님 레이어 여러 벌 방식과 구조 차이는 작고 스탠스 에셋을 이미 활용 중이라 이 방향 채택. 애님 레이어(`ABP_PlayerColossalSword`·`ABP_PlayerOneHand`)는 맨 마지막에 하나로 통합. 로코모션 상태별 로직이 있는 `PC/Locomotion/ABP_PlayerAnimLayerBase`만 건드리지 않으면 그 위 구성은 자유
+  - 2단계: `EMVEquippedStyle` 삭제. 스킬맵 `WeaponType`, 스킬 진행·평타·QWER·패시브·HUD·스킬 창 모두 무기 행 `WeaponTypeTag` 키. QWER 공유 기준도 무기 종류로 통일(창 문구 `이 무기 종류에 공통 적용`)
+  - 맨손 판별은 아이템 태그 `Item.Weapon.BareHand`, 종류 태그 `Weapon.Type.BareHand` 신규. TestSword는 기존 `Weapon.Type.Whip` 유지
+  - `AMVCharacterBase::EquippedStyle` 제거, `UMVCombatComponent::CurrentWeaponType`, 피니셔 입력 `WeaponType`(태그 컨테이너)
+  - 저장: `SkillsByWeaponType`, SaveVersion 6, 이전 스킬 진행 기록은 버림
+  - Chooser: 회피 `EquippedStyle` 열(전부 MatchAny) 삭제, 피니셔 `Victim_E1` 열을 태그 열로 교체(`Weapon.Type.GreatSword` → 1행, 그 외 2행)
+  - 3단계: 평타 세트 `FMVWeaponBasicAttackMap`을 스킬맵에서 `UMVWeaponStanceData::BasicAttacks`로 이동. `GetBasicAttackRow`는 현재 스탠스 기준, `SetActiveStance`·같은 종류 무기 스탠스 변경 시 `UMVCombatComponent::RefreshBasicAttacks`. 장착 시 스탠스 결정을 전투 맵 갱신 앞으로 이동
+  - 데이터: GreatSword Default·Passive(같은 세트), ColossalSword·OneHand Default에 기존 스킬맵 값 복사. 맨손은 평타 없음(기존과 같음)
+  - 4단계 패시브 '죽음의 검': C++ `UMVStanceEmpoweredAttackPassiveBehavior`(상태 효과 행동). 12초 쿨다운 → `SetActiveStance(Weapon.Stance.Passive)`. 준비 중 평타 명중마다 대상 최대 체력 5% 추가 피해, 피해 처리 뒤 더한 피해만큼 회복. 강화 공격 Ability 종료 다음 틱에 Default 복귀·쿨다운 재시작. 공격 도중 쿨다운이 끝나면 그 공격 종료 뒤 Passive 전환(진행 중 공격은 강화 안 함). 쿨다운 중 공격 하나당 평타 2초·스킬 4초 감소. 수치는 행동 템플릿 속성
+  - 공격 도중 평타 맵 재구성을 피하려고 `UMVCombatComponent::OnAttackAbilityEnded`(네이티브 사건) 추가
+  - 에셋: `PC/WeaponPassive/GreatSword/DA_Passive_Deathbringer`·`BP_Passive_Deathbringer`, `DT_WeaponPassives.Deathbringer`, `DA_SkillMap_GreatSword.PassiveSkill` 후보(0포인트, `Weapon.Type.GreatSword`). 아이콘 없음
+  - 미결: 추가 피해 상한 없음(최대 체력 10만 적에게 5000). 개발자 판단으로 수치 조정은 나중
+  - 5단계 HUD: `WBP_PlayerSkillHUD`를 `SkillDiamondBox`(SizeBox)·`SkillDiamondOverlay` 마름모 배치로 교체. 상하좌우 시계방향 Tempo(Q)·Spatial(W)·Ultimate(R)·Reactive(E), 중앙 패시브 칸(한 칸의 60%). 칸 모양은 `UMVSkillSlotWidget::SetDiamondLayout`(틀 45도 회전·클리핑, 그림·대기시간 역회전 √2배), 사용 키는 칸 바깥 방향
+  - Q 연계 작은 칸(`QChainTimer`) 삭제. 연계 입력 시간은 Q 칸 안에서 연계 색(`ChainWindowColor`)으로 지난 비율을 칠함
+  - 패시브 칸 대기시간: `UMVStatusEffectBehavior::GetCooldownDisplay`(가상) → `UMVStatusEffectPassiveAbility::GetCooldownDisplay` → `GetSkillSlotRuntimeState(PassiveSkill)`
+  - 아이콘: `UI/Textures/Skills/GreatSword/T_Icon_GreatSword_{Passive,Tempo1,Tempo2,Tempo3}`(64px) → `DT_WeaponPassives.Deathbringer`, `Player_GreatSword.SkillQ·Q2·Q3`
+  - 평타 몽타주: `GreatSword/Ability/Default/BasicAttack/`(기존 8개 이동), `Ability/Passive/BasicAttack/AM_GreatSword_Passive_Basic_*`(복제 8개, 시퀀스는 개발자가 교체), 스킬 몽타주는 `Ability/Skill/` 공용. 스탠스 전용 스킬이 생기면 `Ability/<스탠스>/Skill/`과 `<스탠스>_SkillX` 행 + 스탠스 데이터 스킬 덮어쓰기 항목으로 확장(현재 미구현)
+  - 테이블 `Player_GreatSword`에 `Passive_*` 행 8개(Default 행 복사, 연계 `Passive_LightAttack2`·`Passive_ChargeAttack2`), `DA_WeaponStance_GreatSword_Passive.BasicAttacks`를 `Passive_*` 행으로 연결
+  - 2번 스탠스 미표시 원인: 전환·레이어 변수(002 시퀀스)는 정상. 두 로코모션 스탠스 모두 `bUseOriginalIdlePose=True`라 대기 자세가 공용 `AS_GB_Idle_000000_Root` 위에 일부 뼈만 섞여 차이가 작고, 강화 상태가 다음 평타 직후 끝나 노출 시간이 짧음. 2026-12-11 개발자 결정으로 `DA_LocomotionStance_002.bUseOriginalIdlePose=False`(002 참조는 GreatSword Passive 스탠스뿐), 001은 유지. `ABP_PlayerAnimLayerBase`는 손대지 않음
+  - 2026-12-12 Passive 평타 시퀀스 교체(외부 작업) 확인: 약공격1 `Claymore_AttackBothHeavy1End`(충전 해제 구간, 확인 필요), 약공격2 몽타주·`Passive_LightAttack2` 행 삭제(연계 없음), 차지 `Claymore_AttackBothHeavy1Start`·`Heavy2Start`, 구르기 `Claymore_AttackBothLightStep`, 백스텝 `Kirkhammer_AttackBothHeavySpecial2Start`·방향 스텝 `WhirligigSaw_AttackRightBackstep`·질주 `Kirkhammer_AttackRightHeavyDash`(19:03 교체분 유지). 미사용 시퀀스: Claymore 7개, ChurchPick End1·End2
+  - 사운드: 준비음·명중음은 행동 속성(C++), 시전음은 Passive 몽타주 `AnimNotify_PlaySound`. 속성 주석·문서 블록 보완
+  - 2026-12-12 정리: Claymore 11개 손가락 그립 굽기(`Scripts/Editor/BakeGraceborneFingerGrip.py`, 원인은 추출본 손가락 키 없음). 약공격 1타는 `AS_GB_Claymore_AttackBothHeavy1`(Heavy1Start 0~1.0초를 0.5초로 압축 + End 1.26배속, 0.2초 크로스페이드, 회수 구간 골반·척추·양팔 떨림 평활화, 2.17초)로 교체. Passive 몽타주 사운드·트레일 노티파이 21개를 시퀀스로 이동.
+  - 주의: `DataTableFunctionLibrary.FillDataTableFromJSONString`은 에디터 크래시(`!IsRooted` 단언). `DataTableToolset.AddRows`·`SetRows` 사용
+- 위키 검토: `갱신: docs/wiki/Features/Player-Animation/document.md`, `docs/wiki/Features/Combat/GreatSword-Variants/document.md`, `docs/wiki/Features/Combat/Weapon-Swap/document.md`, `docs/wiki/Features/Combat/Weapon-Skill-Tree/document.md`, `docs/wiki/Features/Combat/Weapon-Skill-Selection/document.md`, `docs/wiki/Architecture/document.md`, `docs/wiki/Features/Combat/Weapon-Passives/document.md`(죽음의 검), `docs/wiki/Convention/Content-Folder-Structure/document.md`, `docs/wiki/Features/UI-and-CommonUI/document.md`(마름모 HUD), `docs/wiki/Features/Combat/Aatrox-Skillset/document.md` 초안(개발자 Obsidian 편집 완료 대기)
+- 검증:
+  - 전체 빌드 성공, BP 14개·Chooser 재컴파일 오류 없음, `CHT_Dodge_Player` 검증 통과
+  - PIE: GreatSword ↔ TestSword 순환 시 `CurrentWeaponType` GreatSword/Whip, QWER·평타 6종 등록, 약공·백스텝(S081) 실행
+  - 자동화 시험 8종 통과(BossIntro 저장 버전 6 포함). `Inventory.EnemyReward`·`UI.ItemAcquisition.Flow`는 대기 카드 미표시로 실패, 무기 변경 전 기준 미확인
+  - 3단계: 전체 빌드 성공, PIE에서 GreatSword ↔ TestSword 순환·`SetActiveStance(Passive)` 시 평타 맵 6종 재구성, 약공 `Player_GreatSword.LightAttack` 실행, 자동화 시험 8종 통과
+  - 5단계: 전체 빌드 성공. PIE(TestMap)에서 마름모 HUD 표시(Q 템포 아이콘·중앙 패시브 아이콘·바깥 키 안내), Q1 사용 후 Q 칸 연계 3초 카운트다운 → 주 대기시간 8초, 패시브 칸 준비 상태 0초/12초, 레이어 변수 `AS_GB_Stance002_Idle` 전환 확인. 002 원본 대기 포즈 끔 이후 Default(검을 옆으로 늘어뜨림)와 Passive(넓은 자세·검 어깨 위) 대기 자세 차이 화면 확인
+  - 4단계: 전체 빌드 성공. PIE(TestMap)에서 패시브 선택 후 12초 뒤 Passive 스탠스 전환, 약공 1회로 `BP_Carcass` 100000 → 94995(추가 5000), 플레이어 HP 50 → 100 회복, 공격 종료 후 Default 복귀·쿨다운 재시작, 쿨다운 중 평타 명중 2초 감소(2.5 → 0.5) 후 재준비. 자동화 시험 8종 통과
+  - 미확인: 피니셔 실제 발동(Chooser 평가), 탈출 회피 Prone·Supine, ColossalSword 장착 화면, 맨손 레이어 화면
+  - 기존 문제: `CHT_Finisher_Attack` 루트 열이 `FMVFinisherChooserInput`에 없는 `AttackerTag`를 참조(#114에서 필드 삭제). 이번 변경 전부터 검증 실패
+  - 주의: `DataTableToolset.SetRows`는 지정하지 않은 행의 `Stances`(TMap)를 비움. 모든 행의 `Stances`를 함께 전달

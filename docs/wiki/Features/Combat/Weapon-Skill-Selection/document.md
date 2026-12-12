@@ -5,7 +5,7 @@
 최근수정자: "Claude"
 관련문서:
   - "[[Features/Combat/Weapon-Passives/document|무기 패시브]]"
-  - "[[Features/Combat/Weapon-Skill-Tree/document|무기 스타일별 스킬 트리]]"
+  - "[[Features/Combat/Weapon-Skill-Tree/document|무기 종류별 스킬 트리]]"
   - "[[Features/Combat/Skill/document|플레이어 스킬 구조]]"
   - "[[Features/Rest-Point/document|휴식 거점 시스템]]"
   - "[[Features/UI-and-CommonUI/document|UI와 CommonUI]]"
@@ -49,16 +49,15 @@
 
 ## 선택 기준
 
-무기 종류는 같은 종류의 무기 묶음, 무기 스타일은 전투 동작을 공유하는 더 큰 묶음
-화면을 합쳐도 이 두 선택 기준을 하나로 바꾸지 않음
+2026-12-10부터 패시브와 QWER 모두 무기 종류(`Weapon.Type.*`)로 공유. 이전 무기 스타일(`EMVEquippedStyle`) 기준은 삭제
 
 | 구분 | 후보와 선택을 공유하는 기준 | 화면 안내 |
 |---|---|---|
 | 패시브 | `Weapon.Type.*` 무기 종류 | `이 무기 종류에 공통 적용` |
-| QWER | `EMVEquippedStyle` 무기 스타일 | `이 무기 스타일에 공통 적용` |
+| QWER | `Weapon.Type.*` 무기 종류 | `이 무기 종류에 공통 적용` |
 
 - 무기 목록에서 고른 항목은 조회 대상이며, 전투 중 장착 무기를 바로 바꾸지 않음
-- 같은 스타일의 다른 무기도 QWER 선택을 공유하는 기존 규칙 유지
+- 같은 종류 태그의 다른 무기도 QWER 선택을 공유
 - Q 후보는 Q에만 적용, W·E·R도 각 후보 목록의 슬롯으로 제한
 - 다른 스타일을 보고 변경하면 선택만 기억하고, 그 스타일의 무기를 장착할 때 전투에 반영
 - QWER까지 무기 종류별로 나누는 변경은 이번 범위 밖이며, 필요 시 선택 식별자와 저장 자료 이전을 별도 설계

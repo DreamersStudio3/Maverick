@@ -1,7 +1,7 @@
 ---
 제목: "전투 피드백"
-부제목: "타격 확정 기반 카메라 셰이크와 히트스탑"
-최근수정일: 2026-12-07
+부제목: "타격 확정 기반 카메라 셰이크·히트스탑·명중 연출"
+최근수정일: 2026-12-12
 최근수정자: "Claude"
 관련문서:
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
@@ -20,6 +20,9 @@ flowchart LR
     Feedback --> Profile["DA_CombatFeedback<br/>태그별 프로파일"]
     Feedback -->|다음 틱 1개| Shake["로컬 PlayerController<br/>ClientStartCameraShake"]
     Feedback -->|대형 피격자| HitStop["로컬 플레이어<br/>CustomTimeDilation"]
+    Feedback --> Impact["명중 VFX<br/>Niagara 1회 생성"]
+    Feedback --> Flash["피격자 메시<br/>오버레이 머티리얼"]
+    Feedback -->|로컬 관여| Local["화면 플래시·진동"]
 ```
 
 - 처리 대상: `AttackCollision` 타격, 방어 차단·`DirectDamage` 제외
@@ -55,6 +58,14 @@ flowchart LR
 - 비교 방식: 소프트 클래스 경로 비교, 목록 클래스 로드 없음
 - 월드 종료: 진행 중 대상 1.0 복구
 
+## 명중 연출 규칙
+
+- 명중 VFX: 프로파일 `ImpactEffect`를 명중 지점에 공격자→피격 방향으로 1회 생성, 수명은 Niagara 자동 파괴
+- 피격자 플래시: 피격자 `GetMesh()` 오버레이 머티리얼을 `VictimFlashDuration` 동안 교체 후 원래 값 복구. 플래시 중 재타격은 시간만 재설정
+- 화면 플래시: 로컬 플레이어가 그 프로파일로 때렸을 때(`Feedback.PlayerHit`는 맞았을 때) 카메라 페이드로 짧게 깜빡임. 다른 시스템이 페이드를 붙잡고 있으면 생략
+- 진동: 같은 조건에서 `ForceFeedback` 재생
+- 몽타주 구간 감속은 `UMVAnimNotifyState_MontagePlayRate`(몽타주 노티파이, 명중과 무관). 히트스탑과 별개
+
 ## 데이터
 
 - 설정: `Maverick Combat Feedback Settings` → `/Game/Combat/Feedback/DA_CombatFeedback`
@@ -68,6 +79,10 @@ flowchart LR
 | `Feedback.Finisher.Hit` | `BP_FinisherShake` | 0.4 | 20 | 없음 |
 | `Feedback.Finisher.Final` | `BP_FinisherShake` | 1.0 | 40 | 0.3초·0.1배 |
 | `Feedback.PlayerHit` | `BP_FinisherShake` | 1.0 | 35 | 해당 없음 |
+| `Feedback.Hit.Empowered` | `BP_FinisherShake` | 0.9 | 25 | 0.12초·0.1배 |
+
+- `Feedback.Hit.Empowered`: 대검 `Passive_*` 행 전용. `NS_Damage` 명중 VFX, `M_HitFlashOverlay` 0.1초, 붉은 화면 플래시 0.12·0.15초, 진동 애셋 미지정
+- `LargeCharacterClasses`가 비어 있어 현재 대형 히트스탑은 발동하지 않음. 대형 적 클래스 등록 필요
 
 - Ability 기본값: `BP_PlayerSkillR` → `Feedback.Skill.Special`, `BP_ThirdSkill` → `Feedback.Skill.Heavy`
 - 셰이크 재생 공간: 기존 체감 유지를 위해 `World`

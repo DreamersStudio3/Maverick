@@ -21,6 +21,7 @@
 #include "Engine/DataTable.h"
 #include "Public/Interface/MVAbilityInterface.h"
 #include "Tags/MVGameplayTags.h"
+#include "Combat/Passive/MVStatusEffectPassiveAbility.h"
 #include "Character/NPC/Enemy/MVEnemy.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMVCombatComponent, Log, All);
@@ -363,6 +364,11 @@ void UMVCombatComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 	
 	UpdateContextualBasicAttackResets();
+	// SpringArm(PostPhysics)보다 먼저 돌려야 카메라가 캐릭터 회전을 한 프레임 따라 돌지 않는다.
+	if (UMVTempoAbility* TempoAbility = Cast<UMVTempoAbility>(CurrentAbilityInstance.Get()))
+	{
+		TempoAbility->TickLockOnCastAim(DeltaTime);
+	}
 	if (const UWorld* World = GetWorld())
 	{
 		// Tempo 연계 창이 지나면 바로 연계를 끊고 남은 쿨다운을 돌린다(UI도 즉시 쿨다운 표시).
@@ -398,6 +404,20 @@ bool UMVCombatComponent::GetSkillSlotRuntimeState(
 	FMVSkillSlotRuntimeState& OutState) const
 {
 	OutState = FMVSkillSlotRuntimeState();
+
+	if (SkillSlot == EMVSkillSlot::PassiveSkill)
+	{
+		const auto* Passive = Cast<UMVStatusEffectPassiveAbility>(ActivePassiveAbilityInstance.Get());
+		if (!Passive)
+		{
+			return false;
+		}
+		OutState.bAvailable = OutState.bLoadoutAvailable = true;
+		Passive->GetCooldownDisplay(OutState.CooldownRemaining, OutState.CooldownDuration);
+		OutState.bOnCooldown = OutState.CooldownRemaining > KINDA_SMALL_NUMBER;
+		OutState.bUsable = !OutState.bOnCooldown;
+		return true;
+	}
 
 	const bool bRSkillGaugeSlot = bUseRSkillGauge && SkillSlot == EMVSkillSlot::RSkill;
 
@@ -496,9 +516,7 @@ bool UMVCombatComponent::GetSkillSlotRuntimeState(
 
 	OutState.bOnCooldown = OutState.CooldownRemaining > KINDA_SMALL_NUMBER;
 
-	OutState.bLoadoutAvailable =
-		OutState.bAvailable
-		&& CurrentWeaponStyle != EMVEquippedStyle::DualWield;
+	OutState.bLoadoutAvailable = OutState.bAvailable;
 
 	OutState.bUsable =
 		OutState.bLoadoutAvailable
@@ -1162,6 +1180,7 @@ void UMVCombatComponent::HandleAbilityEnded(const UMVAbilityBase* EndedAbility)
 	{
 		return;
 	}
+	OnAttackAbilityEnded.Broadcast(EndedAbility);
 
 	const float CurrentTime = GetWorld()->GetTimeSeconds();
 	bool bHandledAbility = false;
@@ -1694,13 +1713,14 @@ void UMVCombatComponent::ResetBasicAttackMap()
 	for (const EMVCombatActionTypes ActionType : TypeArray)
 	{
 		FDataTableRowHandle StartingRowHandle;
-		if (!WeaponComponent->GetBasicAttackRow(CurrentWeaponStyle, ActionType, StartingRowHandle))
+		if (!WeaponComponent->GetBasicAttackRow(ActionType, StartingRowHandle))
 		{
 			UE_LOG(
 				LogMVCombatComponent,
 				Verbose,
-				TEXT("ResetBasicAttackMap: WeaponComponent has no row for Style=%d Action=%s."),
-				static_cast<int32>(CurrentWeaponStyle),
+				TEXT("ResetBasicAttackMap: Active stance has no row for WeaponType=%s Stance=%s Action=%s."),
+				*CurrentWeaponType.ToString(),
+				*WeaponComponent->GetActiveStanceTag().ToString(),
 				*MVCombatActionTypeToString(ActionType));
 			continue;
 		}
@@ -1784,14 +1804,14 @@ void UMVCombatComponent::RefreshSkillSlot(const EMVSkillSlot SkillSlot)
 		return;
 	}
 
-	if (!WeaponComponent->GetEquippedSkillRow(CurrentWeaponStyle, SkillSlot, SkillRowHandle))
+	if (!WeaponComponent->GetEquippedSkillRow(CurrentWeaponType, SkillSlot, SkillRowHandle))
 	{
 		SkillMap.Remove(SkillSlot);
 		UE_LOG(
 			LogMVCombatComponent,
 			Verbose,
-			TEXT("RefreshSkillSlot: No equipped row for Style=%d Slot=%d."),
-			static_cast<int32>(CurrentWeaponStyle),
+			TEXT("RefreshSkillSlot: No equipped row for WeaponType=%s Slot=%d."),
+			*CurrentWeaponType.ToString(),
 			static_cast<int32>(SkillSlot));
 		return;
 	}
@@ -1820,10 +1840,9 @@ void UMVCombatComponent::RefreshSkillSlot(const EMVSkillSlot SkillSlot)
 		*MVCombatSkillRowNamesToString(SkillEntry.SkillRowNames));
 }
 
-void UMVCombatComponent::ChangeWeapon(EMVEquippedStyle NewStyle)
+void UMVCombatComponent::ChangeWeapon(const FGameplayTag NewWeaponType)
 {
-	// Change Current Weapon Style
-	CurrentWeaponStyle = NewStyle;
+	CurrentWeaponType = NewWeaponType;
 
 	// Refresh Attack Index Maps
 	RefreshActionMaps();

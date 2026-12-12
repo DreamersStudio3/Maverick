@@ -94,7 +94,7 @@ bool FMVCheckDirectEnemyReward::Begin(UWorld& World, UMVWorldStateSubsystem& Sta
 	FMVWorldSaveData Data = State.GetSaveDataCopy();
 	Data.Inventory.bHasRecord = true;
 	Data.Inventory.ItemCounts.Add(MVRewardTestShard(), Limit - 1);
-	Data.Inventory.ItemCounts.Add(MVGameplayTags::Item_Weapon_DualSword_TestSword, 1);
+	Data.Inventory.ItemCounts.Add(MVGameplayTags::Item_Weapon_ColossalSword_TestColossalSword, 1);
 	State.ApplySaveData(Data);
 	if (!Test.TestTrue(TEXT("Create near-full test slot"), State.SaveToSlot(Slot, 0)))
 	{
@@ -277,7 +277,7 @@ bool FMVCheckDirectEnemyReward::Update()
 		return !Test.TestTrue(TEXT("Reload after completing grant"), State->LoadFromSlot(Slot, 0));
 	case 6:
 	{
-		const FGameplayTag Weapon = MVGameplayTags::Item_Weapon_DualSword_TestSword;
+		const FGameplayTag Weapon = MVGameplayTags::Item_Weapon_ColossalSword_TestColossalSword;
 		Test.TestEqual(TEXT("Owned weapon present"), Inventory->GetItemCount(Weapon), 1);
 		Test.TestEqual(TEXT("Reload emits no new acquisition"), Acquisitions->Num(), 2);
 		FMVEnemyDropTableRow DuplicateWeapon;

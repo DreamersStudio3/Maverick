@@ -4,44 +4,11 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
-#include "Enum/MVCombatActionTypes.h"
 #include "Enum/MVSkillSlot.h"
-#include "Enum/MVEquipmentEnums.h"
 #include "Struct/MVHashDataTableRowHandle.h" 
 #include "GameplayTagContainer.h"
 
 #include "MVWeaponSkillMap.generated.h"
-
-/**
- * 무기 스타일에 고정된 Basic Attack 시작 Row 모음.
- *
- * 회피 후속 약공은 Roll·Step·Backstep 회피 종류별 1:1 Row. 전용 모션이 없는 스타일은 같은 SA Row를 세 슬롯에 지정
- */
-USTRUCT(BlueprintType)
-struct FMVWeaponBasicAttackMap
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basic Attack")
-	FDataTableRowHandle LightAttack;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basic Attack|Dodge")
-	FDataTableRowHandle RollLightAttack;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basic Attack|Dodge")
-	FDataTableRowHandle DirectionalStepLightAttack;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basic Attack|Dodge")
-	FDataTableRowHandle BackstepLightAttack;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basic Attack")
-	FDataTableRowHandle SprintLightAttack;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Basic Attack")
-	FDataTableRowHandle ChargeAttack;
-
-	const FDataTableRowHandle* Find(EMVCombatActionTypes ActionType) const;
-};
 
 /** 스킬 후보 Row와 해금 비용을 함께 보관하는 데이터 에셋 항목. */
 
@@ -89,10 +56,10 @@ FORCEINLINE uint32 GetTypeHash(const FMVWeaponSkillMapData& Input)
 }
 
 /**
- * 한 무기 스타일에서 사용할 모든 전투 동작의 정적 정의.
+ * 한 무기 종류(Weapon.Type)의 스킬 후보·기본 행 정적 정의.
  *
- * Basic Attack은 해금·장착 과정 없이 BasicAttacks의 고정 Row를 사용한다.
- * 스킬 집합은 WeaponComponent가 스타일별 해금·장착 상태를 구성하는 원본이며,
+ * 평타 세트는 무기 스탠스(UMVWeaponStanceData)가 소유한다.
+ * 스킬 집합은 WeaponComponent가 무기 종류별 해금·장착 상태를 구성하는 원본이며,
  * 런타임 진행 상태 자체는 이 데이터 에셋에 저장하지 않는다.
  */
 UCLASS()
@@ -101,11 +68,9 @@ class MAVERICK_API UMVWeaponSkillMap : public UPrimaryDataAsset
 	GENERATED_BODY()
 
 public:
-	UPROPERTY(EditAnywhere)
-	EMVEquippedStyle WeaponStyle = EMVEquippedStyle::BareHand;
-
-	UPROPERTY(EditAnywhere, Category = "Basic Attack")
-	FMVWeaponBasicAttackMap BasicAttacks;
+	/** 이 맵을 쓰는 무기 종류. 무기 행의 WeaponTypeTag와 같은 태그 */
+	UPROPERTY(EditAnywhere, meta = (Categories = "Weapon.Type"))
+	FGameplayTag WeaponType;
 
 	UPROPERTY(EditAnywhere)
 	TSet<FMVWeaponSkillMapData> PassiveSkill;
@@ -132,8 +97,6 @@ public:
 #endif
 	
 public:
-	bool GetBasicAttackRow(EMVCombatActionTypes ActionType, FDataTableRowHandle& OutRowHandle) const;
-
 	// Returns the skill slot for the given row handle, or EMVSkillSlot::None if not found
 	EMVSkillSlot FindSkillSlot(const FDataTableRowHandle& InRowHandle) const;
 	

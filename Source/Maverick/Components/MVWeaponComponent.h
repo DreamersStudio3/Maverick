@@ -8,6 +8,8 @@
 #include "Tables/MVWeaponTableTypes.h"
 #include "Interface/MVActionInputHandlerInterface.h"
 #include "DataAsset/MVWeaponSkillMap.h"
+#include "Enum/MVCombatActionTypes.h"
+#include "Enum/MVEquipmentEnums.h"
 #include "Weapon/Skill/MVSkillSelectionTypes.h"
 
 #include "MVWeaponComponent.generated.h"
@@ -18,6 +20,8 @@ class USceneComponent;
 class UMVInventoryComponent;
 class UMVRestPointSubsystem;
 class UMVWorldStateSubsystem;
+class UMVLocomotionStanceData;
+class UMVWeaponStanceData;
 struct FMVInventorySaveData;
 struct FMVWeaponProgressSaveData;
 
@@ -26,6 +30,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FMVOnOwnedWeaponsChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FMVOnQuickSlotsChanged);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FMVOnPassiveOptionsChanged);
 DECLARE_MULTICAST_DELEGATE_OneParam(FMVOnSkillSelectionChanged, const FMVSkillSelectionContext&);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FMVOnActiveStanceChanged, FGameplayTag, StanceTag, UMVWeaponStanceData*, Stance);
 
 /** 무기 종류로 걸러진 패시브 후보의 스킬 행과 현재 해금 상태. */
 USTRUCT(BlueprintType)
@@ -45,9 +50,12 @@ struct FMVPassiveSkillCandidate
 
 /**
  * 인벤토리의 소유 태그를 참조해 퀵슬롯, 장착, 무기 스킬 진행을 관리한다.
- * BeginPlay에서 소지품을 먼저 읽고 슬롯, 장착, 스타일별 QWER와 종류별 패시브를 복원한다.
+ * BeginPlay에서 소지품을 먼저 읽고 슬롯, 장착, 무기 종류(Weapon.Type)별 QWER와 패시브를 복원한다.
  * 필드에서는 기존 슬롯을 순환한다. 편성은 유효한 거점 상세 창을 확인한 서브시스템에서 요청한다.
  * 무기 회수 시 슬롯을 비우고 장착 중이면 맨손으로 전환한다. 장착·가방 기록을 함께 저장한다.
+ * 장착 시 무기 행의 Weapon.Stance.Default 스탠스를 현재 스탠스로 정하고 행의 애님 레이어를 메시에 연결한다.
+ * 이후 SetActiveStance로 같은 무기의 다른 역할 스탠스로 바꾸면 OnActiveStanceChanged로 레이어·회피에 알리고,
+ * 평타 세트가 현재 스탠스에 있으므로 CombatComponent 평타 맵을 다시 만든다.
  */
 UCLASS(ClassGroup = (Maverick), meta = (BlueprintSpawnableComponent))
 class MAVERICK_API UMVWeaponComponent : public UActorComponent, public IMVActionInputHandlerInterface
@@ -95,39 +103,38 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Maverick|Weapon")
 	float GetEquippedWeaponAttackPower() const;
 
+	/** 장착 무기의 Weapon.Type 태그. 스킬맵·스킬 진행·평타 조회의 키 */
 	UFUNCTION(BlueprintPure, Category = "Maverick|Weapon")
-	EMVEquippedStyle GetEquippedStyle() const;
+	FGameplayTag GetEquippedWeaponType() const;
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|Weapon")
 	EMVWeaponRangeType GetWeaponRangeType() const;
 
 	// Skill Tree Management Functions
 	UFUNCTION(BlueprintPure, Category = "Maverick|Skill")
-	bool GetWeaponSkillState(EMVEquippedStyle EquippedStyle, FMVSkillTreeState& Output) const;
+	bool GetWeaponSkillState(FGameplayTag WeaponType, FMVSkillTreeState& Output) const;
 	
 	UFUNCTION(BlueprintPure, Category = "Maverick|Skill")
-	bool GetSkillTree(EMVEquippedStyle EquippedStyle, UMVWeaponSkillMap*& Output) const;
+	bool GetSkillTree(FGameplayTag WeaponType, UMVWeaponSkillMap*& Output) const;
 
+	/** 현재 스탠스의 평타 시작 Row. 스탠스가 없거나 행이 비면 false */
 	UFUNCTION(BlueprintPure, Category = "Maverick|Combat")
-	bool GetBasicAttackRow(
-		EMVEquippedStyle EquippedStyle,
-		EMVCombatActionTypes ActionType,
-		FDataTableRowHandle& Output) const;
+	bool GetBasicAttackRow(EMVCombatActionTypes ActionType, FDataTableRowHandle& Output) const;
 	
 	UFUNCTION(BlueprintPure, Category = "Maverick|Skill")
-	const TMap<EMVSkillSlot, FDataTableRowHandle> GetEquippedSkill(EMVEquippedStyle EquippedStyle = EMVEquippedStyle::None) const;
+	const TMap<EMVSkillSlot, FDataTableRowHandle> GetEquippedSkill(FGameplayTag WeaponType = FGameplayTag()) const;
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|Skill")
 	bool GetEquippedSkillRow(
-		EMVEquippedStyle EquippedStyle,
+		FGameplayTag WeaponType,
 		EMVSkillSlot SkillSlot,
 		FDataTableRowHandle& Output) const;
 	
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Skill")
-	bool UnlockSkill(EMVEquippedStyle EquippedStyle, FDataTableRowHandle RowHandle);
+	bool UnlockSkill(FGameplayTag WeaponType, FDataTableRowHandle RowHandle);
 
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Skill")
-	bool EquipSkill(EMVEquippedStyle EquippedStyle, FDataTableRowHandle RowHandle);
+	bool EquipSkill(FGameplayTag WeaponType, FDataTableRowHandle RowHandle);
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|Skill|Passive")
 	TArray<FMVPassiveSkillCandidate> GetPassiveCandidates(FGameplayTag WeaponTypeTag) const;
@@ -158,7 +165,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Maverick|Skill|Selection")
 	EMVSkillSelectionSaveStatus RetrySkillSelectionSave();
 
-	/** 종류별 패시브 또는 스타일별 QWER 실제 변경에만 발행, 같은 행 재요청은 제외. */
+	/** 무기 종류별 패시브·QWER 실제 변경에만 발행, 같은 행 재요청은 제외. */
 	FMVOnSkillSelectionChanged OnSkillSelectionChanged;
 
 	UFUNCTION(BlueprintPure, Category = "Maverick|Skill")
@@ -181,6 +188,23 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Maverick|Skill|Passive")
 	FMVOnPassiveOptionsChanged OnPassiveOptionsChanged;
 
+	/** 장착 또는 SetActiveStance로 현재 스탠스가 정해질 때마다 발행. 스탠스가 없으면 nullptr */
+	UPROPERTY(BlueprintAssignable, Category = "Maverick|Weapon|Stance")
+	FMVOnActiveStanceChanged OnActiveStanceChanged;
+
+	/** 현재 무기의 역할 스탠스로 전환한다. 무기에 해당 역할이 없으면 false, 현재와 같으면 true만 반환 */
+	UFUNCTION(BlueprintCallable, Category = "Maverick|Weapon|Stance", meta = (GameplayTagFilter = "Weapon.Stance"))
+	bool SetActiveStance(FGameplayTag StanceTag);
+
+	UFUNCTION(BlueprintPure, Category = "Maverick|Weapon|Stance")
+	FGameplayTag GetActiveStanceTag() const { return ActiveStanceTag; }
+
+	UFUNCTION(BlueprintPure, Category = "Maverick|Weapon|Stance")
+	UMVWeaponStanceData* GetActiveStance() const { return ActiveStance; }
+
+	/** 현재 스탠스의 애니메이션 스탠스. 회피 슬롯 선택에 사용 */
+	const UMVLocomotionStanceData* GetActiveLocomotionStance() const;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon|Default")
 	FMVWeaponTableRow BareHandWeapon;
 
@@ -193,7 +217,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon|Visual")
 	bool bManageWeaponMesh = true;
 
-	// Per-style static definitions for basic attacks and skill candidates. Set in Editor or Blueprint.
+	// 무기 종류별 평타·스킬 후보 정의. 각 맵의 WeaponType이 키
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "Maverick|Combat")
 	TArray<TObjectPtr<UMVWeaponSkillMap>> WeaponSkillMaps;
 
@@ -204,9 +228,9 @@ private:
 	friend class FMVSkillSafeReplacementTest;
 	friend class FMVSkillSelectionPersistenceTest;
 	friend class FMVItemAcquisitionTest;
-	EMVSkillSelectionStatus TryEquipActiveSkill(EMVEquippedStyle Style, EMVSkillSlot Slot, const FDataTableRowHandle& Row, EMVSkillSelectionSaveStatus* OutSaveStatus = nullptr);
+	EMVSkillSelectionStatus TryEquipActiveSkill(FGameplayTag WeaponType, EMVSkillSlot Slot, const FDataTableRowHandle& Row, EMVSkillSelectionSaveStatus* OutSaveStatus = nullptr);
 	EMVSkillSelectionStatus ValidateSkillSelectionContext(const FMVSkillSelectionContext& Context) const;
-	void BroadcastSkillSelectionChanged(EMVEquippedStyle Style, EMVSkillSlot Slot, FGameplayTag WeaponType = FGameplayTag());
+	void BroadcastSkillSelectionChanged(FGameplayTag WeaponType, EMVSkillSlot Slot);
 	FDataTableRowHandle FindOwnedWeaponRow(FGameplayTag WeaponTag) const;
 	bool CanRemoveOwnedWeapon() const;
 	void HandleInventoryItemChanged(FGameplayTag ItemTag, bool bWeapon);
@@ -225,10 +249,13 @@ private:
 	bool TryInitializeDefaultWeapon();
 	bool ValidateWeaponMesh(const UObject& WeaponMesh, const FGameplayTag& ItemTag) const;
 	bool ValidateWeaponTraceSockets(const UObject& WeaponMesh, const FGameplayTag& ItemTag) const;
-	void SyncOwnerEquippedStyle() const;
 	void RefreshOwnerCombatComponent() const;
 	void RefreshOwnerCombatSkillSlot(EMVSkillSlot SkillSlot) const;
+	void RefreshOwnerCombatBasicAttacks() const;
 	void ApplyWeaponVisual();
+	void ResetActiveStance();
+	UMVWeaponStanceData* LoadWeaponStance(FGameplayTag StanceTag) const;
+	void LinkWeaponAnimLayer() const;
 	void ClearWeaponVisual();
 	void ApplyWeaponMeshVisual(
 		UObject* LoadedWeaponMesh,
@@ -249,7 +276,8 @@ private:
 		FMVSkillTreeState& SkillTreeState,
 		EMVSkillSlot SkillSlot,
 		const TSet<FMVWeaponSkillMapData>& Skills) const;
-	bool ResolveOwnedWeaponTypeStyle(FGameplayTag WeaponTypeTag, EMVEquippedStyle& OutputStyle) const;
+	/** 현재 장착·맨손·소유 무기 중 해당 종류가 있는지 */
+	bool IsOwnedWeaponType(FGameplayTag WeaponTypeTag) const;
 	bool IsValidPassiveCandidateRow(const FDataTableRowHandle& RowHandle) const;
 
 	void InitializeWeaponProgress();
@@ -276,19 +304,25 @@ private:
 	UPROPERTY(Transient, VisibleAnywhere, BlueprintReadOnly, Category = "Maverick|Weapon|Quick Slot", meta = (AllowPrivateAccess = "true"))
 	int32 ActiveQuickSlotIndex = INDEX_NONE;
 
+	UPROPERTY(Transient, VisibleAnywhere, Category = "Maverick|Weapon|Stance")
+	FGameplayTag ActiveStanceTag;
+
+	UPROPERTY(Transient, VisibleAnywhere, Category = "Maverick|Weapon|Stance")
+	TObjectPtr<UMVWeaponStanceData> ActiveStance;
+
 	UPROPERTY(Transient, VisibleAnywhere, BlueprintReadOnly, Category = "Maverick|Weapon|Visual", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UMeshComponent> WeaponMeshComponent;
 
 	UPROPERTY(Transient, VisibleAnywhere, BlueprintReadOnly, Category = "Maverick|Weapon|Visual", meta = (AllowPrivateAccess = "true"))
 	TObjectPtr<UMeshComponent> SecondaryWeaponMeshComponent;
 
-	// Runtime lookup from equipped style to its static basic attack and skill definition.
+	// 무기 종류 → 평타·스킬 정의
 	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Skill", meta = (AllowPrivateAccess = "true"))
-	TMap<EMVEquippedStyle, TObjectPtr<UMVWeaponSkillMap>> SkillBlueprint;
+	TMap<FGameplayTag, TObjectPtr<UMVWeaponSkillMap>> SkillBlueprint;
 
-	// SkillTreeStates is current state of the skill tree for each equipped style, which can be used to track the player's equipped skills and unlocks.
+	// 무기 종류 → 해금·장착 스킬 진행
 	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Skill", meta = (AllowPrivateAccess = "true"))
-	TMap<EMVEquippedStyle, FMVSkillTreeState> SkillTreeStates;
+	TMap<FGameplayTag, FMVSkillTreeState> SkillTreeStates;
 
 	// Current selection by weapon kind.
 	UPROPERTY(Transient, VisibleAnywhere, BlueprintReadOnly, Category = "Maverick|Skill|Passive", meta = (AllowPrivateAccess = "true"))

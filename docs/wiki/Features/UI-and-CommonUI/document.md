@@ -1,8 +1,8 @@
 ---
 제목: UI와 CommonUI
-부제목: UI 계층·인벤토리·입력 복구·성장과 스킬 선택·QWER 전투 표시
-최근수정일: 2026-12-01
-최근수정자: Codex
+부제목: UI 계층·인벤토리·입력 복구·성장과 스킬 선택·마름모 스킬 전투 표시
+최근수정일: 2026-12-11
+최근수정자: Claude
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
   - "[[Features/Interaction-Flow/document|상호작용 흐름]]"
@@ -49,17 +49,22 @@ flowchart TD
 - 일반 적 체력 바와 락온 안내는 액터 원점 기준 고정 높이를 공유, 머리 본 애니메이션과 독립
 - 보스 시험 패널: 우측 상단 토글 버튼으로 열고 닫음, [[Features/Boss-Attack-Test/document|보스 공격 시험 UI]]
 
-## QWER 전투 표시
+## 스킬 전투 표시
 
-- `UMVPlayerSkillHUDWidget`: 공통 슬롯 정의 순서로 Q·W·E·R 표시, 현재 전투 스타일의 선택 행을 무기 컴포넌트에서 조회
+- `UMVPlayerSkillHUDWidget`: 마름모 배치. 상하좌우 시계방향 Tempo(Q)·Spatial(W)·Ultimate(R)·Reactive(E), 중앙에 한 칸의 60% 크기 패시브 칸. 현재 무기 종류의 선택 행(패시브는 장착 무기 패시브 행)을 무기 컴포넌트에서 조회
+- `WBP_PlayerSkillHUD` 구성: `SkillDiamondBox`(SizeBox) → `SkillDiamondOverlay` → Q·W·R·E·Passive 칸. 위치·크기는 C++ `ApplyDiamondLayout`이 `SkillSlotSize`(마름모 한 변)·`PassiveSlotScale`로 계산
 - `MVSkillHUDPresentation`: 선택 행·연계 행을 읽어 단계별 그림과 준비 상태 구성, 그림 누락도 같은 인덱스에 대체 그림 유지
-- `UMVSkillSlotWidget`: 사각 그림·슬롯 문자·상태와 그림 아래 사용 키 표시, 미완성은 `준비 중`, 빈 선택은 `미선택`
-- 선택·무기·입력 장치·키 설정 변경 때 고정 자료 갱신, 매 프레임에는 대기시간·Q 연계 시간·R 게이지만 반영
+- `UMVSkillSlotWidget::SetDiamondLayout`: 틀을 45도 돌려 마름모로 자르고 그림·대기시간은 되돌려 √2배로 채움, 사용 키는 칸 바깥(Q 위·W 오른쪽·R 아래·E 왼쪽, 패시브 없음). 미완성은 `준비 중`, 빈 선택은 반투명 회색(툴팁 `미선택`)
+- 액티브·패시브 모두 반경 0, 테두리 1 Slate 단위. 바깥 네 칸은 변을 맞대고 중앙 패시브는 교점 위에 배치
+- 입력 아이콘: `/Game/UI/Textures/InputPrompts`의 Soulslike Framework 키보드·마우스·PS4 텍스처. 실제 매핑의 조합키 순서로 표시하며 아이콘이 없는 키는 조합 전체를 텍스트로 표시
+- Q 연계 다음 단계 입력 시간은 별도 작은 칸 없이 Q 칸 안에서 연계 색(`ChainWindowColor`)으로 지난 비율 표시, 단계 그림은 다음 연계 행
+- 패시브 칸 대기시간: 패시브 상태 효과 행동의 `GetCooldownDisplay`를 `GetSkillSlotRuntimeState(PassiveSkill)`로 전달, 준비 상태는 0초
+- 선택·무기·패시브·입력 장치·키 설정 변경 때 고정 자료 갱신, 매 프레임에는 대기시간·Q 연계 시간·R 게이지만 반영
 - `SkillInputBindings`: 슬롯과 실제 `UInputAction`·보조키 동작 연결, 적용된 Enhanced Input 키 조회로 안내 구성
 - 기본 W·E는 `IA_SkillModifier`와 약공격·강공격 동작의 조합, 문자 W·E를 사용 키로 고정하지 않음
 - 현재 장치에 키가 없거나 보조키 연결이 없으면 `미지정`, 터치 사용 키 안내는 미지원
 - Construct에서 알림 구독, Destruct·컴포넌트 교체에서 해제, 새 플레이어 소유 시 새 컴포넌트에 연결
-- `WBP_PlayerSkillHUD`·`WBP_SkillSlot`과 C++ 기본 배치 모두 지원, 전투 입력·선택·저장 규칙 변경 없음
+- `WBP_PlayerSkillHUD`·`WBP_SkillSlot`과 C++ 기본 배치(같은 마름모 구성) 모두 지원, 전투 입력·선택·저장 규칙 변경 없음
 - 구현 결과·검증 범위: [[Features/Combat/Weapon-Skill-Selection/document|통합 스킬 선택 설계]]의 6단계 적용 결과
 
 ## 필드 메뉴와 인벤토리

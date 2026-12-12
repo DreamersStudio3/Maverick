@@ -9,15 +9,19 @@ namespace MVGameplayTags
 	UE_DEFINE_GAMEPLAY_TAG(Character_NPC_Neutral_N1, "Character.NPC.Neutral.N1");
 	UE_DEFINE_GAMEPLAY_TAG(Item_Weapon_BareHand, "Item.Weapon.BareHand");
 	UE_DEFINE_GAMEPLAY_TAG(Item_Weapon_OneHand_TestSword, "Item.Weapon.OneHand.TestSword");
-	UE_DEFINE_GAMEPLAY_TAG(Item_Weapon_DualSword_TestSword, "Item.Weapon.DualSword.TestSword");
+	UE_DEFINE_GAMEPLAY_TAG(Item_Weapon_ColossalSword_TestColossalSword, "Item.Weapon.ColossalSword.TestColossalSword");
+	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_BareHand, "Weapon.Type.BareHand");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_Katana, "Weapon.Type.Katana");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_Rapier, "Weapon.Type.Rapier");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_GreatSword, "Weapon.Type.GreatSword");
+	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_ColossalSword, "Weapon.Type.ColossalSword");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_TwoHandedShield, "Weapon.Type.TwoHandedShield");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_Crossbow, "Weapon.Type.Crossbow");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_Bow, "Weapon.Type.Bow");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_Whip, "Weapon.Type.Whip");
 	UE_DEFINE_GAMEPLAY_TAG(Weapon_Type_EnergySword, "Weapon.Type.EnergySword");
+	UE_DEFINE_GAMEPLAY_TAG(Weapon_Stance_Default, "Weapon.Stance.Default");
+	UE_DEFINE_GAMEPLAY_TAG(Weapon_Stance_Passive, "Weapon.Stance.Passive");
 	UE_DEFINE_GAMEPLAY_TAG(Item_HealingPotion_Basic, "Item.HealingPotion.Basic");
 	UE_DEFINE_GAMEPLAY_TAG(Item_Material_IronShard, "Item.Material.IronShard");
 	UE_DEFINE_GAMEPLAY_TAG(Progression_Attribute_HP, "Progression.Attribute.HP");
@@ -75,6 +79,7 @@ namespace MVGameplayTags
 
 	UE_DEFINE_GAMEPLAY_TAG(Feedback_Hit_Light, "Feedback.Hit.Light");
 	UE_DEFINE_GAMEPLAY_TAG(Feedback_Hit_Heavy, "Feedback.Hit.Heavy");
+	UE_DEFINE_GAMEPLAY_TAG(Feedback_Hit_Empowered, "Feedback.Hit.Empowered");
 	UE_DEFINE_GAMEPLAY_TAG(Feedback_Skill_Heavy, "Feedback.Skill.Heavy");
 	UE_DEFINE_GAMEPLAY_TAG(Feedback_Skill_Special, "Feedback.Skill.Special");
 	UE_DEFINE_GAMEPLAY_TAG(Feedback_Finisher_Hit, "Feedback.Finisher.Hit");

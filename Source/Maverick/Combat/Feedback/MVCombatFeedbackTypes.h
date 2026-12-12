@@ -9,14 +9,20 @@
 
 class AMVCharacterBase;
 class UCameraShakeBase;
+class UForceFeedbackEffect;
+class UMaterialInterface;
+class UNiagaraSystem;
 
 /**
- * 피드백 태그 하나에 대응하는 카메라 셰이크와 히트스탑 수치.
+ * 피드백 태그 하나에 대응하는 카메라 셰이크, 히트스탑, 명중 VFX, 피격자 플래시, 화면 플래시, 진동.
  *
  * - 셰이크: 로컬 플레이어가 공격자·피격자면 감쇠 없이 ShakeScale 그대로, 그 외에는 로컬 폰과 발생 지점 거리로
  *   InnerRadius 안 1배, OuterRadius 밖 미재생, 사이 구간은 (1 - 정규화 거리)^DistanceFalloffExponent
  * - Priority: 같은 틱에 모인 셰이크 요청 중 가장 큰 값 하나만 재생, 같으면 최종 Scale이 큰 쪽
  * - 히트스탑: 로컬 플레이어가 공격자이고 피격자가 대형 클래스 목록에 속할 때만 공격자에게 적용, Duration 0이면 미적용
+ * - 명중 VFX: 명중 지점에 타격 방향을 바라보게 1회 생성, 애셋이 비면 미적용
+ * - 피격자 플래시: 피격자 메시 오버레이 머티리얼을 Duration 동안 교체, 머티리얼이 비면 미적용
+ * - 화면 플래시·진동: 이 프로파일로 로컬 플레이어가 때렸을 때(Feedback.PlayerHit는 맞았을 때)만, Alpha 0·애셋 없음이면 미적용
  */
 USTRUCT(BlueprintType)
 struct MAVERICK_API FMVCombatFeedbackProfile
@@ -49,6 +55,30 @@ struct MAVERICK_API FMVCombatFeedbackProfile
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Hit Stop", meta = (ClampMin = "0.0", ClampMax = "1.0"))
 	float LargeVictimHitStopDilation = 0.1f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
+	TObjectPtr<UNiagaraSystem> ImpactEffect;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Impact")
+	FVector ImpactEffectScale = FVector::OneVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Victim Flash")
+	TObjectPtr<UMaterialInterface> VictimFlashMaterial;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Victim Flash", meta = (ClampMin = "0.0", Units = "s"))
+	float VictimFlashDuration = 0.1f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Screen Flash")
+	FLinearColor ScreenFlashColor = FLinearColor::White;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Screen Flash", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float ScreenFlashAlpha = 0.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Screen Flash", meta = (ClampMin = "0.0", Units = "s"))
+	float ScreenFlashDuration = 0.12f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Force Feedback")
+	TObjectPtr<UForceFeedbackEffect> ForceFeedback;
 };
 
 /**

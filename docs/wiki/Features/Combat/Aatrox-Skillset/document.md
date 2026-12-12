@@ -1,7 +1,7 @@
 ---
 제목: "아트록스 임시 스킬셋"
 부제목: "대검 Tempo의 아트록스 사운드 연결과 후보 스킬셋 삭제 기록"
-최근수정일: 2026-12-07
+최근수정일: 2026-12-11
 최근수정자: "Claude"
 관련문서:
   - "[[Features/Combat/Skill/document|플레이어 스킬 구조]]"
@@ -9,19 +9,21 @@
   - "[[Features/Combat/Status-Effect-System/document|상태 효과 시스템]]"
   - "[[Features/Combat/Weapon-Passives/document|무기 패시브]]"
   - "[[Features/Combat/Weapon-Skill-Selection/document|패시브·QWER 통합 스킬 선택]]"
+  - "[[Features/Combat/GreatSword-Variants/document|대검 두 종]]"
 ---
 
 # 아트록스 임시 스킬셋
 
 ## 현재 대검 Tempo
 
-`Player_GreatSword`의 `SkillQ`, `SkillQ2`, `SkillQ3`가 `UMVTempoAbility`를 사용한다. 각 애니메이션 시퀀스의 **Tempo Impact** 노티파이 스테이트가 기존 판정 구간을 열고 해당 단계의 `SC_Tempo*_Impact`를 재생한다. 시전음은 별도 PlaySound 노티파이에 있다.
+`Player_ColossalSword`·`Player_GreatSword`의 `SkillQ`, `SkillQ2`, `SkillQ3`가 `UMVTempoAbility`를 사용한다. 각 애니메이션 시퀀스의 **Tempo Impact** 노티파이 스테이트가 기존 판정 구간을 열고 해당 단계의 `SC_Tempo*_Impact`를 재생한다. 시전음은 별도 PlaySound 노티파이에 있다.
 
 | 영역 | 적 캐릭터 (`AMVEnemy` 파생) | 파괴 가능한 오브젝트 |
 |---|---|---|
 | 전방 60° 부채꼴, 반경 600 cm | Normal Enemy | Normal NonEnemy |
 | 전방 400~600 cm, 폭 260 cm 직사각형 | SweetSpot Enemy | SweetSpot NonEnemy |
 
+- 시전 방향: 액션 시작 시 Yaw 고정(`bLockCastTransform`). 락온 중에는 첫 Tempo Impact 전까지 `LockOnAimTurnRate`(기본 720°/s)로 대상 쪽 등속 회전 후 고정. 회전은 SpringArm보다 먼저 도는 `UMVCombatComponent::TickComponent`에서 적용(타이머에서 돌리면 카메라가 한 프레임 따라 돌아 떨림)
 - 두 영역에 걸치면 끝단 우선. 한 판정 구간에서 대상당 한 번. 끝단의 캐릭터는 Airborne, 일반은 Flinch를 요청한다.
 - 파괴물은 쿼리 충돌과 피해 수신을 사용한다. Destructible 충돌 채널·액터 태그, Geometry Collection 또는 AnyDamage 수신 오브젝트가 대상이다.
 - 구간이 정상 종료될 때까지 적중이 없으면 Miss. 판정 도중 취소하면 Miss를 생략한다. 시퀀스 단독 미리보기에서는 기본 Miss 분기를 들을 수 있다.
@@ -30,8 +32,8 @@
 
 ## 사운드 위치
 
-- Tempo가 쓰는 아트록스 Q 사운드 129개: `Content/PC/Weapon/GreatSword/Sound/Tempo/` (`SC_Tempo*_Impact`, 단계·사건별 `SW_Aatrox_*`)
-- 몽타주: `Content/PC/Weapon/GreatSword/Ability/AM_GreatSword_Skill_Tempo1~3`
+- Tempo가 쓰는 아트록스 Q 사운드 129개: `Content/Shared/Weapons/GreatSword/Sound/Tempo/` (`SC_Tempo*_Impact`, 단계·사건별 `SW_Aatrox_*`)
+- 몽타주: `Content/PC/Weapon/ColossalSword/Ability/AM_ColossalSword_Skill_Tempo1~3`, Greatsword는 복제본 `PC/Weapon/GreatSword/Ability/Skill/AM_GreatSword_Skill_Tempo1~3`(몽타주 `RateScale` 1.25)
 
 ## 삭제 기록
 

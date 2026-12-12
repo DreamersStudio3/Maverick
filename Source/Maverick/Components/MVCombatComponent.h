@@ -59,6 +59,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FMVOnAttackMissed, UMVAbilityBase*, 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FMVOnValidatedAttackHit, const FMVResolvedHitData&, HitData, UMVAbilityBase*, Ability);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FMVOnModifyOutgoingAttackDamage, const FMVResolvedHitData&, float&);
 DECLARE_MULTICAST_DELEGATE_TwoParams(FMVOnModifyOutgoingCriticalChance, const FMVResolvedHitData&, float&);
+DECLARE_MULTICAST_DELEGATE_OneParam(FMVOnAttackAbilityEnded, const UMVAbilityBase*);
 
 /**
  * 한 슬롯의 구성과 실행 상태. Combat이 보관하며 구성 변경 성공 시에만 교체한다.
@@ -611,7 +612,10 @@ public:
 
 	// Call When Character Change Weapon --> have to receive Event from Character
 	UFUNCTION(BlueprintCallable, Category = "Combat|Weapon")
-	void ChangeWeapon(EMVEquippedStyle NewStyle);
+	void ChangeWeapon(FGameplayTag NewWeaponType);
+
+	/** 무기 스탠스가 바뀌어 평타 세트만 다시 만들 때 호출 */
+	void RefreshBasicAttacks() { ResetBasicAttackMap(); }
 
 	void RefreshSkillSlot(EMVSkillSlot SkillSlot);
 	/** 진행 중 상태 확인과 전체 구성 성공 뒤 한 슬롯만 교체. 실패 시 기존 자료 유지. */
@@ -633,6 +637,8 @@ public:
 
 	FMVOnModifyOutgoingAttackDamage OnModifyOutgoingAttackDamage;
 	FMVOnModifyOutgoingCriticalChance OnModifyOutgoingCriticalChance;
+	/** 평타·스킬 Ability가 후속 처리까지 끝났을 때. 스탠스 복귀처럼 공격 도중 바꾸면 안 되는 처리를 미룰 때 사용 */
+	FMVOnAttackAbilityEnded OnAttackAbilityEnded;
 
 protected:
 	virtual bool TryHandleActionInput(FGameplayTag ActionInputTag, FVector2D ControllerSpaceInput, bool bHasMovementInput) override;
@@ -733,8 +739,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Combat|Logic")
 	TMap<EMVSkillSlot, FMVSkillEntry>SkillMap;
 	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Character|Infomation")
-	EMVEquippedStyle CurrentWeaponStyle;
+	/** 장착 무기의 Weapon.Type. 평타·스킬 행 조회 키 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Character|Infomation")
+	FGameplayTag CurrentWeaponType;
 	
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Character|Infomation")
 	float ResetBasicAttackTime = 2.0f;

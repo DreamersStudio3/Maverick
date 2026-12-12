@@ -2,24 +2,16 @@
 
 #include "CoreMinimal.h"
 #include "GameplayTagContainer.h"
-#include "Public/Enum/MVEquipmentEnums.h"
 
 #include "MVCombatActionTableInput.generated.h"
 
-// This Struct is for the Chooser Table Input of Combat Component
-// Requires Current Weapon Style and ActionType tag
+// 전투 행동 Chooser 입력. ActionType 태그로 행을 고른다
 
 
 USTRUCT(BlueprintType)
 struct FMVCombatActionTableInput
 {
 	GENERATED_BODY()
-
-	FMVCombatActionTableInput()
-		: CurrentWeaponStyle(EMVEquippedStyle::BareHand), ActionType()
-	{
-
-	}
 
 	void SetActionType(const FGameplayTag NewActionType)
 	{
@@ -41,9 +33,6 @@ struct FMVCombatActionTableInput
 		ActionTypeTags.Reset();
 		ActionTypeTags.AddTag(ActionType);
 	}
-
-	UPROPERTY(BlueprintReadWrite)
-	EMVEquippedStyle CurrentWeaponStyle;
 
 	UPROPERTY(BlueprintReadWrite, meta = (Categories = "Action.Combat"))
 	FGameplayTag ActionType;

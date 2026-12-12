@@ -13,7 +13,6 @@ class UMVPlayerConsumable;
 class UMVPlayerProgression;
 class UMVPlayerSprintCamera;
 class UMVPlayerGamepadSkillInput;
-class UMVLocomotionStanceData;
 
 /**
  * 로컬 플레이어 캐릭터 런타임 본체.
@@ -30,7 +29,6 @@ class UMVLocomotionStanceData;
  *   - 플레이어 피격 리액션 핸들러를 공통 피격 이벤트에 연결한다.
  *   - 락온 대상이 있을 때 질주/회피 구간의 pawn rotation extension tick 억제를 관리한다.
  *   - 설정으로 켜고 끄는 플레이어 HP 자동재생, 기본 비활성.
- *   - 무기 애님 레이어가 전달한 현재 스탠스(UMVLocomotionStanceData)를 보관해 회피 행 선택에 제공한다.
  *   - 저장된 플레이어 성장 상태를 현재 StatComponent에 연결한다.
  *   - 플레이어 런타임 소지품을 InventoryComponent에 연결한다.
  *
@@ -62,13 +60,6 @@ public:
 
 	void BeginLockOnPawnRotationSuppression();
 	void EndLockOnPawnRotationSuppression();
-
-	/** 현재 무기 애님 레이어의 스탠스. 레이어 초기화가 전달하며 스탠스 없는 레이어는 nullptr */
-	UFUNCTION(BlueprintCallable, Category = "Maverick|Locomotion|Stance")
-	void SetLocomotionStance(UMVLocomotionStanceData* NewStance);
-
-	UFUNCTION(BlueprintPure, Category = "Maverick|Locomotion|Stance")
-	UMVLocomotionStanceData* GetLocomotionStance() const { return CurrentLocomotionStance; }
 
 protected:
 	virtual void PossessedBy(AController* NewController) override;
@@ -147,7 +138,4 @@ private:
 	float SprintActionRestartStaminaPercent = 70.0f;
 	int32 LockOnPawnRotationSuppressionCount = 0;
 	bool bIsSprintPivotActive = false;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMVLocomotionStanceData> CurrentLocomotionStance;
 };

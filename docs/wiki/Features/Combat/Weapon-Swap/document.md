@@ -1,7 +1,7 @@
 ---
 제목: "플레이어 무기 교체"
 부제목: "한손검·듀얼 소드 장착 전환과 스타일별 애니메이션·손별 공격 판정"
-최근수정일: 2026-11-19
+최근수정일: 2026-12-10
 최근수정자: "No-Jyun"
 관련문서:
   - "[[Architecture/document|Maverick 아키텍처]]"
@@ -17,6 +17,8 @@
 한손검과 양손에 각각 검을 든 `DualWield` 사이의 교체 구현
 보스 애니메이션을 활용한 임시 무기 세트로 장착·애니메이션 선택·공격 판정 연결
 구현 기준 커밋: `4122dcfb`
+
+> 2026-12-10: DualWield·Mage·Hammer 무기를 삭제했다. 남은 플레이어 무기는 맨손, OneHand(TestSword), GreatSword, ColossalSword. 아래 DualWield 내용은 교체 구조의 이력으로만 남긴다.
 
 | 계층 | 책임 |
 |---|---|
@@ -118,7 +120,7 @@ flowchart TD
 | 대상 | 구성 |
 |---|---|
 | 듀얼 대기 레이어 | `ABP_PlayerDualWield_Test`에 `RTG_PuppetToManny`로 리타게팅한 NamelessPuppet 대기 애니메이션 연결 |
-| 레이어 선택 | `BP_ThirdPersonCharacter.ApplyWeaponAnimationLayer`에서 EquippedStyle별 `Link Anim Class Layers` 호출 |
+| 레이어 선택 | 장착 시 `UMVWeaponComponent`가 무기 행 `AnimLayerClass`로 `Link Anim Class Layers` 호출, Default 스탠스 적용 |
 | 초기·교체 시점 | BeginPlay의 고정 레이어 연결을 선택 함수로 대체, `OnEquippedWeaponChanged`에도 같은 함수 연결 |
 | 공격 선택 | `CHT_Attack_Player`에 `Current Weapon Style = DualWield` 분기 추가 |
 | 공격 데이터 | 기존 OneHand 설정을 기반으로 `DT_Attack_Player_DualWield_Test`와 대응 Action Row Handle 연결 |
@@ -181,17 +183,7 @@ Ability 시작 시 초기화와 손 활성화의 순서 충돌을 피하도록 �
 
 ## 회피·미지원 입력
 
-`DodgeEquippedStyleToRowToken`에 `DualWield → DW` 추가, `DT_Dodge_Player`에 다음 6개 Row 구성
-몽타주는 대응하는 기존 한손검 회피 자산 임시 재사용
-
-```text
-Dodge_P1_Backstep_DW_01
-Dodge_P1_Roll_DW_01
-Dodge_P1_Step_DW_B_01
-Dodge_P1_Step_DW_F_01
-Dodge_P1_Step_DW_L_01
-Dodge_P1_Step_DW_R_01
-```
+DualWield 전용 회피 행 없음. 스탠스 001 슬롯이 비어 있어 Chooser의 기본 스탠스 `S000` 행 사용, 기준은 [[Features/Player-Animation/document|플레이어 애니메이션 교체]]의 스탠스 회피
 
 듀얼 소드 스킬 입력은 CombatComponent에서 소비 후 실행 차단
 피니셔 가능 대상이 있는 듀얼 소드 약공격 입력은 FinisherComponent에서 소비 후 피니셔 차단

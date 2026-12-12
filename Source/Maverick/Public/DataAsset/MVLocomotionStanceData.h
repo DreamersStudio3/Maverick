@@ -10,7 +10,7 @@
  * 스탠스별 회피 행 슬롯.
  *
  * 각 슬롯은 DT_Dodge_Player 행을 가리키며 몽타주·스태미너 비용·중단 규칙은 행이 소유한다.
- * 비어 있는 슬롯은 UMVPlayerDodge가 기존 Chooser·장비 스타일 행으로 대체한다.
+ * 비어 있는 슬롯은 UMVPlayerDodge가 Chooser·기본 스탠스(S000) 행으로 대체한다.
  */
 USTRUCT(BlueprintType)
 struct MAVERICK_API FMVStanceDodgeSet
@@ -43,11 +43,11 @@ struct MAVERICK_API FMVStanceDodgeSet
 };
 
 /**
- * 스탠스 데이터의 C++ 기반 클래스.
+ * 애니메이션 스탠스 데이터의 C++ 기반 클래스.
  *
+ * 번호로 구분되는 애니메이션 스탠스로 여러 무기 스탠스(UMVWeaponStanceData)가 공유한다.
  * 로코모션 시퀀스 필드는 BP 자식 PDA_LocomotionStance가 BP 구조체로 소유하고, 게임플레이가 읽어야 하는
- * 스탠스 규칙(회피 슬롯)만 이 클래스가 소유한다. 현재 스탠스는 무기 애님 레이어 초기화 시
- * AMVPlayerCharacter::SetLocomotionStance로 전달된다.
+ * 스탠스 규칙(회피 슬롯)만 이 클래스가 소유한다. 현재 스탠스는 UMVWeaponComponent가 보관한다.
  */
 UCLASS(Abstract, BlueprintType)
 class MAVERICK_API UMVLocomotionStanceData : public UPrimaryDataAsset

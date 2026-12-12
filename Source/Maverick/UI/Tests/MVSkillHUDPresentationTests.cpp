@@ -82,6 +82,9 @@ bool FMVSkillHUDKeyHintTest::RunTest(const FString& Parameters)
 	TestEqual(TEXT("Keyboard mapping is not affected by the gamepad chord"), MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, nullptr, false).ToString(), FString(TEXT("R")));
 	TestEqual(TEXT("Gamepad R includes its Enhanced Input chord"), MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, nullptr, true).ToString(), FString(TEXT("LB+위 버튼")));
 	TestEqual(TEXT("Manual and authored same modifier is not repeated"), MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, Modifier, true).ToString(), FString(TEXT("LB+위 버튼")));
+	TArray<FKey> GlyphKeys;
+	MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, Modifier, true, false, &GlyphKeys);
+	TestTrue(TEXT("HUD glyphs preserve chord order"), GlyphKeys == TArray<FKey>{EKeys::Gamepad_LeftShoulder, EKeys::Gamepad_FaceButton_Top});
 	Mappings.Pop();
 	TestTrue(TEXT("Unmapped chord cannot advertise an executable base key"), MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, nullptr, true).EqualTo(Missing));
 	Mappings.Emplace(Modifier, EKeys::Gamepad_LeftShoulder);

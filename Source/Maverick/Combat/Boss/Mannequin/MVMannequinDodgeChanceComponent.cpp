@@ -33,7 +33,7 @@ bool MontageHasAttackNotice(const UAnimMontage* Montage)
 
 UMVMannequinDodgeChanceComponent::UMVMannequinDodgeChanceComponent()
 {
-	static ConstructorHelpers::FObjectFinder<UAnimMontage> BackStep(TEXT("/Game/PC/Dodge/Animations/OneHand/AM_1H_Step_B"));
+	static ConstructorHelpers::FObjectFinder<UAnimMontage> BackStep(TEXT("/Game/PC/Dodge/Animations/Stance000/AM_GB_S000_Step_B"));
 	EvasionMontage = BackStep.Object;
 	bUseAnimationRootMotion = true;
 }

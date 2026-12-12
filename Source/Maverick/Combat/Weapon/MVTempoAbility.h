@@ -66,6 +66,7 @@ struct MAVERICK_API FMVTempoImpactArea
  * Tempo 한 타의 고정 영역 판정과 결과 사운드.
  * 판정 구간 첫 프레임에 결과(스윗스팟/일반/헛스윙)를 정해 사운드를 한 번만 낸다. 이후 틱은 새로 들어온 대상에게 피해만 준다.
  * 액션 시작 시 몽타주 루트 모션 이동을 끄고, 시전 위치·방향을 고정하며, 몽타주의 RecoveryEscapeWindow를 EscapeWindowLeadTime만큼 먼저 연다.
+ * 락온 중에는 첫 판정 전까지 고정 방향을 LockOnAimTurnRate로 락온 대상 쪽으로 돌린 뒤 고정한다.
  * DodgeWindowNotifyClass 노티파이 구간 안의 회피 입력은 일반 회피와 같은 row로 스태미나·무적을 적용하고
  * DodgeDistance만큼 등속으로 몸만 옮긴다. Tempo 몽타주는 끊기지 않는다.
  */
@@ -84,6 +85,9 @@ public:
 	/** 액션 몽타주가 재생된 직후 CombatComponent가 호출한다. */
 	void HandleActionStarted(UAnimMontage* Montage);
 
+	/** 락온 중 첫 판정 전까지 시전 방향을 대상 쪽으로 돌린다. 카메라 갱신 전 CombatComponent Tick에서 호출한다. */
+	void TickLockOnCastAim(float DeltaSeconds);
+
 	/** 몽타주의 전진 루트 모션을 버리고 제자리에서 재생한다. */
 	UPROPERTY(EditDefaultsOnly, Category = "Tempo")
 	bool bPlayInPlace = true;
@@ -91,6 +95,10 @@ public:
 	/** 시전 중 입력 이동과 회전을 막고 시전 시점 방향을 유지한다. */
 	UPROPERTY(EditDefaultsOnly, Category = "Tempo")
 	bool bLockCastTransform = true;
+
+	/** 락온 중 첫 판정 전까지 고정 방향을 락온 대상 쪽으로 돌리는 초당 각도. 0이면 시전 시점 방향 유지 */
+	UPROPERTY(EditDefaultsOnly, Category = "Tempo", meta = (ClampMin = "0", Units = "deg", EditCondition = "bLockCastTransform"))
+	float LockOnAimTurnRate = 720.f;
 
 	/** 시전 중 회피 입력으로 몸만 옮기는 이동을 허용한다. */
 	UPROPERTY(EditDefaultsOnly, Category = "Tempo|Dodge")
@@ -148,6 +156,8 @@ private:
 	TWeakObjectPtr<UMVInputManagerComponent> CastInputManager;
 	int32 CastMontageInstanceId = INDEX_NONE;
 	FRotator CastRotation = FRotator::ZeroRotator;
+	/** 시전 시작부터 첫 BeginImpact 전까지 락온 조준 회전을 허용한다. */
+	bool bLockOnAimOpen = false;
 	bool bCastDodgeUsed = false;
 	bool bEscapeScheduled = false;
 	float EscapeOpenPosition = 0.f;

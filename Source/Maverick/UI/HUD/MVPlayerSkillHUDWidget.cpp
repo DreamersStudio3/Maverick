@@ -2,12 +2,11 @@
 
 #include "Blueprint/WidgetTree.h"
 #include "CommonInputSubsystem.h"
-#include "Components/HorizontalBox.h"
-#include "Components/HorizontalBoxSlot.h"
 #include "Components/MVCombatComponent.h"
 #include "Components/MVWeaponComponent.h"
-#include "Components/VerticalBox.h"
-#include "Components/VerticalBoxSlot.h"
+#include "Components/Overlay.h"
+#include "Components/OverlaySlot.h"
+#include "Components/SizeBox.h"
 #include "EnhancedInputSubsystems.h"
 #include "EnhancedPlayerInput.h"
 #include "Engine/LocalPlayer.h"
@@ -39,12 +38,41 @@ UMVPlayerSkillHUDWidget::UMVPlayerSkillHUDWidget(const FObjectInitializer& Objec
 	AddBinding(EMVSkillSlot::WSkill, TEXT("SkillW"), false, TEXT("SkillW"));
 	AddBinding(EMVSkillSlot::ESkill, TEXT("SkillE"), false, TEXT("SkillE"));
 	AddBinding(EMVSkillSlot::RSkill, TEXT("SkillR"), false, nullptr);
+	const auto AddGlyph = [this](FKey Key, const FString& Suffix)
+	{
+		const FString Name = TEXT("T_Prompt_") + Suffix;
+		InputGlyphs.Add(Key, TSoftObjectPtr<UTexture2D>(FSoftObjectPath(
+			FString::Printf(TEXT("/Game/UI/Textures/InputPrompts/%s.%s"), *Name, *Name))));
+	};
+	for (TCHAR Letter = 'A'; Letter <= 'Z'; ++Letter)
+	{
+		const FString Name = FString::Chr(Letter);
+		AddGlyph(FKey(FName(*Name)), Name + TEXT("_Key_Dark"));
+	}
+	AddGlyph(EKeys::LeftMouseButton, TEXT("Mouse_Left_Key_Dark"));
+	AddGlyph(EKeys::RightMouseButton, TEXT("Mouse_Right_Key_Dark"));
+	AddGlyph(EKeys::MiddleMouseButton, TEXT("Mouse_Middle_Key_Dark"));
+	AddGlyph(EKeys::LeftShift, TEXT("Shift_Key_Dark"));
+	AddGlyph(EKeys::RightShift, TEXT("Shift_Key_Dark"));
+	AddGlyph(EKeys::LeftControl, TEXT("Ctrl_Key_Dark"));
+	AddGlyph(EKeys::RightControl, TEXT("Ctrl_Key_Dark"));
+	AddGlyph(EKeys::LeftAlt, TEXT("Alt_Key_Dark"));
+	AddGlyph(EKeys::RightAlt, TEXT("Alt_Key_Dark"));
+	AddGlyph(EKeys::Gamepad_LeftShoulder, TEXT("PS4_L1"));
+	AddGlyph(EKeys::Gamepad_LeftTrigger, TEXT("PS4_L2"));
+	AddGlyph(EKeys::Gamepad_RightShoulder, TEXT("PS4_R1"));
+	AddGlyph(EKeys::Gamepad_RightTrigger, TEXT("PS4_R2"));
+	AddGlyph(EKeys::Gamepad_FaceButton_Top, TEXT("PS4_Triangle"));
+	AddGlyph(EKeys::Gamepad_FaceButton_Left, TEXT("PS4_Square"));
+	AddGlyph(EKeys::Gamepad_FaceButton_Bottom, TEXT("PS4_Cross"));
+	AddGlyph(EKeys::Gamepad_FaceButton_Right, TEXT("PS4_Circle"));
 }
 
 UMVSkillSlotWidget* UMVPlayerSkillHUDWidget::GetSkillSlot(const EMVSkillSlot InSkillSlot) const
 {
 	switch (InSkillSlot)
 	{
+	case EMVSkillSlot::PassiveSkill: return PassiveSkillSlot;
 	case EMVSkillSlot::QSkill: return QSkillSlot;
 	case EMVSkillSlot::WSkill: return WSkillSlot;
 	case EMVSkillSlot::ESkill: return ESkillSlot;
@@ -62,6 +90,7 @@ void UMVPlayerSkillHUDWidget::BindToCombatComponent(UMVCombatComponent* InCombat
 	}
 	UnbindCombatComponent();
 	BoundCombatComponent = InCombatComponent;
+	if (InCombatComponent) InCombatComponent->OnActivePassiveChanged.AddUniqueDynamic(this, &ThisClass::HandleActivePassiveChanged);
 	if (InCombatComponent && InCombatComponent->GetOwner())
 	{
 		BoundWeaponComponent = InCombatComponent->GetOwner()->FindComponentByClass<UMVWeaponComponent>();
@@ -83,6 +112,7 @@ void UMVPlayerSkillHUDWidget::UnbindCombatComponent()
 		Weapons->OnSkillSelectionChanged.Remove(SelectionChangedHandle);
 		Weapons->OnEquippedWeaponChanged.RemoveDynamic(this, &ThisClass::HandleWeaponChanged);
 	}
+	if (auto* Combat = BoundCombatComponent.Get()) Combat->OnActivePassiveChanged.RemoveDynamic(this, &ThisClass::HandleActivePassiveChanged);
 	SelectionChangedHandle.Reset();
 	BoundWeaponComponent.Reset();
 	BoundCombatComponent.Reset();
@@ -95,16 +125,8 @@ void UMVPlayerSkillHUDWidget::NativeOnInitialized()
 	Super::NativeOnInitialized();
 	BuildNativeWidgetTree();
 	for (const auto& Definition : MVSkillSelectionData::GetSlots())
-		if (auto* Widget = GetSkillSlot(Definition.Slot))
-		{
-			Widget->SetSlotSize(SkillSlotSize);
-			Widget->SetSlotLabel(Definition.DisplayName);
-		}
-	if (QChainTimer)
-	{
-		QChainTimer->SetHotKeyText(FText::GetEmpty());
-		QChainTimer->SetSlotSize(SkillSlotSize * ChainTimerScale);
-	}
+		if (auto* Widget = GetSkillSlot(Definition.Slot)) Widget->SetSlotLabel(Definition.DisplayName);
+	ApplyDiamondLayout();
 	RefreshPresentation();
 	RefreshInputHints();
 	RefreshSkillSlots();
@@ -132,55 +154,75 @@ void UMVPlayerSkillHUDWidget::HandlePawnChanged(APawn* Previous, APawn* Next)
 	BindToCombatComponent(Next ? Next->FindComponentByClass<UMVCombatComponent>() : nullptr);
 }
 
+void UMVPlayerSkillHUDWidget::HandleActivePassiveChanged()
+{
+	RefreshPresentation();
+}
+
 void UMVPlayerSkillHUDWidget::NativeTick(const FGeometry& MyGeometry, const float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
-	// 무기 알림 뒤에도 구성이 갱신될 수 있으므로 스타일 변경만 가볍게 대조한다.
-	if (BoundCombatComponent.IsValid() && DisplayedStyle != BoundCombatComponent->CurrentWeaponStyle) RefreshPresentation();
+	// 무기 알림 뒤에도 구성이 갱신될 수 있으므로 무기 종류 변경만 가볍게 대조한다.
+	if (BoundCombatComponent.IsValid() && DisplayedWeaponType != BoundCombatComponent->CurrentWeaponType) RefreshPresentation();
 	RefreshSkillSlots();
 }
 
 bool UMVPlayerSkillHUDWidget::BuildNativeWidgetTree()
 {
 	if (!WidgetTree || WidgetTree->RootWidget) return false;
-	auto* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SkillRow"));
-	WidgetTree->RootWidget = Row;
-	for (const auto& Definition : MVSkillSelectionData::GetSlots())
+	SkillDiamondBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SkillDiamondBox"));
+	SkillDiamondOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("SkillDiamondOverlay"));
+	WidgetTree->RootWidget = SkillDiamondBox;
+	SkillDiamondBox->SetContent(SkillDiamondOverlay);
+	// 중앙 패시브가 네 칸의 안쪽 꼭짓점을 덮도록 마지막에 추가한다.
+	const TPair<TObjectPtr<UMVSkillSlotWidget>*, const TCHAR*> Slots[] = {
+		{&QSkillSlot, TEXT("QSkillSlot")}, {&WSkillSlot, TEXT("WSkillSlot")}, {&RSkillSlot, TEXT("RSkillSlot")},
+		{&ESkillSlot, TEXT("ESkillSlot")}, {&PassiveSkillSlot, TEXT("PassiveSkillSlot")}};
+	for (const auto& [Target, Name] : Slots)
 	{
-		if (!MVSkillSelectionData::IsActiveSlot(Definition.Slot)) continue;
-		const FName Name(*FString::Printf(TEXT("%sSkillSlot"), *Definition.DisplayName.ToString()));
-		auto* Widget = WidgetTree->ConstructWidget<UMVSkillSlotWidget>(UMVSkillSlotWidget::StaticClass(), Name);
-		UWidget* Column = Widget;
-		switch (Definition.Slot)
-		{
-		case EMVSkillSlot::QSkill:
-		{
-			QSkillSlot = Widget;
-			auto* QColumn = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("QSkillColumn"));
-			QChainTimer = WidgetTree->ConstructWidget<UMVSkillSlotWidget>(UMVSkillSlotWidget::StaticClass(), TEXT("QChainTimer"));
-			auto* TimerSlot = QColumn->AddChildToVerticalBox(QChainTimer);
-			TimerSlot->SetHorizontalAlignment(HAlign_Left);
-			TimerSlot->SetPadding(FMargin(0, 0, 0, ChainTimerGap));
-			QColumn->AddChildToVerticalBox(Widget);
-			Column = QColumn;
-			break;
-		}
-		case EMVSkillSlot::WSkill: WSkillSlot = Widget; break;
-		case EMVSkillSlot::ESkill: ESkillSlot = Widget; break;
-		case EMVSkillSlot::RSkill: RSkillSlot = Widget; break;
-		default: break;
-		}
-		auto* ColumnSlot = Row->AddChildToHorizontalBox(Column);
-		ColumnSlot->SetVerticalAlignment(VAlign_Bottom);
-		ColumnSlot->SetPadding(FMargin(SkillSlotGap * 0.5f, 0, SkillSlotGap * 0.5f, 0));
+		*Target = WidgetTree->ConstructWidget<UMVSkillSlotWidget>(UMVSkillSlotWidget::StaticClass(), Name);
+		SkillDiamondOverlay->AddChildToOverlay(*Target);
 	}
 	return true;
 }
 
+void UMVPlayerSkillHUDWidget::ApplyDiamondLayout()
+{
+	const float HalfDiagonal = SkillSlotSize * UE_HALF_SQRT_2;
+	struct FMVSkillDiamondCell { UMVSkillSlotWidget* Widget; FVector2D Direction; EMVSkillSlotKeyLabelSide LabelSide; float Scale; };
+	const FMVSkillDiamondCell Cells[] = {
+		{QSkillSlot, FVector2D(0, -1), EMVSkillSlotKeyLabelSide::Above, 1.0f},
+		{WSkillSlot, FVector2D(1, 0), EMVSkillSlotKeyLabelSide::Right, 1.0f},
+		{RSkillSlot, FVector2D(0, 1), EMVSkillSlotKeyLabelSide::Below, 1.0f},
+		{ESkillSlot, FVector2D(-1, 0), EMVSkillSlotKeyLabelSide::Left, 1.0f},
+		{PassiveSkillSlot, FVector2D::ZeroVector, EMVSkillSlotKeyLabelSide::Hidden, PassiveSlotScale}};
+	for (const FMVSkillDiamondCell& Cell : Cells)
+	{
+		if (!Cell.Widget) continue;
+		Cell.Widget->SetSlotSize(SkillSlotSize * Cell.Scale);
+		Cell.Widget->SetDiamondLayout(Cell.LabelSide);
+		Cell.Widget->SetRenderTranslation(Cell.Direction * HalfDiagonal);
+		if (auto* CellSlot = Cast<UOverlaySlot>(Cell.Widget->Slot))
+		{
+			CellSlot->SetHorizontalAlignment(HAlign_Center);
+			CellSlot->SetVerticalAlignment(VAlign_Center);
+		}
+	}
+	if (SkillDiamondBox)
+	{
+		// 바깥 사용 키 안내까지 배치 공간에 포함해 HUD 정렬 기준을 시각 범위와 맞춘다.
+		constexpr float SideLabelSpace = 100.0f;
+		constexpr float VerticalLabelSpace = 32.0f;
+		const float Extent = 2.0f * HalfDiagonal;
+		SkillDiamondBox->SetWidthOverride(2.0f * (Extent + SideLabelSpace));
+		SkillDiamondBox->SetHeightOverride(2.0f * (Extent + VerticalLabelSpace));
+	}
+}
+
 void UMVPlayerSkillHUDWidget::HandleSelectionChanged(const FMVSkillSelectionContext& Scope)
 {
-	if (BoundCombatComponent.IsValid() && Scope.Style == BoundCombatComponent->CurrentWeaponStyle
-		&& MVSkillSelectionData::IsActiveSlot(Scope.Slot)) RefreshPresentation();
+	if (BoundCombatComponent.IsValid() && Scope.WeaponType == BoundCombatComponent->CurrentWeaponType
+		&& GetSkillSlot(Scope.Slot)) RefreshPresentation();
 }
 
 void UMVPlayerSkillHUDWidget::HandleWeaponChanged(const FMVEquippedWeaponState& State)
@@ -191,15 +233,15 @@ void UMVPlayerSkillHUDWidget::HandleWeaponChanged(const FMVEquippedWeaponState& 
 
 void UMVPlayerSkillHUDWidget::RefreshPresentation()
 {
-	DisplayedStyle = BoundCombatComponent.IsValid() ? BoundCombatComponent->CurrentWeaponStyle : EMVEquippedStyle::None;
+	DisplayedWeaponType = BoundCombatComponent.IsValid() ? BoundCombatComponent->CurrentWeaponType : FGameplayTag();
 	UTexture2D* Fallback = FallbackSkillIcon.LoadSynchronous();
 	for (const auto& Definition : MVSkillSelectionData::GetSlots())
 	{
 		auto* Widget = GetSkillSlot(Definition.Slot);
 		if (!Widget) continue;
 		FDataTableRowHandle Selected;
-		if (BoundWeaponComponent.IsValid() && DisplayedStyle != EMVEquippedStyle::None)
-			BoundWeaponComponent->GetEquippedSkillRow(DisplayedStyle, Definition.Slot, Selected);
+		if (BoundWeaponComponent.IsValid() && DisplayedWeaponType.IsValid())
+			BoundWeaponComponent->GetEquippedSkillRow(DisplayedWeaponType, Definition.Slot, Selected);
 		const auto Presentation = MVSkillHUDPresentation::Build(Selected, FallbackSkillIcon);
 		TArray<UTexture2D*> Icons;
 		for (const auto& Icon : Presentation.Icons)
@@ -210,7 +252,6 @@ void UMVPlayerSkillHUDWidget::RefreshPresentation()
 		Widget->SetIconStack(Icons);
 		Widget->SetStatusText(Presentation.Status);
 		Widget->SetToolTipText(FText::Format(NSLOCTEXT("SkillHUD", "Tooltip", "{0}\n{1}"), Presentation.Name, Presentation.Status));
-		if (Definition.Slot == EMVSkillSlot::QSkill && QChainTimer) QChainTimer->SetIconStack(Icons);
 	}
 }
 
@@ -244,6 +285,11 @@ void UMVPlayerSkillHUDWidget::RefreshInputHints()
 		auto* Widget = GetSkillSlot(Definition.Slot);
 		if (!Widget) continue;
 		const auto* Binding = SkillInputBindings.FindByPredicate([&Definition](const auto& Value) { return Value.Slot == Definition.Slot; });
+		if (!Binding)
+		{
+			Widget->SetHotKeyText(FText::GetEmpty());
+			continue;
+		}
 		const auto* PlayerInput = Input ? Input->GetPlayerInput() : nullptr;
 		const auto Mappings = PlayerInput ? PlayerInput->GetEnhancedActionMappingsView() : TConstArrayView<const FEnhancedActionKeyMapping>();
 		const bool bGamepad = Type == ECommonInputType::Gamepad;
@@ -256,8 +302,22 @@ void UMVPlayerSkillHUDWidget::RefreshInputHints()
 		}
 		const auto* Action = !Binding ? nullptr
 			: (bUseGamepadAction ? Binding->GamepadAction.LoadSynchronous() : Binding->Action.LoadSynchronous());
-		Widget->SetHotKeyText(MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, Modifier,
-			bGamepad, Type == ECommonInputType::Touch));
+		TArray<FKey> Keys;
+		const FText Label = MVSkillHUDPresentation::MakeMappedKeyLabel(Mappings, Action, Modifier,
+			bGamepad, Type == ECommonInputType::Touch, &Keys);
+		TArray<UTexture2D*> Glyphs;
+		for (const FKey& Key : Keys)
+		{
+			const auto* Asset = InputGlyphs.Find(Key);
+			UTexture2D* Texture = Asset ? Asset->LoadSynchronous() : nullptr;
+			if (!Texture)
+			{
+				Glyphs.Reset();
+				break;
+			}
+			Glyphs.Add(Texture);
+		}
+		Widget->SetHotKeyGlyphs(Label, Glyphs);
 	}
 }
 
@@ -270,12 +330,9 @@ void UMVPlayerSkillHUDWidget::RefreshSkillSlots()
 		FMVSkillSlotRuntimeState State;
 		const bool bAvailable = BoundCombatComponent.IsValid() && BoundCombatComponent->GetSkillSlotRuntimeState(Definition.Slot, State);
 		if (bAvailable && State.bGaugeControlled) Widget->SetGaugeRuntimeState(State.ActiveStackIndex, State.GaugeRatio, State.bLoadoutAvailable);
+		// 연계 다음 단계 입력 시간은 별도 작은 칸 대신 해당 칸 안에서 연계 색으로 돈다.
+		else if (bAvailable && State.bChainTimerVisible && !State.bOnCooldown && State.ChainWindowRemaining > KINDA_SMALL_NUMBER)
+			Widget->SetChainWindowRuntimeState(State.ActiveStackIndex, State.ChainWindowRemaining, State.ChainWindowDuration, State.bLoadoutAvailable);
 		else Widget->SetRuntimeState(State.ActiveStackIndex, bAvailable ? State.CooldownRemaining : 0.0f, State.CooldownDuration, bAvailable && State.bLoadoutAvailable);
-		if (Definition.Slot == EMVSkillSlot::QSkill && QChainTimer)
-		{
-			QChainTimer->SetVisibility(bAvailable && State.bChainTimerVisible && State.ChainWindowRemaining > KINDA_SMALL_NUMBER
-				? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
-			QChainTimer->SetRuntimeState(State.ChainTimerIconIndex, State.ChainWindowRemaining, State.ChainWindowDuration, bAvailable);
-		}
 	}
 }

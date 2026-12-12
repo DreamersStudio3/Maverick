@@ -307,7 +307,7 @@ bool UMVFinisherComponent::FindFinisherAnimation(
 
 	// Input for the AttackerChooser 
 	FMVFinisherChooserInput Input;
-	Input.WeaponType = OwnerCharacter->WeaponComponent->GetEquippedStyle();
+	Input.WeaponType.AddTag(OwnerCharacter->WeaponComponent->GetEquippedWeaponType());
 	Input.VictimTag.AddTag(TargetCharacter->CharacterIndexCode);
 
 	// Output for the chooser

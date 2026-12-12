@@ -9,7 +9,7 @@
   - "[[Features/Interaction-Flow/document|상호작용 흐름]]"
   - "[[Features/UI-and-CommonUI/document|UI와 CommonUI]]"
   - "[[Features/Progression/Level-Up/document|레벨업 프로토타입]]"
-  - "[[Features/Combat/Weapon-Skill-Tree/document|무기 스타일별 스킬 트리]]"
+  - "[[Features/Combat/Weapon-Skill-Tree/document|무기 종류별 스킬 트리]]"
   - "[[Features/Combat/Weapon-Swap/document|플레이어 무기 교체]]"
   - "[[Features/Combat/Weapon-Passives/document|무기 패시브]]"
   - "[[Features/Death-and-Field-Transition/document|사망과 필드 전환]]"

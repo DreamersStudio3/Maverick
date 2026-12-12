@@ -104,12 +104,6 @@ public:
 
 	void SetLyingFaceDirection(EMVHitReactionDir HitReactionDir);
 
-	UFUNCTION(BlueprintCallable, Category = "LocomotionData|Equipment")
-	void SetEquippedStyle(EMVEquippedStyle NewEquippedStyle);
-
-	UFUNCTION(BlueprintPure, Category = "LocomotionData|Equipment")
-	EMVEquippedStyle GetEquippedStyle() const;
-
 	UFUNCTION(BlueprintPure, Category = "Maverick|Character|State")
 	bool IsMovementInputBlocked() const;
 
@@ -242,9 +236,6 @@ public:
 	
 	UPROPERTY(BlueprintReadOnly, Category = "LocomotionData")
 	EGait Gait;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "LocomotionData|Equipment")
-	EMVEquippedStyle EquippedStyle = EMVEquippedStyle::BareHand;
 
 	UPROPERTY(BlueprintReadOnly, Category = "LocomotionData|Action")
 	uint8 bHasDodgeMovementInput : 1;

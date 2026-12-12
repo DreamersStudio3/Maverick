@@ -1,12 +1,19 @@
 #include "Combat/Feedback/MVCombatFeedbackSubsystem.h"
 
 #include "Camera/CameraShakeBase.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Character/MVCharacterBase.h"
+#include "GameFramework/Character.h"
 #include "Combat/Common/MVHitResolverSubsystem.h"
 #include "Combat/Feedback/MVCombatFeedbackSettings.h"
 #include "Combat/Feedback/MVCombatFeedbackTypes.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "GameFramework/ForceFeedbackEffect.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInterface.h"
+#include "NiagaraFunctionLibrary.h"
+#include "NiagaraSystem.h"
 #include "Tags/MVGameplayTags.h"
 #include "TimerManager.h"
 
@@ -59,6 +66,21 @@ void UMVCombatFeedbackSubsystem::Deinitialize()
 	}
 
 	HitStopTimerHandles.Reset();
+
+	for (TPair<TWeakObjectPtr<UMeshComponent>, FMVVictimFlash>& Pair : VictimFlashes)
+	{
+		if (TimerManager)
+		{
+			TimerManager->ClearTimer(Pair.Value.TimerHandle);
+		}
+
+		if (UMeshComponent* Mesh = Pair.Key.Get())
+		{
+			Mesh->SetOverlayMaterial(Pair.Value.PreviousOverlay.Get());
+		}
+	}
+
+	VictimFlashes.Reset();
 	PendingCameraShake = FMVPendingCameraShake();
 	Definition = nullptr;
 
@@ -96,6 +118,13 @@ void UMVCombatFeedbackSubsystem::HandleHitResolved(const FMVResolvedHitData& Hit
 		{
 			StartHitStop(HitData.Attacker.Get(), AttackProfile->LargeVictimHitStopDuration, AttackProfile->LargeVictimHitStopDilation);
 		}
+
+		SpawnImpactEffect(*AttackProfile, HitData, SourceLocation);
+		StartVictimFlash(*AttackProfile, HitData.Victim.Get());
+		if (bLocalAttacker)
+		{
+			PlayLocalPresentation(*AttackProfile);
+		}
 	}
 
 	if (bLocalVictim)
@@ -103,6 +132,7 @@ void UMVCombatFeedbackSubsystem::HandleHitResolved(const FMVResolvedHitData& Hit
 		if (const FMVCombatFeedbackProfile* PlayerHitProfile = FindProfile(MVGameplayTags::Feedback_PlayerHit))
 		{
 			QueueCameraShake(*PlayerHitProfile, SourceLocation, true);
+			PlayLocalPresentation(*PlayerHitProfile);
 		}
 	}
 }
@@ -257,5 +287,85 @@ void UMVCombatFeedbackSubsystem::FinishHitStop(TWeakObjectPtr<AActor> Target)
 	if (AActor* TargetActor = Target.Get())
 	{
 		TargetActor->CustomTimeDilation = 1.0f;
+	}
+}
+
+void UMVCombatFeedbackSubsystem::SpawnImpactEffect(const FMVCombatFeedbackProfile& Profile, const FMVResolvedHitData& HitData, const FVector& Location) const
+{
+	if (!Profile.ImpactEffect || !GetWorld())
+	{
+		return;
+	}
+
+	// 공격자에서 피격 지점으로 향하는 방향을 X축으로 둬 방향성 있는 타격 이펙트가 맞은 쪽으로 퍼지게 한다.
+	FRotator Rotation = FRotator::ZeroRotator;
+	if (IsValid(HitData.Attacker))
+	{
+		const FVector Direction = (Location - HitData.Attacker->GetActorLocation()).GetSafeNormal2D();
+		Rotation = Direction.IsNearlyZero() ? HitData.Attacker->GetActorRotation() : Direction.Rotation();
+	}
+
+	UNiagaraFunctionLibrary::SpawnSystemAtLocation(GetWorld(), Profile.ImpactEffect, Location, Rotation, Profile.ImpactEffectScale);
+}
+
+void UMVCombatFeedbackSubsystem::StartVictimFlash(const FMVCombatFeedbackProfile& Profile, AActor* Victim)
+{
+	UWorld* World = GetWorld();
+	const ACharacter* VictimCharacter = Cast<ACharacter>(Victim);
+	USkeletalMeshComponent* Mesh = VictimCharacter ? VictimCharacter->GetMesh() : nullptr;
+	if (!World || !Mesh || !Profile.VictimFlashMaterial || Profile.VictimFlashDuration <= 0.0f)
+	{
+		return;
+	}
+
+	// 플래시 도중 다시 맞으면 원래 오버레이는 처음 값을 유지하고 시간만 다시 잰다.
+	FMVVictimFlash* Flash = VictimFlashes.Find(Mesh);
+	if (!Flash)
+	{
+		Flash = &VictimFlashes.Add(Mesh);
+		Flash->PreviousOverlay = Mesh->GetOverlayMaterial();
+	}
+
+	Mesh->SetOverlayMaterial(Profile.VictimFlashMaterial);
+	World->GetTimerManager().SetTimer(
+		Flash->TimerHandle,
+		FTimerDelegate::CreateUObject(this, &UMVCombatFeedbackSubsystem::FinishVictimFlash, TWeakObjectPtr<UMeshComponent>(Mesh)),
+		Profile.VictimFlashDuration,
+		false);
+}
+
+void UMVCombatFeedbackSubsystem::FinishVictimFlash(TWeakObjectPtr<UMeshComponent> Mesh)
+{
+	FMVVictimFlash Flash;
+	if (!VictimFlashes.RemoveAndCopyValue(Mesh, Flash))
+	{
+		return;
+	}
+
+	if (UMeshComponent* MeshComponent = Mesh.Get())
+	{
+		MeshComponent->SetOverlayMaterial(Flash.PreviousOverlay.Get());
+	}
+}
+
+void UMVCombatFeedbackSubsystem::PlayLocalPresentation(const FMVCombatFeedbackProfile& Profile) const
+{
+	APlayerController* LocalController = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (!LocalController)
+	{
+		return;
+	}
+
+	if (Profile.ForceFeedback)
+	{
+		LocalController->ClientPlayForceFeedback(Profile.ForceFeedback);
+	}
+
+	APlayerCameraManager* CameraManager = LocalController->PlayerCameraManager;
+	// 사망·전환 연출처럼 다른 시스템이 페이드를 붙잡고 있으면 덮어쓰지 않는다.
+	const bool bFadeHeldByOthers = CameraManager && CameraManager->bEnableFading && CameraManager->FadeTimeRemaining <= 0.0f;
+	if (CameraManager && !bFadeHeldByOthers && Profile.ScreenFlashAlpha > 0.0f && Profile.ScreenFlashDuration > 0.0f)
+	{
+		CameraManager->StartCameraFade(Profile.ScreenFlashAlpha, 0.0f, Profile.ScreenFlashDuration, Profile.ScreenFlashColor);
 	}
 }

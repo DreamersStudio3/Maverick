@@ -54,7 +54,7 @@ def configure_duelist_intro():
         animation_section = animation_track.add_section()
         animation_section.set_range(0, 180)
         animation_section.set_completion_mode(unreal.MovieSceneCompletionMode.RESTORE_STATE)
-        animation = unreal.load_asset('/Game/NPC/Boss/DuelistComplete/Animations/AnimationsSequence/AS_Duelist_PazeChange')
+        animation = unreal.load_asset('/Game/Shared/Animations/NPC/Boss/DuelistComplete/AnimationsSequence/AS_Duelist_PazeChange')
         params = animation_section.get_editor_property('params')
         params.set_editor_property('animation', animation)
         animation_section.set_editor_property('params', params)

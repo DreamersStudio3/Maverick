@@ -13,7 +13,7 @@
 
 namespace
 {
-const int32 MVWorldStateCurrentSaveVersion = 5;
+const int32 MVWorldStateCurrentSaveVersion = 6;
 
 FString WorldStateResolveFallbackSlotName(const FString& RequestedSlotName, const FString& DefaultSlotName)
 {
@@ -558,6 +558,11 @@ void UMVWorldStateSubsystem::UpgradeSaveData()
 		CurrentSaveData.DiscoveredRestPoints.Reset();
 		CurrentSaveData.LastRestPoint = FMVCheckpointSaveData();
 		CurrentSaveData.WeaponProgress = FMVWeaponProgressSaveData();
+	}
+	if (CurrentSaveData.SaveVersion < 6)
+	{
+		// 스킬 진행 키가 무기 스타일 열거형에서 Weapon.Type 태그로 바뀌어 이전 스킬 기록은 버린다
+		CurrentSaveData.WeaponProgress.SkillsByWeaponType.Reset();
 	}
 	if (CurrentSaveData.SaveVersion < 2)
 	{

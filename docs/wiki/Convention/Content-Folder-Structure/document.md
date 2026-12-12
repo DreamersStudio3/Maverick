@@ -1,7 +1,7 @@
 ---
 제목: "Content 폴더 구조"
 부제목: "도메인 기반 자산 배치 규칙과 소유 판정"
-최근수정일: 2026-12-07
+최근수정일: 2026-12-10
 최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
@@ -32,13 +32,13 @@ Content/
 │   ├── Locomotion/           ABP_Base, ALI_PlayerAnimLayer, ABP_PlayerAnimLayerBase, PDA_LocomotionStance, 회전 커브·Enum·Struct, Animations/, Sound/
 │   │   └── Stance/<번호>/    DA_LocomotionStance_<번호>, Animations/(Idle·Walk·Run·SprintAndStop·Turn)
 │   ├── Weapon/               Table/(DT_Weapons_Player)
-│   ├── Weapon/<무기>/        ABP_Player<무기>, 스킬맵 DA_SkillMap_<무기>, 무기 전용 DA_LocomotionStance_<무기>, Animations/, Sound/, Table/(공격표)
+│   ├── Weapon/<무기>/        ABP_Player<무기>, 스킬맵 DA_SkillMap_<무기>, 무기 전용 DA_LocomotionStance_<무기>, Stance/(DA_WeaponStance_<무기>_<역할>), Animations/, Sound/, Table/(공격표)
 │   │                         Ability/(무기 전용 어빌리티 BP·몽타주, 예: GreatSword)
 │   ├── WeaponPassive/<무기>/ BP_Passive_*, DA_Passive_*, DA_Effect_* (Table/: DT_WeaponPassives)
 │   ├── Ability/
 │   │   ├── Skill/            BP_MeleeAttack, BP_PlayerSkillR, BP_ShockWave, BP_ThirdSkill, BP_RangedHitScan
 │   │   └── WeaponSkill/      BP_WeaponSkillCone(현재 미사용)
-│   ├── Dodge/                회피 Animations/(OneHand·BareHand·AdapterDodge), Sound/, Table/
+│   ├── Dodge/                회피 Animations/(Stance000·Stance081), Sound/, Table/
 │   ├── HitReaction/          피격 Animations/, Sound/, Table/
 │   ├── Death/                사망 Animations/, Table/
 │   ├── Interaction/          상호작용 Animations/(Gate·Items·Teleport·Heal), Table/(DT_Props_P1)
@@ -69,7 +69,7 @@ Content/
 ├── Shared/                   여러 도메인 공용 원천
 │   ├── Mannequins/           프로젝트 마네킹 스켈레톤·메시·머티리얼
 │   ├── MannequinsTemplate/   UE 템플릿 마네킹
-│   ├── Weapons/              무기 메시(WeaponKit/: 구 Weapon_Pack)
+│   ├── Weapons/              무기 메시(WeaponKit/: 구 Weapon_Pack), 여러 무기 공용 애님·사운드(GreatSword/Animations/, Sound/)
 │   ├── Sound/                여러 도메인 공용 효과음(Swoosh·Electric)
 │   └── Props/, MetaHumans/, LookDev/
 └── External/

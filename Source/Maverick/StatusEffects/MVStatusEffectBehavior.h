@@ -50,6 +50,9 @@ public:
 
 	virtual void OnRemoved_Implementation(const FMVStatusEffectInstance& Instance, EMVStatusEffectRemovalReason RemovalReason);
 
+	/** HUD 대기시간 표시용. 대기시간을 쓰지 않는 행동은 false */
+	virtual bool GetCooldownDisplay(float& OutRemaining, float& OutDuration) const { return false; }
+
 	UFUNCTION(BlueprintPure, Category = "Maverick|StatusEffect|Behavior")
 	UMVStatusEffectComponent* GetOwningStatusEffectComponent() const { return OwningComponent.Get(); }
 

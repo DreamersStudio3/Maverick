@@ -33,7 +33,7 @@ FKey MVSkillHUDFindKey(const TArray<FKey>& Keys, const bool bGamepad)
 }
 
 bool MVSkillHUDResolveMappingLabel(TConstArrayView<const FEnhancedActionKeyMapping> Mappings, const UInputAction* Action,
-	const UInputAction* AdditionalModifier, const bool bGamepad, TSet<const UInputAction*>& Visiting, FText& Out)
+	const UInputAction* AdditionalModifier, const bool bGamepad, TSet<const UInputAction*>& Visiting, FText& Out, TArray<FKey>* OutKeys)
 {
 	if (!Action || Visiting.Contains(Action) || Visiting.Num() >= 8) return false;
 	Visiting.Add(Action);
@@ -58,14 +58,16 @@ bool MVSkillHUDResolveMappingLabel(TConstArrayView<const FEnhancedActionKeyMappi
 	for (const auto* Modifier : Modifiers)
 	{
 		FText ModifierLabel;
-		if (!MVSkillHUDResolveMappingLabel(Mappings, Modifier, nullptr, bGamepad, Visiting, ModifierLabel))
+		if (!MVSkillHUDResolveMappingLabel(Mappings, Modifier, nullptr, bGamepad, Visiting, ModifierLabel, OutKeys))
 		{
 			Visiting.Remove(Action);
 			return false;
 		}
 		Out = Out.IsEmpty() ? ModifierLabel : FText::Format(NSLOCTEXT("SkillHUD", "Chord", "{0}+{1}"), Out, ModifierLabel);
 	}
-	const auto KeyLabel = MVSkillHUDKeyName(Mapping->Key.GetVirtualKey());
+	const FKey Key = Mapping->Key.GetVirtualKey();
+	if (OutKeys) OutKeys->Add(Key);
+	const auto KeyLabel = MVSkillHUDKeyName(Key);
 	Out = Out.IsEmpty() ? KeyLabel : FText::Format(NSLOCTEXT("SkillHUD", "Chord", "{0}+{1}"), Out, KeyLabel);
 	Visiting.Remove(Action);
 	return true;
@@ -114,10 +116,12 @@ FText MVSkillHUDPresentation::MakeKeyLabel(const TArray<FKey>& ActionKeys, const
 }
 
 FText MVSkillHUDPresentation::MakeMappedKeyLabel(TConstArrayView<const FEnhancedActionKeyMapping> Mappings,
-	const UInputAction* Action, const UInputAction* AdditionalModifier, const bool bGamepad, const bool bTouch)
+	const UInputAction* Action, const UInputAction* AdditionalModifier, const bool bGamepad, const bool bTouch, TArray<FKey>* OutKeys)
 {
 	TSet<const UInputAction*> Visiting;
 	FText Label;
-	return !bTouch && MVSkillHUDResolveMappingLabel(Mappings, Action, AdditionalModifier, bGamepad, Visiting, Label)
-		? Label : NSLOCTEXT("SkillHUD", "Unmapped", "미지정");
+	if (OutKeys) OutKeys->Reset();
+	if (!bTouch && MVSkillHUDResolveMappingLabel(Mappings, Action, AdditionalModifier, bGamepad, Visiting, Label, OutKeys)) return Label;
+	if (OutKeys) OutKeys->Reset();
+	return NSLOCTEXT("SkillHUD", "Unmapped", "미지정");
 }

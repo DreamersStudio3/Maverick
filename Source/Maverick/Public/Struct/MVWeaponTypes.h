@@ -5,7 +5,9 @@
 #include "GameplayTagContainer.h"
 #include "MVWeaponTypes.generated.h"
 
+class UAnimInstance;
 class UObject;
+class UMVWeaponStanceData;
 
 /**
  * WeaponComponent가 소유하는 현재 장착 무기 상태.
@@ -23,9 +25,6 @@ struct MAVERICK_API FMVEquippedWeaponState
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon|Passive", meta = (Categories = "Weapon.Type"))
 	FGameplayTag WeaponTypeTag;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon")
-	EMVEquippedStyle EquippedStyle = EMVEquippedStyle::BareHand;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon", meta = (ClampMin = "0.0"))
 	float AttackPower = 0.0f;
@@ -57,6 +56,12 @@ struct MAVERICK_API FMVEquippedWeaponState
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon|Trace", meta = (ClampMin = "0.0", Units = "cm"))
 	float TraceRadius = 20.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon|Animation")
+	TSoftClassPtr<UAnimInstance> AnimLayerClass;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon|Animation", meta = (Categories = "Weapon.Stance"))
+	TMap<FGameplayTag, TSoftObjectPtr<UMVWeaponStanceData>> Stances;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Weapon")
 	bool bValid = false;
 };
@@ -75,8 +80,8 @@ struct MAVERICK_API FMVWeaponHitSnapshot
 	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Weapon|Hit", meta = (Categories = "Item.Weapon"))
 	FGameplayTag ItemTag;
 
-	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Weapon|Hit")
-	EMVEquippedStyle EquippedStyle = EMVEquippedStyle::BareHand;
+	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Weapon|Hit", meta = (Categories = "Weapon.Type"))
+	FGameplayTag WeaponTypeTag;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Maverick|Weapon|Hit")
 	float AttackPower = 0.0f;

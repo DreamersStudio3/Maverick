@@ -131,7 +131,7 @@ void UMVWeaponComponent::RestoreWeaponProgress(
 		}
 	}
 
-	for (const auto& Style : Progress.SkillStyles)
+	for (const auto& Style : Progress.SkillsByWeaponType)
 	{
 		FMVSkillTreeState* State = SkillTreeStates.Find(Style.Key);
 		const TObjectPtr<UMVWeaponSkillMap>* Map = SkillBlueprint.Find(Style.Key);
@@ -231,7 +231,7 @@ EMVSkillSelectionSaveStatus UMVWeaponComponent::StoreWeaponProgress(const bool b
 
 	for (const auto& Style : SkillTreeStates)
 	{
-		FMVSavedWeaponSkillStyle& SavedStyle = Progress.SkillStyles.Add(Style.Key);
+		FMVSavedWeaponSkillStyle& SavedStyle = Progress.SkillsByWeaponType.Add(Style.Key);
 		for (const FMVHashDataTableRowHandle& Unlocked : Style.Value.UnlockedSkills)
 		{
 			SavedStyle.UnlockedRows.Add(MVWeaponProgressMakeRowKey(Unlocked.RowHandle));

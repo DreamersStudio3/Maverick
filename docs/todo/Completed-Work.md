@@ -24,6 +24,8 @@
 - **Stance081 회피·피격 사운드와 발 구분:** `ArtAssets/Sound/{Walk,Roll,Backstep,Dodge,Hit}`의 `Switch(ShoeType)` 큐, 걷기·달리기·회피 `foot_l`·`foot_r` 부착 노티파이와 `LeftFoot`·`RightFoot` 싱크마커, `DT_HitTest` 몽타주 17개 첫 구간 피격음; 위키 변경 없음
 - **Graceborne 081 팔 각도:** 원본 FBX·리타겟 비교 결과 리타겟 오차는 아래팔 약 10°뿐이며, Graceborne에 블러드본식 팔 90° 거치 원본이 없어 081 거치 각도는 시퀀스 직접 편집으로 확정
 - **develop rebase 재적용:** `feat/aatrox-skillset`을 develop(f151b167) 위로 rebase하며 유실된 BP_Duelist 태그·`PC_OneHand` 회피 약공 행·`Yone_Attack` 스윙 방향을 에디터에서 재적용, 보스 시험 패널은 develop 토글 방식 채택; 위키 변경 없음
+- **GreatSword 스탠스·회피 정리:** GreatSword Default 001·Passive 002, 081 발소리 노티파이를 001·002 시퀀스에 복사, 회피 몽타주·`DT_Dodge_Player`를 S000·S081 기준으로 정리하고 탈출 회피를 Prone·Supine으로 분리: [플레이어 애니메이션 교체](../wiki/Features/Player-Animation/document.md)
+- **무기 정리:** DualWield·Mage·Hammer 무기와 전용 에셋 107개 삭제, 플레이어 무기는 맨손·TestSword·GreatSword·ColossalSword: [플레이어 무기 교체](../wiki/Features/Combat/Weapon-Swap/document.md)
 
 ## 별도 조사 결론
 

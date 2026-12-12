@@ -69,7 +69,6 @@ struct MAVERICK_API FMVSkillSelectionContext
 	GENERATED_BODY()
 	UPROPERTY(BlueprintReadWrite) FGameplayTag ItemTag;
 	UPROPERTY(BlueprintReadWrite) FGameplayTag WeaponType;
-	UPROPERTY(BlueprintReadWrite) EMVEquippedStyle Style = EMVEquippedStyle::BareHand;
 	UPROPERTY(BlueprintReadWrite) EMVSkillSlot Slot = EMVSkillSlot::PassiveSkill;
 };
 

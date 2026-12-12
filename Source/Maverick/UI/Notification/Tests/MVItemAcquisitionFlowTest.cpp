@@ -115,7 +115,7 @@ bool FMVCheckAcquisitionFlow::Begin(UWorld& World, UMVUISubsystem& UI)
 
 	const FGameplayTag Material = MVGameplayTags::Item_Material_IronShard;
 	const FGameplayTag Potion = MVGameplayTags::Item_HealingPotion_Basic;
-	const FGameplayTag Weapon = MVGameplayTags::Item_Weapon_DualSword_TestSword;
+	const FGameplayTag Weapon = MVGameplayTags::Item_Weapon_ColossalSword_TestColossalSword;
 	UMVInventoryComponent* Inventory = Player->InventoryComponent;
 	const int32 ExistingPotionCount = Inventory->GetItemCount(Potion);
 	if (ExistingPotionCount > 0)

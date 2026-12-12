@@ -25,6 +25,7 @@
 #include "Engine/OverlapResult.h"
 #include "Engine/World.h"
 #include "Kismet/GameplayStatics.h"
+#include "LockOnTargetComponent.h"
 #include "Sound/SoundCue.h"
 #include "Tags/MVGameplayTags.h"
 #include "TimerManager.h"
@@ -86,6 +87,8 @@ void UMVTempoAbility::StartAbility_Implementation(int32 AbilityIndex)
 
 void UMVTempoAbility::BeginImpact(const FMVTempoImpactArea& Area, USoundCue* Cue)
 {
+	// 판정이 시작되면 그 방향으로 고정한다.
+	bLockOnAimOpen = false;
 	CheckImpact(Area, Cue, true);
 }
 
@@ -317,6 +320,7 @@ void UMVTempoAbility::HandleActionStarted(UAnimMontage* Montage)
 	CastAnimInstance = AnimInstance;
 	CastMontageInstanceId = Instance->GetInstanceID();
 	CastRotation = FRotator(0.f, Owner->GetActorRotation().Yaw, 0.f);
+	bLockOnAimOpen = bLockCastTransform && LockOnAimTurnRate > 0.f;
 	bCastDodgeUsed = false;
 
 	// 루트 모션이 꺼지면 몽타주가 속도를 덮어쓰지 않으므로 입력 이동·회전을 액션 동안 직접 막는다.
@@ -364,6 +368,27 @@ void UMVTempoAbility::HandleActionStarted(UAnimMontage* Montage)
 	}
 
 	CastTickTimer = Owner->GetWorldTimerManager().SetTimerForNextTick(this, &UMVTempoAbility::TickCast);
+}
+
+void UMVTempoAbility::TickLockOnCastAim(const float DeltaSeconds)
+{
+	AMVCharacterBase* Owner = bLockOnAimOpen ? GetOwnerCharacter() : nullptr;
+	if (!Owner)
+	{
+		return;
+	}
+
+	const ULockOnTargetComponent* LockOn = Owner->FindComponentByClass<ULockOnTargetComponent>();
+	const AActor* Target = LockOn && LockOn->IsTargetLocked() ? LockOn->GetTargetActor() : nullptr;
+	const FVector ToTarget = Target ? (Target->GetActorLocation() - Owner->GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	if (ToTarget.IsNearlyZero())
+	{
+		return;
+	}
+
+	// 루트 모션 회전이 꺼진 제자리 시전이라 시전 방향 자체를 등속으로 돌려 자연스럽게 조준한다.
+	CastRotation.Yaw = FMath::FixedTurn(CastRotation.Yaw, ToTarget.Rotation().Yaw, LockOnAimTurnRate * DeltaSeconds);
+	Owner->SetActorRotation(CastRotation);
 }
 
 void UMVTempoAbility::TickCast()
@@ -509,6 +534,7 @@ void UMVTempoAbility::StopCast()
 	CastAnimInstance.Reset();
 	CastInputManager.Reset();
 	CastMontageInstanceId = INDEX_NONE;
+	bLockOnAimOpen = false;
 	bCastDodgeUsed = false;
 	DodgeWindows.Reset();
 }

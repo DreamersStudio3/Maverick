@@ -11,7 +11,7 @@ import unreal
 
 def create_duelist_dash_chain_pull():
     root = '/Game/NPC/Boss/DuelistComplete/Animations'
-    sequence_root = root + '/AnimationsSequence'
+    sequence_root = '/Game/Shared/Animations/NPC/Boss/DuelistComplete/AnimationsSequence'
     sequence_path = sequence_root + '/AS_Duelist_DashChainPull_2s'
     montage_path = root + '/AM_Duelist_DashChainPull_2s'
     mesh = unreal.load_asset('/Game/NPC/Boss/DuelistComplete/Mesh/SK_Duelist_TwinHammers_NoCoat')

@@ -1,8 +1,8 @@
 ---
 제목: "무기 패시브"
 부제목: "무기 종류별 후보에서 한 개를 선택하는 적용 구조와 패시브 기획 목록"
-최근수정일: 2026-11-09
-최근수정자: "No-Jyun"
+최근수정일: 2026-12-12
+최근수정자: "Codex"
 관련문서:
   - "[[Features/Combat/Weapon-Skill-Selection/document|패시브·QWER 통합 스킬 선택 설계]]"
   - "[[Features/Combat/Combat-System/document|Maverick 전투 시스템]]"
@@ -222,6 +222,32 @@ flowchart LR
 - 한 개 제한은 패시브 Ability·본체에 적용; 선택한 패시브가 만드는 중첩·표식 같은 파생 효과는 별도로 유지
 - 공격 시작 때 패시브 적용 번호를 기록해 교체 전 투사체가 새 패시브를 발동시키지 않도록 검사
 - UI의 후보 표시·한 개 선택과 SaveGame 선택 복원은 별도 후속 작업
+
+## 죽음의 검 (대검 시험)
+
+- 준비음(`ReadySound`)은 패시브 스탠스 전환에 성공할 때 재생한다. 공격 도중 쿨다운이 끝나면 전환과 준비음을 함께 미룬다.
+- 패시브 기본 공격 7종은 빗나가도 애님 시퀀스의 `PassiveCast`에서 시전음이 나고 약 0.32초 뒤 `PassiveSwing`에서 `swoosh-2`가 난다. 사운드·트레일은 시퀀스, 판정·회전·감속은 몽타주에 둔다.
+- 평타 행은 `Feedback.Hit.Empowered`를 써서 강화 셰이크·명중 VFX·피격자 붉은 플래시·화면 플래시를 낸다. 몽타주 판정 시작 0.03초 뒤 `UMVAnimNotifyState_MontagePlayRate`(x0.5, 0.04초)로 휘두름에 무게를 준다. 히트스탑은 기존 대형 적 정책 그대로.
+- 적중음(`EmpoweredHitSound`)은 강화 평타의 공격 ID가 일치하고 최종 피해가 양수일 때 충돌 지점에서 재생한다. 회복량과 독립적으로 처리한다.
+
+- 아트록스 패시브를 옮긴 대검 시험 패시브. 기획서 표에는 없는 항목
+- 약공격 1타는 엘든링 강공격처럼 차지 예비동작을 짧게 지나 바로 휘두른다(`AS_GB_Claymore_AttackBothHeavy1`). 약공격 2타는 없음
+- `DA_Passive_Deathbringer`의 `UMVStanceEmpoweredAttackPassiveBehavior`가 쿨다운 12초마다 무기 스탠스를 `Weapon.Stance.Passive`로 바꿈. 대검 Passive 스탠스는 로코모션 002와 전용 평타 세트(`Player_GreatSword.Passive_*` 행, `Ability/Passive/BasicAttack/` 몽타주)를 가짐. 스킬 몽타주는 스탠스와 무관하게 공용
+- 준비 중 평타의 각 명중에 대상 최대 체력 5% 추가 피해, 피해 처리 뒤 더한 피해만큼 회복
+- 강화 공격 Ability가 끝난 다음 틱에 Default 스탠스로 복귀하고 쿨다운 재시작. 쿨다운 중 공격 하나당 평타 2초·스킬 4초 감소
+- 공격 도중 쿨다운이 끝나면 그 공격이 끝난 뒤 스탠스 전환. 진행 중 공격의 평타 맵을 다시 만들지 않으려는 처리로 `UMVCombatComponent::OnAttackAbilityEnded` 사용
+- 수치·스탠스 역할은 행동 템플릿 속성. 쿨다운은 HUD 중앙 패시브 칸에 표시(`GetCooldownDisplay`), 추가 피해 상한은 없음
+
+```mermaid
+flowchart LR
+    Cooldown["쿨다운 12초"] -->|종료| Ready["Passive 스탠스 전환"]
+    Ready -->|평타 명중| Empower["대상 최대 체력 5% 추가 피해 · 같은 양 회복"]
+    Empower -->|공격 종료| Default["Default 스탠스 복귀"]
+    Default --> Cooldown
+    Hit["쿨다운 중 명중"] -->|"평타 2초 · 스킬 4초"| Cooldown
+```
+
+2026-12-11 PIE(TestMap): 선택 12초 뒤 Passive 전환, 약공 1회로 최대 체력 100000 적에게 추가 5000, 플레이어 HP 50 → 100, 공격 종료 후 Default 복귀, 쿨다운 중 평타 명중으로 2초 감소 후 재준비 확인
 
 ## 기획서 기준 무기별 패시브
 

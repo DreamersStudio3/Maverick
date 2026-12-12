@@ -5,13 +5,15 @@
 #include "Tables/MVItemTableTypes.h"
 #include "MVWeaponTableTypes.generated.h"
 
+class UAnimInstance;
 class UObject;
+class UMVWeaponStanceData;
 /**
  * 무기 아이템의 장착/전투 선택 데이터.
  *
  * 개별 공격과 스킬의 AbilityReference, 대미지, 비용, 체인 정보는 기존
  * FMVSkillDataTableColumn row가 소유한다. 이 row는 현재 장착 무기의 공통 공격력과
- * 장비 스타일, 근거리/원거리 실행 유형, 장착 메시 정보를 제공한다.
+ * 무기 종류 태그, 근거리/원거리 실행 유형, 장착 메시, 애님 레이어와 역할별 스탠스 정보를 제공한다.
  */
 USTRUCT(BlueprintType)
 struct MAVERICK_API FMVWeaponTableRow : public FMVItemTableRow
@@ -23,10 +25,8 @@ struct MAVERICK_API FMVWeaponTableRow : public FMVItemTableRow
 		ItemType = EMVItemType::Equipment;
 	}
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Item|Weapon")
-	EMVEquippedStyle EquippedStyle = EMVEquippedStyle::BareHand;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Item|Weapon|Passive", meta = (Categories = "Weapon.Type"))
+	/** 무기 종류. 스킬맵·스킬 진행·패시브·피니셔 선택의 키 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Item|Weapon", meta = (Categories = "Weapon.Type"))
 	FGameplayTag WeaponTypeTag;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Item|Weapon", meta = (ClampMin = "0.0"))
@@ -58,4 +58,12 @@ struct MAVERICK_API FMVWeaponTableRow : public FMVItemTableRow
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Item|Weapon|Trace", meta = (ClampMin = "0.0", Units = "cm"))
 	float TraceRadius = 20.0f;
+
+	/** 장착 시 메시에 연결할 애님 레이어 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Item|Weapon|Animation")
+	TSoftClassPtr<UAnimInstance> AnimLayerClass;
+
+	/** 역할 태그별 스탠스. 장착 시 Weapon.Stance.Default 적용 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Maverick|Item|Weapon|Animation", meta = (Categories = "Weapon.Stance"))
+	TMap<FGameplayTag, TSoftObjectPtr<UMVWeaponStanceData>> Stances;
 };

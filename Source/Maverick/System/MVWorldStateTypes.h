@@ -165,7 +165,8 @@ struct MAVERICK_API FMVWeaponProgressSaveData
 	int32 ActiveSlot = INDEX_NONE;
 
 	UPROPERTY()
-	TMap<EMVEquippedStyle, FMVSavedWeaponSkillStyle> SkillStyles;
+	/** 무기 종류(Weapon.Type)별 해금·장착 스킬. SaveVersion 6부터 */
+	TMap<FGameplayTag, FMVSavedWeaponSkillStyle> SkillsByWeaponType;
 
 	UPROPERTY()
 	TMap<FGameplayTag, FMVSavedWeaponRow> SelectedPassives;

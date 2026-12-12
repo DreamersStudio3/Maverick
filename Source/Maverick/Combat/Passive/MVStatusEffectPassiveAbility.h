@@ -23,6 +23,9 @@ public:
 	virtual void StartAbility_Implementation(int32 AbilityIndex) override;
 	virtual void EndAbility_Implementation() override;
 
+	/** 적용 중인 패시브 효과의 첫 대기시간 행동 값. 표시할 행동이 없으면 false */
+	bool GetCooldownDisplay(float& OutRemaining, float& OutDuration) const;
+
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Maverick|Combat|Passive")
 	TObjectPtr<UMVStatusEffectDefinition> PassiveDefinition;

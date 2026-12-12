@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 #include "Enum/CharacterLocomotionEnums.h"
 #include "Enum/MVDodgeKind.h"
-#include "Enum/MVEquipmentEnums.h"
 #include "GameplayTagContainer.h"
 #include "Interface/MVActionInputHandlerInterface.h"
 #include "Tables/MVMovementActionTableTypes.h"
@@ -46,8 +45,8 @@ struct FMVDodgeMotion
  *   - 대각 Step chooser에는 앞대각 F, 뒤대각 B 문맥을 제공해 축 방향 root motion row를 재사용할 수 있게 한다.
  *   - StatComponent의 Exhaustion 상태에서는 일반 Dodge와 recovery Dodge 요청 거부.
  *   - 회피 시작 성공 시 입력 문맥의 Roll·Step·Backstep 종류를 CombatComponent에 통지해 후속 약공 Row 선택에 사용.
- *   - Row 선택 순서: 누운 상태가 아니면 현재 스탠스 회피 슬롯 -> Chooser -> 장비 스타일 이름 규칙 -> 맨손(BH) 행.
- *     누운 상태의 탈출 회피는 Chooser가 소유한다.
+ *   - Row 선택 순서: 누운 상태가 아니면 현재 스탠스 회피 슬롯 -> Chooser -> 기본 스탠스(S000) 이름 규칙 행.
+ *     누운 상태의 탈출 회피는 Chooser가 자세(Prone·Supine)·입력 방향 행을 소유한다.
  *
  * 라이프사이클:
  *   1) PlayerCharacter BeginPlay -> Initialize로 이동 입력 이벤트와 InputManager 액션 입력을 바인딩한다.
@@ -121,10 +120,9 @@ private:
 	FName MakeDodgeActionRowName(
 		const AMVCharacterBase& OwnerCharacter,
 		const FMVDodgeInputContext& DodgeInput,
-		int32 Index,
-		EMVEquippedStyle StyleOverride = EMVEquippedStyle::None) const;
+		int32 Index) const;
 	bool TryResolveStanceDodgeActionRowHandle(const FMVDodgeInputContext& DodgeInput, FMVDodgeActionRowHandle& OutActionRowHandle) const;
-	bool TryResolveBareHandDodgeActionRowHandle(const FMVDodgeInputContext& DodgeInput, FMVDodgeActionRowHandle& InOutActionRowHandle) const;
+	bool TryResolveDefaultStanceDodgeActionRowHandle(const FMVDodgeInputContext& DodgeInput, FMVDodgeActionRowHandle& InOutActionRowHandle) const;
 	static bool IsDodgeActionRowAvailable(const FMVDodgeActionRowHandle& ActionRowHandle);
 	FGameplayTag ResolveCharacterIndexCode() const;
 	bool CanTransitionCurrentAction(const UMVInputManagerComponent& InputManager, const UMVActionComponent& ActionComponent) const;

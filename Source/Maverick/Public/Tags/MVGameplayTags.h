@@ -11,15 +11,19 @@ namespace MVGameplayTags
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Character_NPC_Neutral_N1);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Weapon_BareHand);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Weapon_OneHand_TestSword);
-	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Weapon_DualSword_TestSword);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Weapon_ColossalSword_TestColossalSword);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_BareHand);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_Katana);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_Rapier);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_GreatSword);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_ColossalSword);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_TwoHandedShield);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_Crossbow);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_Bow);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_Whip);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Type_EnergySword);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Stance_Default);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Weapon_Stance_Passive);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_HealingPotion_Basic);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Item_Material_IronShard);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Progression_Attribute_HP);
@@ -77,6 +81,7 @@ namespace MVGameplayTags
 
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Hit_Light);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Hit_Heavy);
+	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Hit_Empowered);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Skill_Heavy);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Skill_Special);
 	UE_DECLARE_GAMEPLAY_TAG_EXTERN(Feedback_Finisher_Hit);

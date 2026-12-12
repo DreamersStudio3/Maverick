@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+ï»¿// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -23,27 +23,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	EMVActionHitReactionType HitReactionType = EMVActionHitReactionType::None;
 
-	// °ø°İÀÚ°¡ ÀÖ´Â ÂÊ. ÇÇ°İÀÚ Á¤¸é ±âÁØ -45~45µµ Front, 45~135µµ Right, 135~225µµ Back, 225~315µµ Left
+	// ê³µê²©ìê°€ ìˆëŠ” ìª½. í”¼ê²©ì ì •ë©´ ê¸°ì¤€ -45~45ë„ Front, 45~135ë„ Right, 135~225ë„ Back, 225~315ë„ Left
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	EMVHitReactionDir HitReactionDir = EMVHitReactionDir::Front;
 
-	// ¸ÂÀº ºÎÀ§. ¸ÂÀº À§Ä¡¿¡¼­ °¡Àå °¡±î¿î ¹°¸® ¹Ùµğ º»À¸·Î ÆÇÁ¤ÇÏ°í, ÆÇÁ¤ÇÒ ¼ö ¾øÀ¸¸é Chest
+	// ë§ì€ ë¶€ìœ„. ë§ì€ ìœ„ì¹˜ì—ì„œ ê°€ì¥ ê°€ê¹Œìš´ ë¬¼ë¦¬ ë°”ë”” ë³¸ìœ¼ë¡œ íŒì •í•˜ê³ , íŒì •í•  ìˆ˜ ì—†ìœ¼ë©´ Chest
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	EMVHitBodyPart HitBodyPart = EMVHitBodyPart::Chest;
 
-	// ¸ÂÀº ¼ø°£ÀÇ ÀÚ¼¼. ´©¿î »óÅÂ¸é ´©¿î ÀÚ¼¼, ¾Æ´Ï¸é Standing
+	// ë§ì€ ìˆœê°„ì˜ ìì„¸. ëˆ„ìš´ ìƒíƒœë©´ ëˆ„ìš´ ìì„¸, ì•„ë‹ˆë©´ Standing
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	EMVHitPosture CurrentPosture = EMVHitPosture::Standing;
 
-	// PoiseBreak°¡ ¾Æ´Ò ½Ã Additive¸¸
+	// PoiseBreakê°€ ì•„ë‹ ì‹œ Additiveë§Œ
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool bPoiseBreak = false;
 	
-	// °øÁß¿¡¼­ ¸ÂÀ» ½Ã Additive¸¸
+	// ê³µì¤‘ì—ì„œ ë§ì„ ì‹œ Additiveë§Œ
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool bIsAir = false;
 
-	// ±×·Î±â »óÅÂ¿¡¼­ ¸ÂÀ» ½Ã Additive¸¸
+	// ê·¸ë¡œê¸° ìƒíƒœì—ì„œ ë§ì„ ì‹œ Additiveë§Œ
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	bool bIsGroggy = false;
 };
@@ -55,14 +55,14 @@ class UMVActionComponent;
 class UMVInputManagerComponent;
 
 /**
- * Chooser ±â¹İ ÇÇ°İ Ç¥Çö°ú Groggy¡¤´©¿ò(Intro¡¤Fall¡¤Land) ½ÃÄö½º¸¦ ´ã´çÇÑ´Ù.
- * ÇÇ°İ ¹æÇâ(°ø°İÀÚ À§Ä¡ 4±¸¿ª)¡¤¸ÂÀº ºÎÀ§¡¤ÇöÀç ÀÚ¼¼¸¦ Chooser ÀÔ·ÂÀ¸·Î ¸¸µé°í, °­ÀÎµµ ÆÄ±« ½Ã °ø°İÀÚ ¹æÇâÀ¸·Î ¸öÀ» º¸Á¤ÇÑ´Ù.
- * ´©¿ïÁö´Â ÇÇ°İ Å¸ÀÔÀÌ ¾Æ´Ï¶ó ¼±ÅÃµÈ rowÀÇ ResultPosture°¡ Á¤ÇÑ´Ù. ´©¿ì¸é ¸¶Áö¸· ¼½¼ÇÀ» ¹İº¹ÇÏ°í, ÀÔ·Â(CanGetupDelay ÀÌÈÄ)ÀÌ³ª AutoGetupDelay·Î ±â»óÇÑ´Ù.
- * ³Ñ¾îÁö´Â Áß µé¾î¿Â Çàµ¿ ÀÔ·Â ¹öÆÛ´Â ´©¿î ¼ø°£ ´Ù½Ã º¸³» Å»Ãâ È¸ÇÇ·Î ÀÌ¾îÁö°Ô ÇÑ´Ù.
- * StatÀÌ GroggyÀÇ ÁøÀÔ¡¤ÇØÁ¦¸¦ °áÁ¤ÇÏ°í, ÀÌ ÄÄÆ÷³ÍÆ®´Â ÀÚ½ÅÀÌ ½ÃÀÛÇÑ ¾×¼ÇÀÇ ½ÇÇà ID¸¦ °ü¸®ÇÑ´Ù.
- * ÀÚ¿¬ È¸º¹Àº ¼ÒÀ¯ ¾×¼ÇÀ» End·Î ÀüÈ¯ÇÏ°í, ActionÀÇ ±³Ã¼ °á°ú¿¡ µû¶ó ¼ÒÀ¯ ±â·ÏÀ» Á¤¸®ÇÏ°Å³ª Groggy¸¦ º¹±¸ÇÑ´Ù.
- * BeginPlay¿¡¼­ ÀÔ·Â¡¤»ç¸Á ÀÌº¥Æ®¸¦ ¿¬°áÇÏ°í, EndPlay¿¡¼­ ÀÔ·Â¡¤ÀÌº¥Æ®¡¤Å¸ÀÌ¸Ó¸¦ ÇØÁ¦ÇÑ´Ù.
- * Blueprint´Â ÇÇ°İ¡¤±â»ó Row¿Í ¸ùÅ¸ÁÖ ¼½¼ÇÀ» ±¸¼ºÇÑ´Ù.
+ * Chooser ê¸°ë°˜ í”¼ê²© í‘œí˜„ê³¼ GroggyÂ·ëˆ„ì›€(IntroÂ·FallÂ·Land) ì‹œí€€ìŠ¤ë¥¼ ë‹´ë‹¹í•œë‹¤.
+ * í”¼ê²© ë°©í–¥(ê³µê²©ì ìœ„ì¹˜ 4êµ¬ì—­)Â·ë§ì€ ë¶€ìœ„Â·í˜„ì¬ ìì„¸ë¥¼ Chooser ì…ë ¥ìœ¼ë¡œ ë§Œë“¤ê³ , ê°•ì¸ë„ íŒŒê´´ ì‹œ ê³µê²©ì ë°©í–¥ìœ¼ë¡œ ëª¸ì„ ë³´ì •í•œë‹¤.
+ * ëˆ„ìš¸ì§€ëŠ” í”¼ê²© íƒ€ì…ì´ ì•„ë‹ˆë¼ ì„ íƒëœ rowì˜ ResultPostureê°€ ì •í•œë‹¤. ëˆ„ìš°ë©´ ë§ˆì§€ë§‰ ì„¹ì…˜ì„ ë°˜ë³µí•˜ê³ , ì…ë ¥(CanGetupDelay ì´í›„)ì´ë‚˜ AutoGetupDelayë¡œ ê¸°ìƒí•œë‹¤.
+ * ë„˜ì–´ì§€ëŠ” ì¤‘ ë“¤ì–´ì˜¨ í–‰ë™ ì…ë ¥ ë²„í¼ëŠ” ëˆ„ìš´ ìˆœê°„ ë‹¤ì‹œ ë³´ë‚´ íƒˆì¶œ íšŒí”¼ë¡œ ì´ì–´ì§€ê²Œ í•œë‹¤.
+ * Statì´ Groggyì˜ ì§„ì…Â·í•´ì œë¥¼ ê²°ì •í•˜ê³ , ì´ ì»´í¬ë„ŒíŠ¸ëŠ” ìì‹ ì´ ì‹œì‘í•œ ì•¡ì…˜ì˜ ì‹¤í–‰ IDë¥¼ ê´€ë¦¬í•œë‹¤.
+ * ìì—° íšŒë³µì€ ì†Œìœ  ì•¡ì…˜ì„ Endë¡œ ì „í™˜í•˜ê³ , Actionì˜ êµì²´ ê²°ê³¼ì— ë”°ë¼ ì†Œìœ  ê¸°ë¡ì„ ì •ë¦¬í•˜ê±°ë‚˜ Groggyë¥¼ ë³µêµ¬í•œë‹¤.
+ * BeginPlayì—ì„œ ì…ë ¥Â·ì‚¬ë§ ì´ë²¤íŠ¸ë¥¼ ì—°ê²°í•˜ê³ , EndPlayì—ì„œ ì…ë ¥Â·ì´ë²¤íŠ¸Â·íƒ€ì´ë¨¸ë¥¼ í•´ì œí•œë‹¤.
+ * BlueprintëŠ” í”¼ê²©Â·ê¸°ìƒ Rowì™€ ëª½íƒ€ì£¼ ì„¹ì…˜ì„ êµ¬ì„±í•œë‹¤.
  */
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class MAVERICK_API UMVHitReaction : public UActorComponent, public IMVActionInputHandlerInterface
@@ -92,35 +92,35 @@ public:
 	virtual bool TryHandleActionInput(FGameplayTag ActionInputTag, FVector2D ControllerSpaceInput, bool bHasMovementInput) override;
 
 private:
-	// HitDirection: ÇÇ°İÀÚ À§Ä¡ - °ø°İÀÚ À§Ä¡(¿ùµå). °ø°İÀÚ°¡ ÀÖ´Â ÂÊÀ» 4±¸¿ªÀ¸·Î ÆÇÁ¤ÇÑ´Ù
+	// HitDirection: í”¼ê²©ì ìœ„ì¹˜ - ê³µê²©ì ìœ„ì¹˜(ì›”ë“œ). ê³µê²©ìê°€ ìˆëŠ” ìª½ì„ 4êµ¬ì—­ìœ¼ë¡œ íŒì •í•œë‹¤
 	EMVHitReactionDir CalculateHitDirection(const FVector& HitDirection) const;
 	EMVHitBodyPart ResolveHitBodyPart(const FVector& HitLocation, FName& OutBoneName) const;
 	EMVHitPosture ResolveRowResultPosture(const FDataTableRowHandle& RowHandle) const;
 	bool PlayHitReaction(const FDataTableRowHandle& HitReactionRowHandle, bool AdditiveCondition);
-	// ÆÇÁ¤µÈ ±¸¿ªÀÇ Á¤Áß¾Ó¿¡ °ø°İÀÚ°¡ ¿Àµµ·Ï Yaw¸¦ º¸Á¤ÇÑ´Ù. ¿¹: Front¸é °ø°İÀÚ¸¦ Á¤¸éÀ¸·Î ¹Ù¶óº»´Ù
+	// íŒì •ëœ êµ¬ì—­ì˜ ì •ì¤‘ì•™ì— ê³µê²©ìê°€ ì˜¤ë„ë¡ Yawë¥¼ ë³´ì •í•œë‹¤. ì˜ˆ: Frontë©´ ê³µê²©ìë¥¼ ì •ë©´ìœ¼ë¡œ ë°”ë¼ë³¸ë‹¤
 	void AdjustActionRotation(const FMHitReactionChooserInput& ChooserInput, const FVector& HitDirection, bool AdditiveCondition);
-	// Àç»ı ÁßÀÎ ¸ùÅ¸ÁÖ¿¡¼­ SectionName ½ÃÀÛ±îÁö ³²Àº ½Ã°£. ¼½¼ÇÀÌ ¾ø°Å³ª Áö³µÀ¸¸é 0
+	// ì¬ìƒ ì¤‘ì¸ ëª½íƒ€ì£¼ì—ì„œ SectionName ì‹œì‘ê¹Œì§€ ë‚¨ì€ ì‹œê°„. ì„¹ì…˜ì´ ì—†ê±°ë‚˜ ì§€ë‚¬ìœ¼ë©´ 0
 	float GetTimeUntilActiveSection(FName SectionName) const;
 	bool ApplyHitReactionLaunch(const FVector& HitDirection, const FMVHitLaunchData& HitLaunchData);
 	
-	// Airborne, KnockDownÀÇ HitReactionÀ» À§ÇÔ
+	// Airborne, KnockDownì˜ HitReactionì„ ìœ„í•¨
 	bool BeginHitSequence(const FMVResolvedHitData& HitData);
-	// GroggyÀÇ HitReactionÀ» À§ÇÔ
+	// Groggyì˜ HitReactionì„ ìœ„í•¨
 	bool BeginGroggySequence(const FDataTableRowHandle& RowHandle);
 	bool StartGroggyAction(const FDataTableRowHandle& RowHandle, FName StartSection = NAME_None);
 	void ClearHitSequence();
 	void ClearGroggySequence();
 
-	// OwnerÀÇ MovementMode°¡ ¹Ù²î¾úÀ» ¶§ÀÇ ÀÌº¥Æ®¿¡ È£ÃâµÇ´Â È£ÃâµÇ´Â ÇÔ¼ö -> HitSequenceTimerHandle¸¦ ClearÇÏ°í, HitSequenceLandSectionNameÀ» PlayÇÑ´Ù.
+	// Ownerì˜ MovementModeê°€ ë°”ë€Œì—ˆì„ ë•Œì˜ ì´ë²¤íŠ¸ì— í˜¸ì¶œë˜ëŠ” í˜¸ì¶œë˜ëŠ” í•¨ìˆ˜ -> HitSequenceTimerHandleë¥¼ Clearí•˜ê³ , HitSequenceLandSectionNameì„ Playí•œë‹¤.
 	UFUNCTION()
 	void OwnerCharacterLandEvent(ACharacter* Character, EMovementMode PrevMovementMode, uint8 PreviousCustomMode);
 	void EndHitSequence();
-	// ´©¿î ·çÇÁ°¡ ¸ùÅ¸ÁÖ ³¡¿¡¼­ ¸ØÃßÁö ¾Êµµ·Ï ¸¶Áö¸· ¼½¼ÇÀ» ÀÚ±â ÀÚ½ÅÀ¸·Î ÀÕ´Â´Ù
+	// ëˆ„ìš´ ë£¨í”„ê°€ ëª½íƒ€ì£¼ ëì—ì„œ ë©ˆì¶”ì§€ ì•Šë„ë¡ ë§ˆì§€ë§‰ ì„¹ì…˜ì„ ìê¸° ìì‹ ìœ¼ë¡œ ì‡ëŠ”ë‹¤
 	void LoopLyingSection();
 	void GetUpCharacter();
 	UFUNCTION()
 	void UnbindCharacterMovementEvent(bool bNewState);
-	// Groggy¿¡¼­ È¸º¹µÇ´Â ¾Ö´Ï¸ŞÀÌ¼Ç ½ÇÇà
+	// Groggyì—ì„œ íšŒë³µë˜ëŠ” ì• ë‹ˆë©”ì´ì…˜ ì‹¤í–‰
 	UFUNCTION()
 	void EndGroggySequence();
 	UFUNCTION()
@@ -138,11 +138,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	int32 CanGetupDelay = 1.0f;
 
-	// ´©¿î µÚ ÀÔ·ÂÀÌ ¾øÀ» ¶§ ½º½º·Î ÀÏ¾î³ª±â±îÁöÀÇ ½Ã°£(ÃÊ). 0 ÀÌÇÏ¸é ÀÚµ¿ ±â»ó ¾øÀ½
+	// ëˆ„ìš´ ë’¤ ì…ë ¥ì´ ì—†ì„ ë•Œ ìŠ¤ìŠ¤ë¡œ ì¼ì–´ë‚˜ê¸°ê¹Œì§€ì˜ ì‹œê°„(ì´ˆ). 0 ì´í•˜ë©´ ìë™ ê¸°ìƒ ì—†ìŒ
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Units = "s"))
 	float AutoGetupDelay = 2.0f;
 
-	// ¹°¸® ¹Ùµğ º» ÀÌ¸§ -> ÇÇ°İ ºÎÀ§. ±âº»°ªÀº Manny(PA_Mannequin) ±âÁØ, ´Ù¸¥ ½ºÄÌ·¹ÅæÀº BP¿¡¼­ ±³Ã¼
+	// ë¬¼ë¦¬ ë°”ë”” ë³¸ ì´ë¦„ -> í”¼ê²© ë¶€ìœ„. ê¸°ë³¸ê°’ì€ Manny(PA_Mannequin) ê¸°ì¤€, ë‹¤ë¥¸ ìŠ¤ì¼ˆë ˆí†¤ì€ BPì—ì„œ êµì²´
 	UPROPERTY(EditAnywhere, BlueprintReadWrite)
 	TMap<FName, EMVHitBodyPart> BoneBodyParts;
 
@@ -159,7 +159,7 @@ private:
 	FTimerHandle GetUpTimerHandle;
 	FTimerHandle AutoGetUpTimerHandle;
 	bool bCanGetUp = false;
-	// ´©¿î »óÅÂÀÏ ¶§ÀÇ ÀÚ¼¼. ´©¿î »óÅÂ°¡ ¾Æ´Ï¸é ÀÇ¹Ì ¾øÀ½
+	// ëˆ„ìš´ ìƒíƒœì¼ ë•Œì˜ ìì„¸. ëˆ„ìš´ ìƒíƒœê°€ ì•„ë‹ˆë©´ ì˜ë¯¸ ì—†ìŒ
 	EMVHitPosture LyingPosture = EMVHitPosture::Standing;
 	int32 GroggyActionInstanceId = INDEX_NONE;
 	bool bHitSequenceMovementRestricted = false;
@@ -170,10 +170,10 @@ private:
 
 	// Initial Value
 
-	// ´©¿ò ½ÃÄö½º SectionName. Áö»ó¿¡¼­´Â Land ¼½¼Ç ½ÃÀÛ, °øÁß¿¡¼­´Â ÂøÁö ½Ã Land·Î ³Ñ¾î°£´Ù
+	// ëˆ„ì›€ ì‹œí€€ìŠ¤ SectionName. ì§€ìƒì—ì„œëŠ” Land ì„¹ì…˜ ì‹œì‘, ê³µì¤‘ì—ì„œëŠ” ì°©ì§€ ì‹œ Landë¡œ ë„˜ì–´ê°„ë‹¤
 	FName HitSequenceFallSectionName = TEXT("Fall");
 	FName HitSequenceLandSectionName = TEXT("Land");
-	// GroggyÀÇ Loop, End ½ÃÄö½º Àç»ıÀ» À§ÇÑ SectionName
+	// Groggyì˜ Loop, End ì‹œí€€ìŠ¤ ì¬ìƒì„ ìœ„í•œ SectionName
 	FName GroggySequenceEndSectionName = TEXT("End");
 
 };

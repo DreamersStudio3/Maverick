@@ -1,5 +1,6 @@
 #include "UI/Window/MVWeaponSkillSelectionWindow.h"
 
+#include "Public/Tags/MVGameplayTags.h"
 #include "Character/PC/MVPlayerCharacter.h"
 #include "Combat/Common/MVAbilityBase.h"
 #include "Components/Button.h"
@@ -78,7 +79,7 @@ const FMVWeaponTableRow* MVPassiveUIFindWeapon(const TMap<FGameplayTag, FDataTab
 	{
 		return Handle->GetRow<FMVWeaponTableRow>(TEXT("PassiveSelection.OwnedWeapon"));
 	}
-	if (Equipped.bValid && Equipped.EquippedStyle == EMVEquippedStyle::BareHand
+	if (Equipped.bValid && Equipped.ItemTag.MatchesTag(MVGameplayTags::Item_Weapon_BareHand)
 		&& Equipped.WeaponTypeTag.IsValid() && Equipped.ItemTag == ItemTag)
 	{
 		return &Weapons.BareHandWeapon;
@@ -183,12 +184,6 @@ FMVSkillSelectionContext UMVWeaponSkillSelectionWindow::MakeSelectionContext() c
 	Context.ItemTag = ViewedItemTag;
 	Context.WeaponType = ViewedWeaponType;
 	Context.Slot = ViewedSlot;
-	if (auto* Player = ViewedPlayer.Get())
-	{
-		const auto& Weapons = *Player->WeaponComponent;
-		if (const auto* Weapon = MVPassiveUIFindWeapon(Weapons.GetOwnedWeapons(), Weapons, Weapons.GetEquippedWeaponState(), ViewedItemTag))
-			Context.Style = Weapon->EquippedStyle;
-	}
 	return Context;
 }
 
@@ -230,8 +225,7 @@ void UMVWeaponSkillSelectionWindow::RefreshSlotTabs()
 		if (Data && Player)
 		{
 			const auto Equipped = Player->WeaponComponent->GetEquippedWeaponState();
-			const bool bCurrentScope = Equipped.bValid && (Context.Slot == EMVSkillSlot::PassiveSkill
-				? Equipped.WeaponTypeTag == Context.WeaponType : Equipped.EquippedStyle == Context.Style);
+			const bool bCurrentScope = Equipped.bValid && Equipped.WeaponTypeTag == Context.WeaponType;
 			const bool bActive = Data->ImplementationState != EMVSkillImplementationState::Prototype && bCurrentScope
 				&& (Context.Slot == EMVSkillSlot::PassiveSkill ? MVPassiveUIIsActive(*Player->CombatComponent, Selected)
 					: Player->CombatComponent->IsSkillSlotExecutable(Context.Slot));
@@ -303,7 +297,7 @@ bool UMVWeaponSkillSelectionWindow::NativeOnHandleBackAction()
 void UMVWeaponSkillSelectionWindow::HandleSkillSelectionChanged(const FMVSkillSelectionContext& Scope)
 {
 	const auto Context = MakeSelectionContext();
-	if (Scope.Style == Context.Style && (Scope.Slot != EMVSkillSlot::PassiveSkill || Scope.WeaponType == Context.WeaponType)) QueueRefresh();
+	if (Scope.WeaponType == Context.WeaponType) QueueRefresh();
 }
 
 void UMVWeaponSkillSelectionWindow::ShowSaveResult(const EMVSkillSelectionSaveStatus Status)
@@ -605,14 +599,12 @@ void UMVWeaponSkillSelectionWindow::RebuildCandidates(bool bFocusCandidates)
 	const UMVWeaponComponent& Weapons = *Player->WeaponComponent;
 	const auto Context = MakeSelectionContext();
 	const auto Equipped = Weapons.GetEquippedWeaponState();
-	const bool bCurrentScope = Equipped.bValid && (ViewedSlot == EMVSkillSlot::PassiveSkill
-		? Equipped.WeaponTypeTag == Context.WeaponType : Equipped.EquippedStyle == Context.Style);
+	const bool bCurrentScope = Equipped.bValid && Equipped.WeaponTypeTag == Context.WeaponType;
 	FDataTableRowHandle Selected;
 	const bool bHasSelection = Weapons.GetSelectedSkill(Context, Selected);
 	UMVPassiveCandidateEntryWidget* Initial = nullptr;
 	RefreshSlotTabs();
-	SharingScopeText->SetText(ViewedSlot == EMVSkillSlot::PassiveSkill
-		? LOCTEXT("TypeScope", "이 무기 종류에 공통 적용") : LOCTEXT("StyleScope", "이 무기 스타일에 공통 적용"));
+	SharingScopeText->SetText(LOCTEXT("TypeScope", "이 무기 종류에 공통 적용"));
 	auto Candidates = Weapons.GetSkillCandidates(Context);
 	Candidates.StableSort([](const FMVSkillSelectionCandidate& A, const FMVSkillSelectionCandidate& B)
 	{

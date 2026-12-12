@@ -18,20 +18,21 @@ struct FMVFinisherChooserInput
 
 public:
 	
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Categories = "Character"))
-	EMVEquippedStyle WeaponType = EMVEquippedStyle::None;
+	/** 공격자 장착 무기의 Weapon.Type 태그 하나. Chooser 태그 열의 입력 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Categories = "Weapon.Type"))
+	FGameplayTagContainer WeaponType;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, meta = (Categories = "Character"))
 	FGameplayTagContainer VictimTag;
 
 	bool IsValid() const
 	{
-		return WeaponType != EMVEquippedStyle::None && VictimTag.IsValid();
+		return WeaponType.IsValid() && VictimTag.IsValid();
 	}
 	
 	void Reset()
 	{
-		WeaponType = EMVEquippedStyle::None;
+		WeaponType.Reset();
 		VictimTag.Reset();
 	}
 };

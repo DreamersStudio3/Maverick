@@ -1,8 +1,8 @@
 ---
 제목: "플레이어 애니메이션 교체"
 부제목: "기본 로코모션 레이어와 액션 몽타주의 편집 위치"
-최근수정일: 2026-12-08
-최근수정자: "Codex"
+최근수정일: 2026-12-12
+최근수정자: "Claude"
 관련문서:
   - "[[Architecture/document|Maverick Architecture]]"
 ---
@@ -13,10 +13,10 @@
 
 - 메인 애니메이션 클래스: `PC/Locomotion/ABP_Base`
 - 공통 레이어: `PC/Locomotion/ABP_PlayerAnimLayerBase`, `MainABP`와 Cast 대상은 `ABP_Base`
-- 장비별 레이어: `ABP_PlayerOneHand`, `ABP_PlayerDualWield`, `ABP_PlayerMage`, `ABP_PlayerHammer`. 위치 `PC/Weapon/<무기>/`
-- `BP_ThirdPersonCharacter.ApplyWeaponAnimationLayer`의 맨손·양손은 공통 레이어, 나머지 4개 장비 분기는 대응하는 레이어 사용
+- 장비별 레이어: `ABP_PlayerOneHand`, `ABP_PlayerColossalSword`(GreatSword 공용). 위치 `PC/Weapon/<무기>/`
+- 레이어 지정: 무기 행 `DT_Weapons_Player.AnimLayerClass`(맨손은 `BP_ThirdPersonCharacter` WeaponComponent의 `BareHandWeapon`). 장착 시 `UMVWeaponComponent`가 `Link Anim Class Layers` 호출
+- 레이어 C++ 부모: `UMVPlayerAnimLayerInstance`(공통 레이어의 부모)
 - 기존 레이어와 테스트 메인 ABP 삭제, 공통 인터페이스 `ALI_PlayerAnimLayer` 유지
-- Mage·Hammer의 무기별 자식 설정은 유지, 공통 상태 갱신은 BloodBorne 부모 레이어 사용
 
 ## 재생 구조
 
@@ -32,7 +32,7 @@ flowchart LR
 
 - `ABP_Base`: 로코모션 상태 머신, Linked Anim Layer 호출, Slot과 가산 포즈 합성
 - `ABP_PlayerAnimLayerBase`: 공통 `AnimLayer_*` 구현과 시퀀스 선택
-- `ABP_PlayerOneHand`, `ABP_PlayerDualWield`: 부모 레이어를 상속하는 장비별 설정
+- `ABP_PlayerOneHand`: 부모 레이어를 상속하는 장비별 설정
 - 자식 Class Defaults에 지정된 값은 부모 기본값보다 우선
 
 ## 모션 편집 위치
@@ -41,7 +41,7 @@ flowchart LR
 
 | 동작 | 에셋·위치 | 교체 대상 |
 |---|---|---|
-| 대기 | 레이어 `LocomotionStance`가 가리키는 `PC/Locomotion/Stance/<번호>/DA_LocomotionStance_<번호>`(무기 전용 스탠스는 `PC/Weapon/<무기>/`) | `IdleAnimation`, `bUseOriginalIdlePose` |
+| 대기 | 현재 무기 스탠스가 가리키는 `PC/Locomotion/Stance/<번호>/DA_LocomotionStance_<번호>`(무기 전용 스탠스는 `PC/Weapon/<무기>/`) | `IdleAnimation`, `bUseOriginalIdlePose` |
 | 걷기·달리기 | 같은 에셋 | `WalkCycle`, `RunCycle`의 F/FR/R/BR/B/BL/L/FL |
 | 질주·질주 정지·달리기 정지 | 같은 에셋 | `SprintCycle`, `SprintStopAnimation`, `RunStopCycle` |
 | 낙하·에임 오프셋 | 같은 에셋 | `FallStartAnimation`, `FallLoopAnimation`, `FallBasePose`, `AimOffset` |
@@ -51,7 +51,7 @@ flowchart LR
 | 일반 정지 | 같은 레이어 → `AnimLayer_Stop` → `Stop State` → `NormalStop` | Sequence Player의 Sequence |
 | 착지 | 같은 레이어 → `AnimLayer_FullBodyAdditive` → `FullBodyAdditive` → `Land` | 가산 착지 Sequence Player |
 
-레이어별 스탠스: 베이스·DualWield `001`, OneHand `081`, Mage·Hammer·GreatSword 전용 `DA_LocomotionStance_Mage/Hammer/GreatSword`
+무기별 Default 스탠스: 맨손·GreatSword `001`, OneHand(TestSword)·ColossalSword `081`. GreatSword Passive는 `002`
 `ABP_Base`의 `BaseLayer → Locomotion States → Stop → Stop States`에도 정지 시퀀스 직접 참조가 남아 있어 공통 세트 교체 시 함께 확인
 현재 Cycle의 실제 재생은 `State_Cycle_Update`가 선택하는 `WalkCycle/RunCycle/SprintCycle`이며 BlendSpace 기본값만 바꿔서는 교체되지 않음
 
@@ -75,12 +75,28 @@ flowchart LR
 
 ## 스탠스 무브셋
 
-무기 레이어는 스탠스 데이터 하나만 지정. 레이어 슬롯·런타임 변수는 Private로 잠금
+스탠스는 두 층. 애니메이션 스탠스(번호, 몸 동작)를 무기 스탠스(무기+역할)가 참조. 레이어 슬롯·런타임 변수는 Private로 잠금
+
+```mermaid
+flowchart LR
+    W[무기 행 Stances] -->|Weapon.Stance.Default·Passive| S[무기 스탠스 DA_WeaponStance_무기_역할]
+    S --> L[애니메이션 스탠스 DA_LocomotionStance_번호]
+    C[UMVWeaponComponent 현재 스탠스] --> S
+    C -->|OnActiveStanceChanged| A[레이어 ApplyLocomotionStance]
+```
+
+- 무기 스탠스: C++ `UMVWeaponStanceData`, 에셋 `PC/Weapon/<무기>/Stance/DA_WeaponStance_<무기>_<역할>`, 필드 `LocomotionStance`(몸 동작)·`BasicAttacks`(평타 세트). GreatSword Passive는 현재 Default와 같은 평타 세트
+- 무기 행 `Stances`: 역할 태그(`Weapon.Stance.Default`·`Weapon.Stance.Passive`) → 무기 스탠스. 장착 시 Default 적용
+- 런타임 전환: `UMVWeaponComponent::SetActiveStance(역할 태그)`. 무기에 없는 역할이면 실패, 변경 시 `OnActiveStanceChanged` 발행
+- 스탠스·레이어가 모두 빈 무기(적 기본 맨손 등)는 스탠스 없이 장착, 경고 없음
+
+애니메이션 스탠스
+
 
 - 클래스: `/Game/PC/Locomotion/PDA_LocomotionStance`
-- 에셋: Graceborne `DA_LocomotionStance_000~082` 21종(`WeaponStances/Graceborne-025-Stance-Motions.csv` 기준), 기존 모션 `_Mage`·`_Hammer`·`_GreatSword`
-- 지정: 레이어 Class Defaults → `LocomotionStance`. 레이어 6종 모두 지정
-- 적용: 레이어 `BlueprintInitializeAnimation`에서 레이어 변수로 복사
+- 에셋: Graceborne `DA_LocomotionStance_000~082` 21종(`WeaponStances/Graceborne-025-Stance-Motions.csv` 기준)
+- 지정: 무기 스탠스의 `LocomotionStance`. 레이어 Class Defaults의 `LocomotionStance`는 비움(적용 시 갱신되는 저장용)
+- 적용: 레이어 초기화와 스탠스 변경 때 C++ 부모가 BP 이벤트 `ApplyLocomotionStance` 호출, 이벤트가 레이어 변수로 복사
 
 | 필드 | 용도 |
 |---|---|
@@ -96,6 +112,8 @@ flowchart LR
 - 팔 고정 기본값: 한손 전용·겸용 스탠스 오른팔, 양손 전용 양팔, 000은 없음
 - 정지: `AnimLayer_Stop` Stop State 경로만 사용. `UMVAnimInstanceBase`는 값 계산만 담당하고 RunStop 선택 분기는 ABP 소관
 - 081 오른어깨 거치: Idle·반전은 `_ShoulderCarry` 전용 시퀀스, 회피는 081 전용 행
+- 발소리: 081 시퀀스의 `Footstep_AnimNotify`(트랙 `1`)와 `FootSync` 싱크 마커를 001·002 대응 시퀀스 16개에 복사. 001은 길이·발 궤적이 081과 같아 같은 시각, 002는 시퀀스 길이 비율로 환산
+- 001 발소리는 베이스 레이어에도 적용
 
 ### 스탠스 회피
 
@@ -105,16 +123,19 @@ flowchart LR
     B -- 예 --> C[Chooser 탈출 회피]
     B -- 아니오 --> D{스탠스 슬롯?}
     D -- 있음 --> E[스탠스 행]
-    D -- 없음 --> F[Chooser·장비 스타일 행]
-    F -- 행 없음 --> G[맨손 BH 행]
+    D -- 없음 --> F[Chooser S000 행]
+    F -- 행 없음 --> G[이름 규칙 S000 행]
 ```
 
 - 기반 클래스: C++ `UMVLocomotionStanceData`의 `Dodge` 슬롯(Backstep, Roll, StepF/B/L/R). `PDA_LocomotionStance`의 부모
 - 슬롯은 `DT_Dodge_Player` 행 참조. 몽타주·스태미너 비용·중단 규칙은 행이 소유
 - 슬롯 선택: 이동 입력 없음 → Backstep, 락온·조준 → 방향 Step, 그 외 → Roll
-- 현재 스탠스: 레이어 `BlueprintInitializeAnimation` → `AMVPlayerCharacter::SetLocomotionStance`, 스탠스 없는 레이어는 None
-- 081 슬롯: `Dodge_P1_*_S081_*` 행. 공용 `1H` 행은 공용 `AM_GB_1H_*` 몽타주
-- 행이 없는 장비(GreatSword·Mage·Hammer 등)는 같은 테이블의 맨손 행으로 대체
+- 현재 스탠스: `UMVWeaponComponent` 현재 무기 스탠스의 애니메이션 스탠스. 스탠스 없는 무기는 None
+- 행 이름: `Dodge_P1_<Backstep|Roll>_S<스탠스>_01`, `Dodge_P1_Step_S<스탠스>_<F|B|L|R>_01`. 행은 S000·S081 각 6개
+- 몽타주: `PC/Dodge/Animations/Stance000/AM_GB_S000_*`, `Stance081/AM_GB_S081_*`
+- 081 슬롯: S081 행. 슬롯이 빈 스탠스(001·002 등)·장비는 Chooser의 S000 행, Chooser 행이 없으면 코드 이름 규칙의 S000 행
+- 탈출 회피: `Dodge_P1_Escape_<Prone|Supine>_<F|B|L|R>` 8행, Chooser `CHT_Dodge_Escape`가 `LyingFaceDirection`으로 자세 선택(Front → Prone, Back·Left·Right → Supine)
+- Prone은 `AM_HR_P1_EscapeDodge_B_*`, Supine은 `AM_HR_P1_EscapeDodge_F_*` 몽타주
 - Windows UE 5.8 PIE: 081 회피 3종, GreatSword 백스텝 대체, 누운 상태 탈출 회피 확인
 
 ### 팔꿈치 리타겟 보정
@@ -123,6 +144,18 @@ flowchart LR
 - 스탠스 시퀀스 310개에 아래팔·손 트랙만 재리타겟 반영, 메타데이터 `GraceborneArmRetargetPose`
 - 공통 세트·무기 시퀀스도 같은 포즈로 아래팔·손목 회전 키 갱신. 기존 시퀀스 경로, 루트 모션, 노티파이, 수동 보정 레이어 유지
 - Graceborne에는 블러드본식 팔 90° 거치 원본이 없음. 081 거치 각도는 시퀀스 직접 편집으로 확정
+
+### 손가락 그립 누락
+
+- 증상: 추출 무기 시퀀스 리타겟 결과 손가락이 꺾이고 뒤틀림. 추출할 때마다 재발
+- 원인: 원본은 무기 그립 손 모양을 공격과 별도 층으로 두어, 그립 층이 빠진 추출본은 손가락 키가 없음. 리타겟 후 중간·끝 마디는 Manny 기준 포즈(`index_02_r` 로컬 (0,0,-15) 고정), 뿌리 마디는 손 회전을 따라 뒤틀림. RTG 체인·포즈 문제 아님
+- 보정: `Scripts/Editor/BakeGraceborneFingerGrip.py`가 그립이 정상인 GB 시퀀스 한 프레임의 손가락 로컬 포즈를 대상 시퀀스 손가락 트랙 전체에 굽기. Claymore 11개 적용
+
+### 대검 Passive 약공격 1타 시퀀스
+
+- `AS_GB_Claymore_AttackBothHeavy1`: Heavy1Start 0~1.0초(차지 예비동작)를 0.5초로 압축 + Heavy1End 1.26배속, 이음부 0.2초 크로스페이드, 2.17초
+- Heavy1SubStart는 다른 자세에서 Heavy1Start 시작으로 들어가는 진입 클립이라 End 앞에 바로 붙이면 66cm 튐. End 첫 프레임은 Heavy1Start 1.0초와 일치
+- End 회수 구간의 약 3Hz 팔 떨림은 회수 시작부터 골반·척추·쇄골·팔·손 로컬 회전 가우시안 평활화(σ 4프레임)로 제거
 
 ## 질주 반전
 
@@ -178,7 +211,7 @@ flowchart LR
 
 ## BloodBorne 테스트 세트
 
-- 경로: 사용 시퀀스는 도메인 폴더(`PC/Locomotion/Animations`, `PC/Locomotion/Stance/<번호>/Animations`, `PC/Dodge/Animations/AdapterDodge`, `PC/Interaction/Animations/Heal`, `PC/Weapon/GreatSword/Animations/GraceBorne`), 미사용 원천은 `/Game/External/Library/GraceBorne`
+- 경로: 사용 시퀀스는 도메인 폴더(`PC/Locomotion/Animations`, `PC/Locomotion/Stance/<번호>/Animations`, `PC/Dodge/Animations/AdapterDodge`, `PC/Interaction/Animations/Heal`), 대검 두 종 공용은 `Shared/Weapons/GreatSword/Animations/GraceBorne`, 미사용 원천은 `/Game/External/Library/GraceBorne`
 - Idle 000000/000001: Manny 맨손 대기 `AS_Idle`의 발목·발볼 뼈 높이를 기준으로 무릎과 골반 조정, 뼈 스케일 유지
 - `BaseBossTestLevel` 평지에서 대기 2개·걷기 20개의 프레임별 Manny 메시 최저점을 측정해 골반 높이 보정. 지지발의 목표 여유 높이 0.08 cm, 기존 루트 궤적 유지
 - PIE 대기 발바닥 최저점 약 1.96 cm → 0.07–0.08 cm. 전방 걷기 정속 구간 최저점은 지면 기준 −0.11~+0.18 cm, 출발 블렌드에서 일시적인 발 침투 관측

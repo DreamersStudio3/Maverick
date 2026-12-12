@@ -1,4 +1,4 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+ï»¿// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "Components/MVHitReaction.h"
@@ -26,7 +26,7 @@ UMVHitReaction::UMVHitReaction()
 	// off to improve performance if you don't need them.
 	PrimaryComponentTick.bCanEverTick = false;
 
-	// Manny(PA_Mannequin) ¹°¸® ¹Ùµğ ±âÁØ. Hitreact_Content BPC_HitreactSystemÀÇ Body Part Map°ú °°Àº º» ¸ñ·Ï
+	// Manny(PA_Mannequin) ë¬¼ë¦¬ ë°”ë”” ê¸°ì¤€. Hitreact_Content BPC_HitreactSystemì˜ Body Part Mapê³¼ ê°™ì€ ë³¸ ëª©ë¡
 	BoneBodyParts =
 	{
 		{ TEXT("head"), EMVHitBodyPart::Head },
@@ -131,13 +131,13 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 		return;
 	}
 
-	// Á×¾úÀ» ¶§ ±×³É ³¡
+	// ì£½ì—ˆì„ ë•Œ ê·¸ëƒ¥ ë
 	if (!StatComponent || StatComponent->IsDead())
 	{
 		return;
 	}
 
-	// Chooser Table¿¡ »ç¿ëÇÒ Input »ı¼º
+	// Chooser Tableì— ì‚¬ìš©í•  Input ìƒì„±
 	FMHitReactionChooserInput ChooserInput;
 	FName HitBoneName = NAME_None;
 	ChooserInput.HitReactionDir = CalculateHitDirection(HitData.HitDirection);
@@ -163,7 +163,7 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 		return;
 	}
 	
-	// Chooser TableÀÇ Context »ı¼º -> Chooser Table¿¡¼­ÀÇ Input°ú OutputÀ» ²È¾ÆÁÖ´Â °Í
+	// Chooser Tableì˜ Context ìƒì„± -> Chooser Tableì—ì„œì˜ Inputê³¼ Outputì„ ê½‚ì•„ì£¼ëŠ” ê²ƒ
 	FChooserEvaluationContext ChooserContext;
 	
 	FDataTableRowHandle HitReactionRowHandle;
@@ -172,8 +172,8 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 	ChooserContext.AddStructParam(HitReactionRowHandle);
 	ChooserContext.AddStructParam(GetupRowHandle);
 
-	// Chooser TableÀÇ EvaluateChooser¸¦ ÅëÇØ ³ª¿À´Â °á°ú -> ÇöÀç´Â ChooserTableÀÇ °á°ú´Â FallBack´À³¦ÀÇ DataTableÀÌ´Ù
-	// ½ÇÁ¦·Î »ç¿ëÇÒ OutputÀº RowHandleÀÌ µÉ °ÍÀÌ°í, RowHandleÀÌ ¾ø´Â °æ¿ì¿¡´Â Fallback DataTable¿¡ ÀÖ´Â Fallback Montage¸¦ Additive PlayÇØ¾ßÇÔ
+	// Chooser Tableì˜ EvaluateChooserë¥¼ í†µí•´ ë‚˜ì˜¤ëŠ” ê²°ê³¼ -> í˜„ì¬ëŠ” ChooserTableì˜ ê²°ê³¼ëŠ” FallBackëŠë‚Œì˜ DataTableì´ë‹¤
+	// ì‹¤ì œë¡œ ì‚¬ìš©í•  Outputì€ RowHandleì´ ë  ê²ƒì´ê³ , RowHandleì´ ì—†ëŠ” ê²½ìš°ì—ëŠ” Fallback DataTableì— ìˆëŠ” Fallback Montageë¥¼ Additive Playí•´ì•¼í•¨
 	TSoftObjectPtr<UObject> SelectedObject;
 	UChooserTable::EvaluateChooser(
 		ChooserContext,
@@ -188,7 +188,7 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 		)
 	);
 
-	// RowHandleÀÌ ¾ø´Â °æ¿ì -> ÀÌ ºÎºĞ¿¡¼­´Â Fallback Montage·Î Additive Play¸¦ ÇØ¾ßÇÔ
+	// RowHandleì´ ì—†ëŠ” ê²½ìš° -> ì´ ë¶€ë¶„ì—ì„œëŠ” Fallback Montageë¡œ Additive Playë¥¼ í•´ì•¼í•¨
 	if (HitReactionRowHandle.IsNull())
 	{
 		// Fallback Montage play
@@ -207,8 +207,8 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 		return;
 	}
 
-	// HitReaction¿¡ ¸Â´Â Getup RowHandleÀ» ÀúÀå -> ÃßÈÄ¿¡ Getup ActionÀ» PlayÇÒ ¶§ »ç¿ë
-	// AdditiveConditionÀÌ trueÀÎ °æ¿ì¿¡´Â Getup RowHandleÀ» ÀúÀåÇÏÁö ¾ÊÀ½ -> °¡Àå ÃÖ±Ù HitReactionÀÇ Getup RowHandleÀ» ÀúÀåÇØ¾ßÇÔ
+	// HitReactionì— ë§ëŠ” Getup RowHandleì„ ì €ì¥ -> ì¶”í›„ì— Getup Actionì„ Playí•  ë•Œ ì‚¬ìš©
+	// AdditiveConditionì´ trueì¸ ê²½ìš°ì—ëŠ” Getup RowHandleì„ ì €ì¥í•˜ì§€ ì•ŠìŒ -> ê°€ì¥ ìµœê·¼ HitReactionì˜ Getup RowHandleì„ ì €ì¥í•´ì•¼í•¨
 	if (bStartGroggy)
 	{
 		if (BeginGroggySequence(HitReactionRowHandle))
@@ -224,11 +224,11 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 	}
 
 
-	// AdditiveConditionÀº Additive Play¸¦ ÇØ¾ßÇÏ´Â Á¶°ÇÀ» ÀÇ¹ÌÇÔ
+	// AdditiveConditionì€ Additive Playë¥¼ í•´ì•¼í•˜ëŠ” ì¡°ê±´ì„ ì˜ë¯¸í•¨
 	const bool AdditiveCondition = ChooserInput.bIsAir || ChooserInput.bIsGroggy || !ChooserInput.bPoiseBreak;
 
-	// RowHandleÀÌ ÀÖ´Â °æ¿ì -> ÀÌ ºÎºĞ¿¡¼­´Â RowHandle¿¡ ÀÖ´Â Montage¸¦ PlayÇØ¾ßÇÔ
-	// PoiseBreakÀÌ trueÀÎ °æ¿ì¿¡´Â ÈÄÃ³¸® Ãß°¡	-> Action Rotate, Launch, ´©¿ò ½ÃÄö½º(row ResultPosture)
+	// RowHandleì´ ìˆëŠ” ê²½ìš° -> ì´ ë¶€ë¶„ì—ì„œëŠ” RowHandleì— ìˆëŠ” Montageë¥¼ Playí•´ì•¼í•¨
+	// PoiseBreakì´ trueì¸ ê²½ìš°ì—ëŠ” í›„ì²˜ë¦¬ ì¶”ê°€	-> Action Rotate, Launch, ëˆ„ì›€ ì‹œí€€ìŠ¤(row ResultPosture)
 	if (!AdditiveCondition)
 	{
 		if (OwnerCharacter)
@@ -240,21 +240,21 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 			OwnerCharacter->SetCharacterIsLying(false);
 		}
 
-		// ÈÄÃ³¸®
+		// í›„ì²˜ë¦¬
 		// Action Rotate
 		AdjustActionRotation(ChooserInput, HitData.HitDirection, AdditiveCondition);
 
-		// Launch Data°¡ ÀÖ´Â °æ¿ì
+		// Launch Dataê°€ ìˆëŠ” ê²½ìš°
 		ApplyHitReactionLaunch(HitData.HitDirection, HitData.HitLaunchData);
 
-		// ´©¿ïÁö´Â ¼±ÅÃµÈ rowÀÇ Á¾·á ÀÚ¼¼°¡ Á¤ÇÑ´Ù
+		// ëˆ„ìš¸ì§€ëŠ” ì„ íƒëœ rowì˜ ì¢…ë£Œ ìì„¸ê°€ ì •í•œë‹¤
 		const EMVHitPosture ResultPosture = ResolveRowResultPosture(HitReactionRowHandle);
 		if (ResultPosture != EMVHitPosture::Standing)
 		{
-			// Áö»ó¿¡¼­´Â Land ¼½¼Ç ½ÃÀÛ, °øÁß¿¡¼­´Â ÂøÁö ½ÃÁ¡¿¡ Land·Î ³Ñ¾î°¡ ´©¿î »óÅÂ°¡ µÈ´Ù
+			// ì§€ìƒì—ì„œëŠ” Land ì„¹ì…˜ ì‹œì‘, ê³µì¤‘ì—ì„œëŠ” ì°©ì§€ ì‹œì ì— Landë¡œ ë„˜ì–´ê°€ ëˆ„ìš´ ìƒíƒœê°€ ëœë‹¤
 			BeginHitSequence(HitData);
 			LyingPosture = ResultPosture;
-			// È¸ÇÇ ChooserÀÇ LyingFaceDirectionÀº ¹Ğ·Á³­ ¹æÇâ ±âÁØÀÌ¶ó °ø°İÀÚ ÂÊÀÇ ¹İ´ë ¹æÇâÀ» ³Ñ±ä´Ù
+			// íšŒí”¼ Chooserì˜ LyingFaceDirectionì€ ë°€ë ¤ë‚œ ë°©í–¥ ê¸°ì¤€ì´ë¼ ê³µê²©ì ìª½ì˜ ë°˜ëŒ€ ë°©í–¥ì„ ë„˜ê¸´ë‹¤
 			EMVHitReactionDir PushedDir = EMVHitReactionDir::Back;
 			switch (ChooserInput.HitReactionDir)
 			{
@@ -267,7 +267,7 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 		}
 	}
 	
-	// Hit Reaction Play (¿©±â´Â AdditiveÀÏ ¼ö µµ ÀÖ°í ÀÏ¹İ Montage PlayÀÏ ¼öµµ ÀÖÀ½)
+	// Hit Reaction Play (ì—¬ê¸°ëŠ” Additiveì¼ ìˆ˜ ë„ ìˆê³  ì¼ë°˜ Montage Playì¼ ìˆ˜ë„ ìˆìŒ)
 	PlayHitReaction(HitReactionRowHandle, AdditiveCondition);
 	
 
@@ -275,13 +275,13 @@ void UMVHitReaction::HandleHitEvent(const FMVResolvedHitData& HitData)
 
 bool UMVHitReaction::TryHandleActionInput(FGameplayTag ActionInputTag, FVector2D ControllerSpaceInput, bool bHasMovementInput)
 {
-	// GetUp ActionÀ» PlayÇÒ ¼ö ÀÖ´Â CharacterÀÇ Á¶°Ç
+	// GetUp Actionì„ Playí•  ìˆ˜ ìˆëŠ” Characterì˜ ì¡°ê±´
 	if (!OwnerCharacter || OwnerCharacter->GetCharacterIsLying() == false || OwnerCharacter->bIsFalling == true)
 	{
 		return false;
 	}
 
-	// ¶¥¿¡ ´êÀº ÈÄ(EndHitSequence) ÀÏÁ¤ ½Ã°£ÀÌ Áö³µ´Â Áö È®ÀÎ 
+	// ë•…ì— ë‹¿ì€ í›„(EndHitSequence) ì¼ì • ì‹œê°„ì´ ì§€ë‚¬ëŠ” ì§€ í™•ì¸ 
 	if(bCanGetUp == false)
 	{
 		return false;
@@ -299,7 +299,7 @@ bool UMVHitReaction::TryHandleActionInput(FGameplayTag ActionInputTag, FVector2D
 EMVHitReactionDir UMVHitReaction::CalculateHitDirection(const FVector& HitDirection) const
 {
 	const AActor* OwnerActor = GetOwner();
-	// HitDirectionÀº °ø°İÀÚ -> ÇÇ°İÀÚ ¹æÇâÀÌ¶ó µÚÁı¾î¼­ °ø°İÀÚ°¡ ÀÖ´Â ÂÊÀ» ±¸ÇÑ´Ù
+	// HitDirectionì€ ê³µê²©ì -> í”¼ê²©ì ë°©í–¥ì´ë¼ ë’¤ì§‘ì–´ì„œ ê³µê²©ìê°€ ìˆëŠ” ìª½ì„ êµ¬í•œë‹¤
 	const FVector AttackerSide = (-HitDirection).GetSafeNormal2D();
 	if (!OwnerActor || AttackerSide.IsNearlyZero())
 	{
@@ -307,7 +307,7 @@ EMVHitReactionDir UMVHitReaction::CalculateHitDirection(const FVector& HitDirect
 		return EMVHitReactionDir::Front;
 	}
 
-	// Á¤¸é 0µµ, ¿À¸¥ÂÊ +90µµ. -45 <= A < 45 Front, 45 <= A < 135 Right, -135 <= A < -45 Left, ³ª¸ÓÁö Back
+	// ì •ë©´ 0ë„, ì˜¤ë¥¸ìª½ +90ë„. -45 <= A < 45 Front, 45 <= A < 135 Right, -135 <= A < -45 Left, ë‚˜ë¨¸ì§€ Back
 	const float ForwardDot = FVector::DotProduct(OwnerActor->GetActorForwardVector().GetSafeNormal2D(), AttackerSide);
 	const float RightDot = FVector::DotProduct(OwnerActor->GetActorRightVector().GetSafeNormal2D(), AttackerSide);
 	const float AngleDegrees = FMath::RadiansToDegrees(FMath::Atan2(RightDot, ForwardDot));
@@ -406,7 +406,7 @@ void UMVHitReaction::AdjustActionRotation(const FMHitReactionChooserInput& Choos
 		return;
 	}
 
-	// °ø°İÀÚ°¡ ÆÇÁ¤ ±¸¿ªÀÇ Á¤Áß¾Ó(Front 0, Right 90, Back 180, Left -90µµ)¿¡ ¿Àµµ·Ï Yaw¸¸ µ¹¸°´Ù
+	// ê³µê²©ìê°€ íŒì • êµ¬ì—­ì˜ ì •ì¤‘ì•™(Front 0, Right 90, Back 180, Left -90ë„)ì— ì˜¤ë„ë¡ Yawë§Œ ëŒë¦°ë‹¤
 	float SectionYaw = 0.0f;
 	switch (ChooserInput.HitReactionDir)
 	{
@@ -444,7 +444,7 @@ bool UMVHitReaction::ApplyHitReactionLaunch(const FVector& HitDirection, const F
 		? FMath::Max(0.0f, HitLaunchData.LaunchDistance) / LaunchDuration
 		: 0.0f;
 
-	// HitDirectionÀº ÇÇ°İÀÚ À§Ä¡¿¡¼­ °ø°İÀÚ À§Ä¡¸¦ »« ¿ùµå ¹æÇâÀÌ´Ù. Actor yaw°¡ ¹Ù²î¾îµµ Launch ¹æÇâÀº ÀÌ °ª ±×´ë·Î °£´Ù.
+	// HitDirectionì€ í”¼ê²©ì ìœ„ì¹˜ì—ì„œ ê³µê²©ì ìœ„ì¹˜ë¥¼ ëº€ ì›”ë“œ ë°©í–¥ì´ë‹¤. Actor yawê°€ ë°”ë€Œì–´ë„ Launch ë°©í–¥ì€ ì´ ê°’ ê·¸ëŒ€ë¡œ ê°„ë‹¤.
 	FVector LaunchVelocity = NormalizedDirection * HorizontalSpeed;
 	LaunchVelocity.Z = FMath::Max(0.0f, HitLaunchData.LaunchVerticalSpeed);
 
@@ -493,7 +493,7 @@ bool UMVHitReaction::BeginHitSequence(const FMVResolvedHitData& HitData)
 		OwnerCharacter->MovementModeChangedDelegate.RemoveDynamic(this, &UMVHitReaction::OwnerCharacterLandEvent);
 		OwnerCharacter->OnChangedCharacterIsLying.RemoveDynamic(this, &UMVHitReaction::UnbindCharacterMovementEvent);
 	}
-	// ÀÏÁ¤ ½Ã°£ ÀÌÈÄ GetUpCharacter ÇÒ ¼ö ÀÖ´Â »óÅÂ·Î º¯°æ -> ÀÌ »óÅÂ´Â ´Ù½Ã ¸ÂÀ» ½Ã ºñÈ°¼ºÈ­ ÇØ¾ßÇÔ
+	// ì¼ì • ì‹œê°„ ì´í›„ GetUpCharacter í•  ìˆ˜ ìˆëŠ” ìƒíƒœë¡œ ë³€ê²½ -> ì´ ìƒíƒœëŠ” ë‹¤ì‹œ ë§ì„ ì‹œ ë¹„í™œì„±í™” í•´ì•¼í•¨
 	bCanGetUp = false;
 
 	GetWorld()->GetTimerManager().SetTimer(
@@ -503,13 +503,13 @@ bool UMVHitReaction::BeginHitSequence(const FMVResolvedHitData& HitData)
 			{
 				if(OwnerCharacter->GetCharacterMovement()->IsFalling())
 				{
-					// ¹Ù´Ú Å½Áö ½ÃÀÛ (ÀÌº¥Æ® ¹ÙÀÎµå)
+					// ë°”ë‹¥ íƒì§€ ì‹œì‘ (ì´ë²¤íŠ¸ ë°”ì¸ë“œ)
 					OwnerCharacter->MovementModeChangedDelegate.AddUniqueDynamic(this, &UMVHitReaction::OwnerCharacterLandEvent);
 					OwnerCharacter->OnChangedCharacterIsLying.AddUniqueDynamic(this, &UMVHitReaction::UnbindCharacterMovementEvent);
 					return;
 				}
 
-				// Áö»ó¿¡¼­´Â ³Ñ¾îÁö´Â µ¿ÀÛÀÌ ³¡³ª Land ¼½¼Ç¿¡ ´êÀ» ¶§ ´©¿î »óÅÂ°¡ µÈ´Ù
+				// ì§€ìƒì—ì„œëŠ” ë„˜ì–´ì§€ëŠ” ë™ì‘ì´ ëë‚˜ Land ì„¹ì…˜ì— ë‹¿ì„ ë•Œ ëˆ„ìš´ ìƒíƒœê°€ ëœë‹¤
 				const float TimeUntilLand = GetTimeUntilActiveSection(HitSequenceLandSectionName);
 				if (TimeUntilLand > KINDA_SMALL_NUMBER)
 				{
@@ -589,7 +589,7 @@ void UMVHitReaction::ClearHitSequence()
 void UMVHitReaction::OwnerCharacterLandEvent(ACharacter* Character, EMovementMode PrevMovementMode, uint8 PreviousCustomMode)
 {
 
-	// ´Ù½Ã ¶³¾îÁú ¶§´Â ¶³¾îÁö´Â Montage·Î ÀÌµ¿
+	// ë‹¤ì‹œ ë–¨ì–´ì§ˆ ë•ŒëŠ” ë–¨ì–´ì§€ëŠ” Montageë¡œ ì´ë™
 	if (OwnerCharacter->GetCharacterMovement()->IsFalling())
 	{
 		bool JumpResult = ActionComponent->TryJumpActiveActionSection(HitSequenceFallSectionName);
@@ -622,7 +622,7 @@ void UMVHitReaction::EndHitSequence()
 		return;
 	}
 	
-	// Secton Jump ½ÇÇà. Intro°¡ ´ÙÀ½ ¼½¼ÇÀ¸·Î ÀÌ¹Ì Land¿¡ µé¾î°¬À¸¸é ´Ù½Ã ½ÃÀÛÇÏÁö ¾Ê´Â´Ù
+	// Secton Jump ì‹¤í–‰. Introê°€ ë‹¤ìŒ ì„¹ì…˜ìœ¼ë¡œ ì´ë¯¸ Landì— ë“¤ì–´ê°”ìœ¼ë©´ ë‹¤ì‹œ ì‹œì‘í•˜ì§€ ì•ŠëŠ”ë‹¤
 	const UAnimInstance* AnimInstance = OwnerCharacter->GetMesh() ? OwnerCharacter->GetMesh()->GetAnimInstance() : nullptr;
 	const UAnimMontage* ActiveMontage = ActionComponent->GetActiveActionMontage();
 	const bool bAlreadyLanded = AnimInstance && ActiveMontage
@@ -633,7 +633,7 @@ void UMVHitReaction::EndHitSequence()
 	}
 	OwnerCharacter->SetCharacterIsLying(true);
 
-	// ÀÏÁ¤ ½Ã°£ ÀÌÈÄ GetUpCharacter ÇÒ ¼ö ÀÖ´Â »óÅÂ·Î º¯°æ -> ÀÌ »óÅÂ´Â ´Ù½Ã ¸ÂÀ» ½Ã ºñÈ°¼ºÈ­ ÇØ¾ßÇÔ
+	// ì¼ì • ì‹œê°„ ì´í›„ GetUpCharacter í•  ìˆ˜ ìˆëŠ” ìƒíƒœë¡œ ë³€ê²½ -> ì´ ìƒíƒœëŠ” ë‹¤ì‹œ ë§ì„ ì‹œ ë¹„í™œì„±í™” í•´ì•¼í•¨
 	GetWorld()->GetTimerManager().SetTimer(
 		GetUpTimerHandle,
 		FTimerDelegate::CreateLambda(
@@ -661,7 +661,7 @@ void UMVHitReaction::EndHitSequence()
 			false);
 	}
 
-	// ³Ñ¾îÁö´Â Áß ´­·¯ µĞ È¸ÇÇ µî Çàµ¿ ÀÔ·ÂÀ» ´©¿î ¼ø°£ ´Ù½Ã º¸³½´Ù
+	// ë„˜ì–´ì§€ëŠ” ì¤‘ ëˆŒëŸ¬ ë‘” íšŒí”¼ ë“± í–‰ë™ ì…ë ¥ì„ ëˆ„ìš´ ìˆœê°„ ë‹¤ì‹œ ë³´ë‚¸ë‹¤
 	const bool bReplayed = InputManagerComponent && InputManagerComponent->TryReplayBufferedActionInput();
 	UE_LOG(LogTemp, Log, TEXT("[LyingTrace] F=%llu Landed BufferedReplay=%d AutoGetupDelay=%.2f"), GFrameCounter, bReplayed ? 1 : 0, AutoGetupDelay);
 }
@@ -681,12 +681,12 @@ void UMVHitReaction::LoopLyingSection()
 void UMVHitReaction::GetUpCharacter()
 {
 	GetWorld()->GetTimerManager().ClearTimer(AutoGetUpTimerHandle);
-	// BlockMovementInput ÇØÁ¦
+	// BlockMovementInput í•´ì œ
 	OwnerCharacter->SetCharacterMovementRotationActive(true, true);
 	bHitSequenceMovementRestricted = false;
 
-	// ´Ù¸¥ ÀÔ·Â ½Ã Getup ½ÇÇà
-	// ´©¿î ¸ùÅ¸ÁÖ¸¦ ¸ÕÀú ¸ØÃß¸é ºí·»µå »çÀÌ¿¡ ·ÎÄÚ¸ğ¼ÇÀÌ ¼¯¿© Æ¢¹Ç·Î °°Àº ½½·Ô¿¡¼­ ¹Ù·Î ±³Â÷ ºí·»µåÇÑ´Ù
+	// ë‹¤ë¥¸ ì…ë ¥ ì‹œ Getup ì‹¤í–‰
+	// ëˆ„ìš´ ëª½íƒ€ì£¼ë¥¼ ë¨¼ì € ë©ˆì¶”ë©´ ë¸”ë Œë“œ ì‚¬ì´ì— ë¡œì½”ëª¨ì…˜ì´ ì„ì—¬ íŠ€ë¯€ë¡œ ê°™ì€ ìŠ¬ë¡¯ì—ì„œ ë°”ë¡œ êµì°¨ ë¸”ë Œë“œí•œë‹¤
 	UAnimMontage* LyingMontage = ActionComponent->GetActiveActionMontage();
 	const bool bGetupStarted = ActionComponent->TryTransitionActionFromRowHandle(SelectedGetupRowHandle);
 	UAnimMontage* GetupMontage = ActionComponent->GetActiveActionMontage();

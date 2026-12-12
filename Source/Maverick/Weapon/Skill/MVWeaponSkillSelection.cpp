@@ -15,19 +15,13 @@ EMVSkillSelectionStatus UMVWeaponComponent::ValidateSkillSelectionContext(const 
 	const FMVWeaponTableRow* Weapon = Owned.IsNull() ? nullptr : ResolveWeaponRow(Owned, TEXT("SkillSelection.Context"));
 	// 맨손은 소유 목록 밖의 내부 기본 무기지만, 현재 장착 문맥에 한해 기존 패시브 조회를 유지한다.
 	if (!Weapon && Context.ItemTag == BareHandWeapon.ItemTag && CurrentWeaponState.bValid
-		&& CurrentWeaponState.ItemTag == Context.ItemTag && CurrentWeaponState.EquippedStyle == EMVEquippedStyle::BareHand)
+		&& CurrentWeaponState.ItemTag == Context.ItemTag)
 		Weapon = &BareHandWeapon;
 	if (!Weapon) return EMVSkillSelectionStatus::WeaponNotOwned;
-	if (Weapon->ItemTag != Context.ItemTag || Weapon->WeaponTypeTag != Context.WeaponType || Weapon->EquippedStyle != Context.Style)
+	if (Weapon->ItemTag != Context.ItemTag || Weapon->WeaponTypeTag != Context.WeaponType)
 		return EMVSkillSelectionStatus::ContextMismatch;
-	const auto* Map = SkillBlueprint.Find(Context.Style);
-	if (!Map || !*Map || !SkillTreeStates.Contains(Context.Style)) return EMVSkillSelectionStatus::MissingSkillMap;
-	if (Context.Slot == EMVSkillSlot::PassiveSkill)
-	{
-		EMVEquippedStyle TypeStyle;
-		if (!ResolveOwnedWeaponTypeStyle(Context.WeaponType, TypeStyle) || TypeStyle != Context.Style)
-			return EMVSkillSelectionStatus::ContextMismatch;
-	}
+	const auto* Map = SkillBlueprint.Find(Context.WeaponType);
+	if (!Map || !*Map || !SkillTreeStates.Contains(Context.WeaponType)) return EMVSkillSelectionStatus::MissingSkillMap;
 	return EMVSkillSelectionStatus::Unchanged;
 }
 
@@ -59,8 +53,8 @@ TArray<FMVSkillSelectionCandidate> UMVWeaponComponent::GetSkillCandidates(const 
 	}
 	else
 	{
-		const auto& State = SkillTreeStates.FindChecked(Context.Style);
-		for (const auto& Candidate : SkillBlueprint.FindChecked(Context.Style)->GetSortedSkillCandidates(Context.Slot))
+		const auto& State = SkillTreeStates.FindChecked(Context.WeaponType);
+		for (const auto& Candidate : SkillBlueprint.FindChecked(Context.WeaponType)->GetSortedSkillCandidates(Context.Slot))
 			AddCandidate(Candidate.SkillRowHandle.RowHandle, Candidate.RequiredPoints, State.UnlockedSkills.Contains(Candidate.SkillRowHandle));
 	}
 	return Result;
@@ -71,7 +65,7 @@ bool UMVWeaponComponent::GetSelectedSkill(const FMVSkillSelectionContext& Contex
 	Output = {};
 	if (ValidateSkillSelectionContext(Context) != EMVSkillSelectionStatus::Unchanged) return false;
 	return Context.Slot == EMVSkillSlot::PassiveSkill
-		? GetSelectedPassive(Context.WeaponType, Output) : GetEquippedSkillRow(Context.Style, Context.Slot, Output);
+		? GetSelectedPassive(Context.WeaponType, Output) : GetEquippedSkillRow(Context.WeaponType, Context.Slot, Output);
 }
 
 FMVSkillSelectionResult UMVWeaponComponent::TrySelectSkill(const FMVSkillSelectionContext& Context, FDataTableRowHandle Row)
@@ -98,7 +92,7 @@ FMVSkillSelectionResult UMVWeaponComponent::TrySelectSkill(const FMVSkillSelecti
 	}
 	if (Context.Slot != EMVSkillSlot::PassiveSkill)
 	{
-		Result.Status = TryEquipActiveSkill(Context.Style, Context.Slot, Row, &Result.SaveStatus);
+		Result.Status = TryEquipActiveSkill(Context.WeaponType, Context.Slot, Row, &Result.SaveStatus);
 		Result.bSelectionChanged = Result.Status == EMVSkillSelectionStatus::Changed;
 		return Result;
 	}
@@ -116,11 +110,11 @@ FMVSkillSelectionResult UMVWeaponComponent::TrySelectSkill(const FMVSkillSelecti
 	return Result;
 }
 
-EMVSkillSelectionStatus UMVWeaponComponent::TryEquipActiveSkill(const EMVEquippedStyle Style, const EMVSkillSlot Slot, const FDataTableRowHandle& Row, EMVSkillSelectionSaveStatus* OutSaveStatus)
+EMVSkillSelectionStatus UMVWeaponComponent::TryEquipActiveSkill(const FGameplayTag WeaponType, const EMVSkillSlot Slot, const FDataTableRowHandle& Row, EMVSkillSelectionSaveStatus* OutSaveStatus)
 {
 	if (OutSaveStatus) *OutSaveStatus = EMVSkillSelectionSaveStatus::NotRequested;
-	const auto* Map = SkillBlueprint.Find(Style);
-	auto* State = SkillTreeStates.Find(Style);
+	const auto* Map = SkillBlueprint.Find(WeaponType);
+	auto* State = SkillTreeStates.Find(WeaponType);
 	if (!MVSkillSelectionData::IsActiveSlot(Slot) || !Map || !*Map || !State) return EMVSkillSelectionStatus::InvalidCandidate;
 	const auto Candidates = (*Map)->GetSortedSkillCandidates(Slot);
 	if (!Candidates.ContainsByPredicate([&](const auto& Candidate) { return Candidate.SkillRowHandle.RowHandle == Row; })) return EMVSkillSelectionStatus::InvalidCandidate;
@@ -130,10 +124,10 @@ EMVSkillSelectionStatus UMVWeaponComponent::TryEquipActiveSkill(const EMVEquippe
 	if (Character && Character->ActionComponent && Character->ActionComponent->IsActionRunning()) return EMVSkillSelectionStatus::ActionRunning;
 	TArray<FName> Rows;
 	if (!MVSkillExecutionData::ValidateDefinition(Row, Rows)) return EMVSkillSelectionStatus::InvalidExecutionData;
-	if (CurrentWeaponState.bValid && Style == CurrentWeaponState.EquippedStyle)
+	if (CurrentWeaponState.bValid && WeaponType == CurrentWeaponState.WeaponTypeTag)
 	{
 		auto* Combat = GetOwner() ? GetOwner()->FindComponentByClass<UMVCombatComponent>() : nullptr;
-		if (!Combat || Combat->CurrentWeaponStyle != Style) return EMVSkillSelectionStatus::ApplyFailed;
+		if (!Combat || Combat->CurrentWeaponType != WeaponType) return EMVSkillSelectionStatus::ApplyFailed;
 		const auto Result = Combat->TryReplaceSkillSlot(Slot, Row);
 		if (Result != EMVSkillSelectionStatus::Changed && Result != EMVSkillSelectionStatus::Unchanged) return Result;
 	}
@@ -141,7 +135,7 @@ EMVSkillSelectionStatus UMVWeaponComponent::TryEquipActiveSkill(const EMVEquippe
 	State->EquippedSkill.Add(Slot, Row);
 	const auto SaveStatus = StoreWeaponProgress(true);
 	if (OutSaveStatus) *OutSaveStatus = SaveStatus;
-	BroadcastSkillSelectionChanged(Style, Slot);
+	BroadcastSkillSelectionChanged(WeaponType, Slot);
 	return EMVSkillSelectionStatus::Changed;
 }
 
@@ -150,12 +144,11 @@ EMVSkillSelectionSaveStatus UMVWeaponComponent::RetrySkillSelectionSave()
 	return StoreWeaponProgress(true);
 }
 
-void UMVWeaponComponent::BroadcastSkillSelectionChanged(const EMVEquippedStyle Style, const EMVSkillSlot Slot, const FGameplayTag WeaponType)
+void UMVWeaponComponent::BroadcastSkillSelectionChanged(const FGameplayTag WeaponType, const EMVSkillSlot Slot)
 {
 	FMVSkillSelectionContext Scope;
-	Scope.Style = Style;
 	Scope.Slot = Slot;
 	Scope.WeaponType = WeaponType;
-	// 알림은 공유 단위. ItemTag는 비우고 QWER은 WeaponType도 비워 동일 스타일 화면이 함께 갱신되게 한다.
+	// 알림은 무기 종류 단위. ItemTag를 비워 같은 종류의 모든 무기 화면이 함께 갱신되게 한다.
 	OnSkillSelectionChanged.Broadcast(Scope);
 }

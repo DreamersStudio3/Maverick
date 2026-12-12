@@ -17,7 +17,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FMVItemAcquisitionTest, "Maverick.Inventory.Acq
 bool FMVItemAcquisitionTest::RunTest(const FString& Parameters)
 {
 	const FGameplayTag Material = MVGameplayTags::Item_Material_IronShard;
-	const FGameplayTag Weapon = MVGameplayTags::Item_Weapon_DualSword_TestSword;
+	const FGameplayTag Weapon = MVGameplayTags::Item_Weapon_ColossalSword_TestColossalSword;
 	const FGameplayTag Potion = MVGameplayTags::Item_HealingPotion_Basic;
 	const UMVTableManager* Tables = UMVTableManager::Get();
 	const FMVInventoryItemDefinition* WeaponDefinition = Tables ? Tables->FindInventoryItemDefinition(Weapon) : nullptr;

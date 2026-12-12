@@ -1,4 +1,4 @@
-#pragma once
+ï»¿#pragma once
 
 #include "CoreMinimal.h"
 #include "MVCombatActionTypes.generated.h"
@@ -37,9 +37,9 @@ enum class EMVCombatAttackTypes : uint8
 	DodgeLightAttack = 6 UMETA(DisplayName = "DodgeLightAttack")
 };
 
-// °ø°İ À¯Çü
-// ÇöÀç´Â NormalAttack¿Í SkillAttack µÎ °¡Áö·Î¸¸ ±¸ºĞÇÏÁö¸¸
-// ÃßÈÄ ±¸Á¶¸¦ ¿©·¯°¡Áö·Î È®Àå ÇÒ ¼ö ÀÖÀ½
+// ê³µê²© ìœ í˜•
+// í˜„ì¬ëŠ” NormalAttackì™€ SkillAttack ë‘ ê°€ì§€ë¡œë§Œ êµ¬ë¶„í•˜ì§€ë§Œ
+// ì¶”í›„ êµ¬ì¡°ë¥¼ ì—¬ëŸ¬ê°€ì§€ë¡œ í™•ì¥ í•  ìˆ˜ ìˆìŒ
 UENUM(BlueprintType)
 enum class EMVAttackTypes : uint8
 {

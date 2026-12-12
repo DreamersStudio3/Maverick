@@ -4,6 +4,8 @@
 #include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/Image.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Overlay.h"
 #include "Components/OverlaySlot.h"
 #include "Components/SizeBox.h"
@@ -26,7 +28,31 @@ void UMVSkillSlotWidget::SetIconStack(const TArray<UTexture2D*>& InIconStack)
 
 void UMVSkillSlotWidget::SetHotKeyText(FText InHotKeyText)
 {
+	if (KeyGlyphRow) KeyGlyphRow->ClearChildren();
 	HotKeyText = MoveTemp(InHotKeyText);
+	ApplyHotKeyText();
+}
+
+void UMVSkillSlotWidget::SetHotKeyGlyphs(FText Label, const TArray<UTexture2D*>& Glyphs)
+{
+	SetHotKeyText(MoveTemp(Label));
+	if (!KeyGlyphRow || Glyphs.IsEmpty()) return;
+
+	for (UTexture2D* Texture : Glyphs)
+	{
+		if (KeyGlyphRow->HasAnyChildren())
+		{
+			auto* Plus = WidgetTree->ConstructWidget<UTextBlock>();
+			Plus->SetText(FText::FromString(TEXT("+")));
+			Plus->SetFont(HotKeyTextBlock->GetFont());
+			KeyGlyphRow->AddChildToHorizontalBox(Plus)->SetVerticalAlignment(VAlign_Center);
+		}
+		auto* Image = WidgetTree->ConstructWidget<UImage>();
+		Image->SetBrushFromTexture(Texture);
+		const float Aspect = float(Texture->GetSizeX()) / FMath::Max(1, Texture->GetSizeY());
+		Image->SetDesiredSizeOverride(FVector2D(24.0f * Aspect, 24.0f));
+		KeyGlyphRow->AddChildToHorizontalBox(Image)->SetVerticalAlignment(VAlign_Center);
+	}
 	ApplyHotKeyText();
 }
 
@@ -36,9 +62,9 @@ void UMVSkillSlotWidget::SetStatusText(FText InStatusText)
 	if (StatusTextBlock)
 	{
 		StatusTextBlock->SetText(StatusText);
-		StatusTextBlock->SetVisibility(StatusText.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		StatusTextBlock->SetVisibility((StatusText.IsEmpty() || (bDiamondLayout && IconStack.IsEmpty())) ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 	}
-	SetRenderOpacity(bAvailable ? 1.0f : (StatusText.IsEmpty() ? 0.42f : 0.75f));
+	SetRenderOpacity((bAvailable || (bDiamondLayout && IconStack.IsEmpty())) ? 1.0f : (StatusText.IsEmpty() ? 0.42f : 0.75f));
 }
 
 void UMVSkillSlotWidget::SetSlotLabel(FText InLabel)
@@ -68,19 +94,40 @@ void UMVSkillSlotWidget::SetRuntimeState(
 		ApplyIcon();
 	}
 
-	float CooldownPercent = 0.0f;
-	if (CooldownOverlay)
-	{
-		CooldownPercent = CooldownDuration > KINDA_SMALL_NUMBER
-			? FMath::Clamp(CooldownRemaining / CooldownDuration, 0.0f, 1.0f)
-			: 0.0f;
-		CooldownOverlay->SetCooldownPercent(CooldownPercent);
-	}
+	ApplyOverlayPercent(CooldownDuration > KINDA_SMALL_NUMBER
+		? FMath::Clamp(CooldownRemaining / CooldownDuration, 0.0f, 1.0f)
+		: 0.0f, CooldownColor);
 
 	if (bAvailabilityChanged)
 	{
-		SetRenderOpacity(bAvailable ? 1.0f : (StatusText.IsEmpty() ? 0.42f : 0.75f));
+		SetRenderOpacity((bAvailable || (bDiamondLayout && IconStack.IsEmpty())) ? 1.0f : (StatusText.IsEmpty() ? 0.42f : 0.75f));
 	}
+}
+
+void UMVSkillSlotWidget::SetChainWindowRuntimeState(
+	const int32 InActiveStackIndex,
+	const float WindowRemaining,
+	const float WindowDuration,
+	const bool bInAvailable)
+{
+	SetRuntimeState(InActiveStackIndex, 0.0f, 0.0f, bInAvailable);
+	ApplyOverlayPercent(WindowDuration > KINDA_SMALL_NUMBER
+		? 1.0f - FMath::Clamp(WindowRemaining / WindowDuration, 0.0f, 1.0f)
+		: 0.0f, ChainWindowColor);
+}
+
+void UMVSkillSlotWidget::ApplyOverlayPercent(const float Percent, const FLinearColor& Color)
+{
+	if (!CooldownOverlay)
+	{
+		return;
+	}
+	if (!AppliedOverlayColor.Equals(Color))
+	{
+		AppliedOverlayColor = Color;
+		CooldownOverlay->SetOverlayColor(Color);
+	}
+	CooldownOverlay->SetCooldownPercent(Percent);
 }
 
 void UMVSkillSlotWidget::SetGaugeRuntimeState(
@@ -114,10 +161,7 @@ void UMVSkillSlotWidget::NativeOnInitialized()
 	ApplySlotSize();
 	ApplyIcon();
 	ApplyHotKeyText();
-	if (CooldownOverlay)
-	{
-		CooldownOverlay->SetOverlayColor(CooldownColor);
-	}
+	ApplyOverlayPercent(0.0f, CooldownColor);
 }
 
 void UMVSkillSlotWidget::NativePreConstruct()
@@ -129,7 +173,7 @@ void UMVSkillSlotWidget::NativePreConstruct()
 	ApplyHotKeyText();
 	if (CooldownOverlay)
 	{
-		CooldownOverlay->SetOverlayColor(CooldownColor);
+		CooldownOverlay->SetOverlayColor(AppliedOverlayColor);
 	}
 }
 
@@ -192,15 +236,16 @@ void UMVSkillSlotWidget::ApplyNativeFrameStyle()
 	}
 
 	SlotFrame->SetBrush(FSlateRoundedBoxBrush(
-		SlotBackgroundColor,
-		CornerRadius,
+		bDiamondLayout && IconStack.IsEmpty() ? FLinearColor(0.24f, 0.24f, 0.24f, 0.5f) : SlotBackgroundColor,
+		bDiamondLayout ? 0.0f : CornerRadius,
 		SlotOutlineColor,
-		SlotOutlineWidth,
+		bDiamondLayout ? 1.0f : SlotOutlineWidth,
 		FVector2D(DesiredSlotSize, DesiredSlotSize)));
 }
 
 void UMVSkillSlotWidget::ApplyIcon()
 {
+	if (bDiamondLayout) ApplyNativeFrameStyle();
 	if (!SkillIcon)
 	{
 		return;
@@ -224,10 +269,14 @@ void UMVSkillSlotWidget::ApplyHotKeyText()
 {
 	if (HotKeyTextBlock)
 	{
+		const bool bHasGlyphs = KeyGlyphRow && KeyGlyphRow->HasAnyChildren();
+		HotKeyTextBlock->SetVisibility(bHasGlyphs ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
+		if (KeyGlyphRow) KeyGlyphRow->SetVisibility(bHasGlyphs ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		HotKeyTextBlock->SetText(HotKeyText);
 		if (KeyLabelSizeBox) KeyLabelSizeBox->SetVisibility(HotKeyText.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 		HotKeyTextBlock->SetAutoWrapText(true);
-		HotKeyTextBlock->SetJustification(ETextJustify::Center);
+		HotKeyTextBlock->SetJustification(KeyLabelSide == EMVSkillSlotKeyLabelSide::Left ? ETextJustify::Right
+			: KeyLabelSide == EMVSkillSlotKeyLabelSide::Right ? ETextJustify::Left : ETextJustify::Center);
 		auto Font = HotKeyTextBlock->GetFont();
 		Font.Size = HotKeyText.ToString().Len() > 5 ? 10 : 14;
 		HotKeyTextBlock->SetFont(Font);
@@ -274,7 +323,13 @@ void UMVSkillSlotWidget::EnsureStatusLabels()
 		Column->AddChildToVerticalBox(SlotSizeBox);
 		KeyLabelSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("KeyLabelSizeBox"));
 		KeyLabelSizeBox->SetHeightOverride(28);
-		KeyLabelSizeBox->SetContent(HotKeyTextBlock);
+		auto* Hints = WidgetTree->ConstructWidget<UOverlay>();
+		KeyLabelSizeBox->SetContent(Hints);
+		Hints->AddChildToOverlay(HotKeyTextBlock)->SetVerticalAlignment(VAlign_Center);
+		KeyGlyphRow = WidgetTree->ConstructWidget<UHorizontalBox>();
+		auto* GlyphSlot = Hints->AddChildToOverlay(KeyGlyphRow);
+		GlyphSlot->SetHorizontalAlignment(HAlign_Center);
+		GlyphSlot->SetVerticalAlignment(VAlign_Center);
 		Column->AddChildToVerticalBox(KeyLabelSizeBox);
 	}
 }
@@ -287,4 +342,85 @@ void UMVSkillSlotWidget::ApplySlotSize()
 		SlotSizeBox->SetHeightOverride(DesiredSlotSize);
 	}
 	if (KeyLabelSizeBox) KeyLabelSizeBox->SetWidthOverride(DesiredSlotSize);
+	if (bDiamondLayout) ApplyDiamondLayout();
+}
+
+void UMVSkillSlotWidget::SetDiamondLayout(const EMVSkillSlotKeyLabelSide InKeyLabelSide)
+{
+	bDiamondLayout = true;
+	KeyLabelSide = InKeyLabelSide;
+	if (SlotFrame)
+	{
+		SlotFrame->SetPadding(FMargin(1.0f));
+		if (UWidget* Content = SlotFrame->GetContent()) Content->SetClipping(EWidgetClipping::ClipToBoundsAlways);
+		ApplyNativeFrameStyle();
+	}
+	// 사용 키 열 배치는 마름모 바깥 방향 배치를 막으므로 틀과 안내를 겹침 배치로 옮긴다.
+	if (WidgetTree && SlotSizeBox && KeyLabelSizeBox && Cast<UVerticalBox>(WidgetTree->RootWidget))
+	{
+		SlotSizeBox->RemoveFromParent();
+		KeyLabelSizeBox->RemoveFromParent();
+		auto* Root = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("SkillSlotDiamondRoot"));
+		WidgetTree->RootWidget = Root;
+		for (UWidget* Child : {static_cast<UWidget*>(SlotSizeBox), static_cast<UWidget*>(KeyLabelSizeBox)})
+		{
+			auto* ChildSlot = Root->AddChildToOverlay(Child);
+			ChildSlot->SetHorizontalAlignment(HAlign_Center);
+			ChildSlot->SetVerticalAlignment(VAlign_Center);
+		}
+	}
+	ApplySlotSize();
+	ApplyHotKeyText();
+}
+
+void UMVSkillSlotWidget::ApplyDiamondLayout()
+{
+	// 한 변 S인 틀을 45도 돌리고, 그림·대기시간은 되돌린 뒤 √2배로 키워 마름모 전체를 덮는다.
+	const float Side = DesiredSlotSize;
+	const float HalfDiagonal = Side * UE_HALF_SQRT_2;
+	if (SlotSizeBox)
+	{
+		SlotSizeBox->SetRenderTransformPivot(FVector2D(0.5f));
+		SlotSizeBox->SetRenderTransformAngle(45.0f);
+		SlotSizeBox->SetClipping(EWidgetClipping::ClipToBounds);
+	}
+	const FWidgetTransform FillTransform(FVector2D::ZeroVector, FVector2D(UE_SQRT_2), FVector2D::ZeroVector, -45.0f);
+	if (SkillIcon) SkillIcon->SetRenderTransform(FillTransform);
+	if (CooldownOverlay) CooldownOverlay->SetRenderTransform(FillTransform);
+	if (StatusTextBlock)
+	{
+		StatusTextBlock->SetRenderTransformAngle(-45.0f);
+		if (auto* StatusSlot = Cast<UOverlaySlot>(StatusTextBlock->Slot))
+		{
+			StatusSlot->SetHorizontalAlignment(HAlign_Center);
+			StatusSlot->SetVerticalAlignment(VAlign_Center);
+		}
+	}
+	if (SlotLabelTextBlock) SlotLabelTextBlock->SetVisibility(ESlateVisibility::Collapsed);
+	if (!KeyLabelSizeBox)
+	{
+		return;
+	}
+	const bool bSide = KeyLabelSide == EMVSkillSlotKeyLabelSide::Left || KeyLabelSide == EMVSkillSlotKeyLabelSide::Right;
+	const float LabelWidth = bSide ? SideKeyLabelWidth : Side * 1.4f;
+	const float LabelHeight = 28.0f;
+	KeyLabelSizeBox->SetWidthOverride(LabelWidth);
+	KeyLabelSizeBox->SetHeightOverride(LabelHeight);
+	constexpr float LabelGap = 4.0f;
+	FVector2D Offset = FVector2D::ZeroVector;
+	switch (KeyLabelSide)
+	{
+	case EMVSkillSlotKeyLabelSide::Above: Offset.Y = -(HalfDiagonal + LabelHeight * 0.5f + LabelGap); break;
+	case EMVSkillSlotKeyLabelSide::Below: Offset.Y = HalfDiagonal + LabelHeight * 0.5f + LabelGap; break;
+	case EMVSkillSlotKeyLabelSide::Left: Offset.X = -(HalfDiagonal + LabelWidth * 0.5f + LabelGap); break;
+	case EMVSkillSlotKeyLabelSide::Right: Offset.X = HalfDiagonal + LabelWidth * 0.5f + LabelGap; break;
+	default: break;
+	}
+	KeyLabelSizeBox->SetRenderTranslation(Offset);
+	if (auto* GlyphSlot = KeyGlyphRow ? Cast<UOverlaySlot>(KeyGlyphRow->Slot) : nullptr)
+	{
+		GlyphSlot->SetHorizontalAlignment(KeyLabelSide == EMVSkillSlotKeyLabelSide::Left ? HAlign_Right :
+			KeyLabelSide == EMVSkillSlotKeyLabelSide::Right ? HAlign_Left : HAlign_Center);
+	}
+	if (KeyLabelSide == EMVSkillSlotKeyLabelSide::Hidden) KeyLabelSizeBox->SetVisibility(ESlateVisibility::Collapsed);
 }

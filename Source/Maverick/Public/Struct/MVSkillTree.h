@@ -3,7 +3,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Enum/MVEquipmentEnums.h"
+#include "GameplayTagContainer.h"
 #include "Enum/MVSkillSlot.h"
 #include "Struct/MVHashDataTableRowHandle.h" 
 
@@ -11,8 +11,7 @@
 
 /**
  * Struct to represent the state of a skill tree for a character. Unlocked Skill, Equipped Skill.
- * This struct contains information about the character's equipped style, unlocked skills, and skill levels.
- * One struct per One EquippedStyle.
+ * 무기 종류(Weapon.Type) 하나의 해금·장착 스킬 진행. WeaponComponent가 종류별로 하나씩 보관한다.
  */
 
 USTRUCT(BlueprintType)
@@ -21,7 +20,7 @@ struct FMVSkillTreeState
 	GENERATED_BODY()
 
 	UPROPERTY()
-	EMVEquippedStyle EquippedStyle = EMVEquippedStyle::BareHand;
+	FGameplayTag WeaponType;
 
 	UPROPERTY()
 	TSet<FMVHashDataTableRowHandle> UnlockedSkills;

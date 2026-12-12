@@ -85,10 +85,6 @@ FMVCombatActionTableInput ExecuteAttackMakeCombatChooserInput(
 	const FMVActionRequest& ActionRequest)
 {
 	FMVCombatActionTableInput ChooserInput;
-	if (const AMVCharacterBase* Character = Cast<AMVCharacterBase>(&OwnerObject))
-	{
-		ChooserInput.CurrentWeaponStyle = Character->GetEquippedStyle();
-	}
 	ChooserInput.SetActionType(ExecuteAttackResolveActionTypeTag(ActionRequest));
 	return ChooserInput;
 }

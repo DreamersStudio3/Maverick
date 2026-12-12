@@ -3,6 +3,7 @@
 #include "Character/MVCharacterBase.h"
 #include "Components/MVCombatComponent.h"
 #include "Components/MVStatusEffectComponent.h"
+#include "StatusEffects/MVStatusEffectBehavior.h"
 #include "StatusEffects/MVStatusEffectDefinition.h"
 
 DEFINE_LOG_CATEGORY_STATIC(LogMVStatusEffectPassiveAbility, Log, All);
@@ -99,6 +100,31 @@ void UMVStatusEffectPassiveAbility::StartAbility_Implementation(const int32 Abil
 	{
 		EndAbility_Implementation();
 	}
+}
+
+bool UMVStatusEffectPassiveAbility::GetCooldownDisplay(float& OutRemaining, float& OutDuration) const
+{
+	const UMVStatusEffectComponent* EffectComponent = AppliedEffectComponent.Get();
+	if (!EffectComponent || !ActiveEffectHandle.IsValid())
+	{
+		return false;
+	}
+	for (const FMVStatusEffectInstance& Instance : EffectComponent->GetActiveEffects())
+	{
+		if (Instance.Handle != ActiveEffectHandle)
+		{
+			continue;
+		}
+		for (const UMVStatusEffectBehavior* Behavior : Instance.RuntimeBehaviors)
+		{
+			if (Behavior && Behavior->GetCooldownDisplay(OutRemaining, OutDuration))
+			{
+				return true;
+			}
+		}
+		return false;
+	}
+	return false;
 }
 
 void UMVStatusEffectPassiveAbility::EndAbility_Implementation()
